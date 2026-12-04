@@ -93,9 +93,16 @@ app.use("*", async (c, next) => {
 });
 
 // 注入存储实例到上下文（每次请求创建 — 在边缘环境中是无状态的）
+// /api/health 不依赖数据库与对象存储；/cdn/* 仅依赖对象存储，避免无谓触发数据库初始化
 app.use("*", async (c, next) => {
-  c.set("db", await createDatabase(c.env as unknown as Record<string, unknown>));
+  if (c.req.path === "/api/health") {
+    await next();
+    return;
+  }
   c.set("storage", createObjectStorage(c.env as unknown as Record<string, unknown>));
+  if (!c.req.path.startsWith("/cdn/")) {
+    c.set("db", await createDatabase(c.env as unknown as Record<string, unknown>));
+  }
   await next();
 });
 
@@ -861,40 +868,46 @@ app.get("/api/posts/:slug", async (c) => {
     c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
   }
 
-  // 异步递增浏览量 + 记录日访问量——不阻塞响应
-  try {
-    const viewPromise = db.incrementViewCount(slug);
-    const dailyPromise = db.recordDailyView();
+  const rawUa = c.req.header("User-Agent") || "";
+  const ua = rawUa.toLowerCase();
+  const isPrerender = c.req.header("X-Monolith-Prerender") === "1" || ua.includes("monolith-prerender");
+  const isBot = isPrerender
+    || /bot|crawl|spider|slurp|facebookexternalhit|twitterbot|slackbot|telegrambot|whatsapp|discordbot|micromessenger|qq\/|weibo|dingtalk|feishu|lark/i.test(rawUa);
 
-    // 采集访客信息
-    const country = c.req.header("CF-IPCountry") || "XX";
-    const referer = c.req.header("Referer") || "";
-    let refererDomain = "";
-    try { if (referer) refererDomain = new URL(referer).hostname; } catch { /* */ }
-    const ua = (c.req.header("User-Agent") || "").toLowerCase();
-    const deviceType = /bot|crawl|spider|slurp/i.test(ua) ? "bot"
-      : /mobile|android|iphone/i.test(ua) ? "mobile"
-      : /tablet|ipad/i.test(ua) ? "tablet" : "desktop";
-    const visitPromise = db.recordVisit({ path: `/posts/${slug}`, country, refererDomain, deviceType });
+  if (!isBot) {
+    // 异步递增浏览量 + 记录日访问量——不阻塞响应
+    try {
+      const viewPromise = db.incrementViewCount(slug);
+      const dailyPromise = db.recordDailyView();
 
-    // CF 专属：同步双写 Analytics Engine（Workers 环境零成本）
-    writeAnalyticsPoint(
-      { website: "default", path: `/posts/${slug}`, referer },
-      { ae: c.env.AE, userAgent: c.req.header("User-Agent"), country },
-    );
+      // 采集访客信息
+      const country = c.req.header("CF-IPCountry") || "XX";
+      const referer = c.req.header("Referer") || "";
+      let refererDomain = "";
+      try { if (referer) refererDomain = new URL(referer).hostname; } catch { /* */ }
+      const deviceType = /mobile|android|iphone/i.test(ua) ? "mobile"
+        : /tablet|ipad/i.test(ua) ? "tablet" : "desktop";
+      const visitPromise = db.recordVisit({ path: `/posts/${slug}`, country, refererDomain, deviceType });
 
-    // 边缘环境中使用 waitUntil 确保异步任务完成
-    if (c.executionCtx?.waitUntil) {
-      c.executionCtx.waitUntil(viewPromise);
-      c.executionCtx.waitUntil(dailyPromise);
-      c.executionCtx.waitUntil(visitPromise);
-    } else {
-      viewPromise.catch(() => {});
-      dailyPromise.catch(() => {});
-      visitPromise.catch(() => {});
+      // CF 专属：同步双写 Analytics Engine（Workers 环境零成本）
+      writeAnalyticsPoint(
+        { website: "default", path: `/posts/${slug}`, referer },
+        { ae: c.env.AE, userAgent: rawUa, country },
+      );
+
+      // 边缘环境中使用 waitUntil 确保异步任务完成
+      if (c.executionCtx?.waitUntil) {
+        c.executionCtx.waitUntil(viewPromise);
+        c.executionCtx.waitUntil(dailyPromise);
+        c.executionCtx.waitUntil(visitPromise);
+      } else {
+        viewPromise.catch(() => {});
+        dailyPromise.catch(() => {});
+        visitPromise.catch(() => {});
+      }
+    } catch {
+      /* 浏览量统计失败不影响文章返回 */
     }
-  } catch {
-    /* 浏览量统计失败不影响文章返回 */
   }
 
   return c.json(post);
@@ -1445,20 +1458,18 @@ app.get("/api/stats/traffic", async (c) => {
 app.get("/rss.xml", async (c) => {
   const db = c.get("db");
 
-  // 检查 RSS 是否开启
-  const rssEnabled = await db.getSetting("rss_enabled");
-  if (rssEnabled === "false") return c.text("RSS 未开启", 404);
-
-  // 读取站点信息
+  // 读取站点信息（一次查 settings 即可同时判断 rss_enabled）
   const settings = await db.getSettings();
+  if (settings.rss_enabled === "false") return c.text("RSS 未开启", 404);
+
   const siteTitle = settings.site_title || "Monolith";
   const siteDesc = settings.site_description || "";
   // Prefer public origin: /rss.xml is reverse-proxied via Pages Functions, so
   // request origin may be *.workers.dev. Keep consistent with sitemap/robots.
   const siteUrl = pickSiteOrigin(settings, c.env, c.req.url);
 
-  // 获取最新 20 篇文章
-  const allPosts = await db.getRecentPublishedPosts(20);
+  // 获取最新 20 篇文章（RSS 仅需摘要与元数据，不读取正文大字段）
+  const allPosts = await db.getRecentPublishedPosts(20, { includeContent: false });
 
   const escXml = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1495,8 +1506,10 @@ app.get("/sitemap.xml", async (c) => {
   const settings = await db.getSettings();
   const siteUrl = pickSiteOrigin(settings, c.env, c.req.url);
 
-  const allPosts = await db.getRecentPublishedPosts(1000);
-  const allPages = await db.getPublishedPages();
+  const [allPosts, allPages] = await Promise.all([
+    db.getRecentPublishedPosts(1000, { includeContent: false }),
+    db.getPublishedPages(),
+  ]);
 
   const escXml = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -2602,11 +2615,10 @@ app.get("/cdn/:key{.+}", async (c) => {
   const headers = new Headers();
   object.writeHeaders(headers);
 
-  // 图片：长缓存 + Vary 允许 CF 边缘按格式缓存
+  // 图片：长缓存（Worker 原样回传 R2 字节，不加 Vary: Accept 避免碎片化边缘缓存）
   const isImage = /\.(jpe?g|png|gif|webp|svg|avif|bmp)$/i.test(key);
   if (isImage) {
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    headers.set("Vary", "Accept");
   }
 
   return new Response(object.body, { headers });

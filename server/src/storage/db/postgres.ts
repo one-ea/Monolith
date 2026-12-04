@@ -201,6 +201,7 @@ export class PostgresAdapter implements IDatabase {
       )
     `;
     await this.client`CREATE INDEX IF NOT EXISTS pg_friend_links_status_idx ON friend_links(status)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_posts_published_pinned_created_idx ON posts(published, listed, pinned, created_at)`;
     await this.client`
       CREATE TABLE IF NOT EXISTS post_versions (
         id SERIAL PRIMARY KEY,
@@ -211,6 +212,7 @@ export class PostgresAdapter implements IDatabase {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_post_versions_post_created_idx ON post_versions(post_id, created_at)`;
     await this.client`
       CREATE TABLE IF NOT EXISTS reactions (
         id SERIAL PRIMARY KEY,
@@ -232,6 +234,7 @@ export class PostgresAdapter implements IDatabase {
       )
     `;
     await this.client`CREATE INDEX IF NOT EXISTS pg_visits_path_idx ON visits(path)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_visits_created_at_idx ON visits(created_at)`;
   }
 
   /* ── 内部辅助 ─────────────────── */
@@ -968,24 +971,24 @@ export class PostgresAdapter implements IDatabase {
       .orderBy(desc(pgPosts.createdAt))
       .limit(limit);
 
-    return Promise.all(
-      rows.map(async (post) => ({
-        id: post.id,
-        slug: post.slug,
-        title: post.title,
-        excerpt: post.excerpt || "",
-        coverColor: post.coverColor || "",
-        coverImage: post.coverImage || "",
-        cardWidth: normalizeCardWidth(post.cardWidth),
-        cardHeight: normalizeCardHeight(post.cardHeight),
-        createdAt: this.ts(post.createdAt),
-        tags: await this.getPostTags(post.id),
-        pinned: post.pinned,
-        publishAt: this.nullableTs(post.publishAt),
-        seriesSlug: post.seriesSlug || null,
-        category: post.category || "",
-      }))
-    );
+    const tagMap = await this.getPostTagsMap(rows.map((post) => post.id));
+
+    return rows.map((post) => ({
+      id: post.id,
+      slug: post.slug,
+      title: post.title,
+      excerpt: post.excerpt || "",
+      coverColor: post.coverColor || "",
+      coverImage: post.coverImage || "",
+      cardWidth: normalizeCardWidth(post.cardWidth),
+      cardHeight: normalizeCardHeight(post.cardHeight),
+      createdAt: this.ts(post.createdAt),
+      tags: tagMap.get(post.id) || [],
+      pinned: post.pinned,
+      publishAt: this.nullableTs(post.publishAt),
+      seriesSlug: post.seriesSlug || null,
+      category: post.category || "",
+    }));
   }
 
   /* ── 阅读统计 ───────────────────── */
@@ -1025,7 +1028,31 @@ export class PostgresAdapter implements IDatabase {
 
   /* ── RSS 专用 ─────────────────── */
 
-  async getRecentPublishedPosts(limit: number) {
+  async getRecentPublishedPosts(limit: number, options?: { includeContent?: boolean }) {
+    const includeContent = options?.includeContent ?? true;
+    if (!includeContent) {
+      const rows = await this.db
+        .select({
+          slug: pgPosts.slug,
+          title: pgPosts.title,
+          excerpt: pgPosts.excerpt,
+          createdAt: pgPosts.createdAt,
+          updatedAt: pgPosts.updatedAt,
+        })
+        .from(pgPosts)
+        .where(this.publicPostFilter())
+        .orderBy(desc(pgPosts.createdAt))
+        .limit(limit);
+
+      return rows.map((r) => ({
+        ...r,
+        excerpt: r.excerpt || "",
+        content: "",
+        createdAt: this.ts(r.createdAt),
+        updatedAt: this.ts(r.updatedAt),
+      }));
+    }
+
     const rows = await this.db
       .select({
         slug: pgPosts.slug,

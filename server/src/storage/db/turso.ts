@@ -159,6 +159,7 @@ export class TursoAdapter implements IDatabase {
     await this.ensureSettingsTable();
     await this.ensureViewCountColumn();
     await this.ensurePinnedColumn();
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS posts_published_pinned_created_idx ON posts(published, listed, pinned, created_at)`);
     await this.ensureCommentsTable();
     await this.ensureGuestbookMessagesTable();
     await this.ensureFriendLinksTable();
@@ -173,6 +174,7 @@ export class TursoAdapter implements IDatabase {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`);
     await this.ensurePostVersionsPostId();
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS post_versions_post_created_idx ON post_versions(post_id, created_at)`);
     await this.db.run(sql`CREATE TABLE IF NOT EXISTS reactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
@@ -190,6 +192,7 @@ export class TursoAdapter implements IDatabase {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`);
     await this.db.run(sql`CREATE INDEX IF NOT EXISTS visits_path_idx ON visits(path)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS visits_created_at_idx ON visits(created_at)`);
   }
 
   private async ensurePinnedColumn(): Promise<void> {
@@ -964,24 +967,24 @@ export class TursoAdapter implements IDatabase {
       .orderBy(desc(posts.createdAt))
       .limit(limit);
 
-    return Promise.all(
-      rows.map(async (post) => ({
-        id: post.id,
-        slug: post.slug,
-        title: post.title,
-        excerpt: post.excerpt || "",
-        coverColor: post.coverColor || "",
-        coverImage: post.coverImage || "",
-        cardWidth: normalizeCardWidth(post.cardWidth),
-        cardHeight: normalizeCardHeight(post.cardHeight),
-        createdAt: post.createdAt,
-        tags: await this.getPostTags(post.id),
-        pinned: post.pinned,
-        publishAt: post.publishAt,
-        seriesSlug: post.seriesSlug || null,
-        category: post.category || "",
-      }))
-    );
+    const tagMap = await this.getPostTagsMap(rows.map((post) => post.id));
+
+    return rows.map((post) => ({
+      id: post.id,
+      slug: post.slug,
+      title: post.title,
+      excerpt: post.excerpt || "",
+      coverColor: post.coverColor || "",
+      coverImage: post.coverImage || "",
+      cardWidth: normalizeCardWidth(post.cardWidth),
+      cardHeight: normalizeCardHeight(post.cardHeight),
+      createdAt: post.createdAt,
+      tags: tagMap.get(post.id) || [],
+      pinned: post.pinned,
+      publishAt: post.publishAt,
+      seriesSlug: post.seriesSlug || null,
+      category: post.category || "",
+    }));
   }
 
   /* ── 阅读统计 ───────────────────── */
@@ -1023,7 +1026,25 @@ export class TursoAdapter implements IDatabase {
 
   /* ── RSS 专用 ─────────────────── */
 
-  async getRecentPublishedPosts(limit: number) {
+  async getRecentPublishedPosts(limit: number, options?: { includeContent?: boolean }) {
+    const includeContent = options?.includeContent ?? true;
+    if (!includeContent) {
+      const rows = await this.db
+        .select({
+          slug: posts.slug,
+          title: posts.title,
+          excerpt: posts.excerpt,
+          createdAt: posts.createdAt,
+          updatedAt: posts.updatedAt,
+        })
+        .from(posts)
+        .where(this.publicPostFilter())
+        .orderBy(desc(posts.createdAt))
+        .limit(limit);
+
+      return rows.map((r) => ({ ...r, excerpt: r.excerpt || "", content: "" }));
+    }
+
     const rows = await this.db
       .select({
         slug: posts.slug,

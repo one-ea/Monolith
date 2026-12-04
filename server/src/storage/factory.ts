@@ -13,6 +13,20 @@ import { D1Adapter } from "./db/d1";
 import { R2Adapter } from "./object/r2";
 import { S3Adapter } from "./object/s3";
 
+const verifiedD1Baselines = new WeakMap<D1Database, Promise<void>>();
+
+async function ensureD1BaselineCached(d1: D1Database, adapter: D1Adapter): Promise<void> {
+  let check = verifiedD1Baselines.get(d1);
+  if (!check) {
+    check = adapter.ensureSchemaBaseline().catch((err) => {
+      verifiedD1Baselines.delete(d1);
+      throw err;
+    });
+    verifiedD1Baselines.set(d1, check);
+  }
+  await check;
+}
+
 /**
  * 创建数据库适配器
  * 支持的 DB_PROVIDER: 'd1' (默认) | 'turso' | 'postgres'
@@ -24,11 +38,12 @@ export async function createDatabase(env: Record<string, unknown>): Promise<IDat
   switch (provider) {
     case "d1": {
       if (!env.DB) throw new Error("缺少 D1 数据库绑定 (env.DB)");
-      const d1Adapter = new D1Adapter(env.DB as D1Database);
+      const d1 = env.DB as D1Database;
+      const d1Adapter = new D1Adapter(d1, { autoSchemaMigration });
       if (autoSchemaMigration) {
         await d1Adapter.ensureSchema();
       } else {
-        await d1Adapter.ensureSchemaBaseline();
+        await ensureD1BaselineCached(d1, d1Adapter);
       }
       return d1Adapter;
     }

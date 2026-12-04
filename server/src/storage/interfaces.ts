@@ -323,7 +323,7 @@ export interface IDatabase {
   getViewStats(topN?: number): Promise<ViewStats>;
 
   /* RSS / Sitemap 专用快捷方法 */
-  getRecentPublishedPosts(limit: number): Promise<Pick<Post, "slug" | "title" | "excerpt" | "content" | "createdAt" | "updatedAt">[]>;
+  getRecentPublishedPosts(limit: number, options?: { includeContent?: boolean }): Promise<Pick<Post, "slug" | "title" | "excerpt" | "content" | "createdAt" | "updatedAt">[]>;
 
   /* 评论 */
   getApprovedComments(postSlug: string): Promise<Comment[]>;
