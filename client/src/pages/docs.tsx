@@ -7,7 +7,7 @@ import { SeoHead } from "@/components/seo-head";
 import { TableOfContents, ReadingProgressBar } from "@/components/toc";
 import { fetchPost, fetchSeriesPosts, LockedPostError, ApiError, type LockInfo, type Post, type SeriesPost } from "@/lib/api";
 import { UnlockGate } from "@/components/unlock-gate";
-import { extractHeadings, renderMarkdown, type TocHeading } from "@/lib/markdown";
+import { extractHeadings, renderMarkdown, renderMarkdownAsync, hasMathFormula, isKatexLoaded, type TocHeading } from "@/lib/markdown";
 import { formatSiteDate } from "@/lib/date-format";
 import { useSiteSettings } from "@/lib/site-settings";
 
@@ -120,6 +120,21 @@ export function DocsPage() {
     setHeadings(extractHeadings(post.content));
     setHtmlContent(renderMarkdown(post.content));
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+
+    if (!hasMathFormula(post.content) || isKatexLoaded()) {
+      return;
+    }
+
+    let cancelled = false;
+    void renderMarkdownAsync(post.content)
+      .then((mathHtml) => {
+        if (!cancelled) setHtmlContent(mathHtml);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [post]);
 
   const currentIndex = useMemo(

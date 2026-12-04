@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { fetchPost, LockedPostError, ApiError, type Post, type LockInfo } from "@/lib/api";
 import { UnlockGate } from "@/components/unlock-gate";
-import { renderMarkdown, extractHeadings } from "@/lib/markdown";
+import { renderMarkdown, renderMarkdownAsync, extractHeadings, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
 import { ArrowLeft, Eye, BookOpen, X } from "lucide-react";
 import { ReadingControls, useReadingPreferences } from "@/components/reading-controls";
 import { TableOfContents, ReadingProgressBar } from "@/components/toc";
@@ -127,12 +127,32 @@ export function PostPage() {
 
     const nextHeadings = extractHeadings(post.content);
     const nextHtmlContent = renderMarkdown(post.content);
-    renderedPostCache.set(cacheKey, {
-      headings: nextHeadings,
-      htmlContent: nextHtmlContent,
-    });
     setHeadings(nextHeadings);
     setHtmlContent(nextHtmlContent);
+
+    if (!hasMathFormula(post.content) || isKatexLoaded()) {
+      renderedPostCache.set(cacheKey, {
+        headings: nextHeadings,
+        htmlContent: nextHtmlContent,
+      });
+      return;
+    }
+
+    let cancelled = false;
+    void renderMarkdownAsync(post.content)
+      .then((mathHtml) => {
+        if (cancelled) return;
+        renderedPostCache.set(cacheKey, {
+          headings: nextHeadings,
+          htmlContent: mathHtml,
+        });
+        setHtmlContent(mathHtml);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [post]);
 
   // 图片渐进淡入（Intersection Observer）

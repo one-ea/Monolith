@@ -68,6 +68,28 @@ const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   site_theme_design: "classic",
 };
 
+const SITE_SETTINGS_CACHE_KEY = "monolith_public_settings_v1";
+
+function loadCachedSiteSettings(): PublicSiteSettings {
+  try {
+    const raw = window.localStorage.getItem(SITE_SETTINGS_CACHE_KEY);
+    if (!raw) return DEFAULT_SITE_SETTINGS;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return DEFAULT_SITE_SETTINGS;
+    }
+    const next: PublicSiteSettings = { ...DEFAULT_SITE_SETTINGS };
+    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+      if (key in next && typeof val === "string") {
+        (next as Record<string, string>)[key] = val;
+      }
+    }
+    return next;
+  } catch {
+    return DEFAULT_SITE_SETTINGS;
+  }
+}
+
 type SiteSettingsContextValue = {
   settings: PublicSiteSettings;
   dateSettings: SiteDateSettings;
@@ -82,7 +104,7 @@ function normalizeDatePrecision(value: string): SiteDatePrecision {
 }
 
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<PublicSiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [settings, setSettings] = useState<PublicSiteSettings>(() => loadCachedSiteSettings());
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -97,7 +119,13 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       })
       .then((data) => {
         if (cancelled) return;
-        setSettings((previous) => ({ ...previous, ...data }));
+        setSettings((previous) => {
+          const merged = { ...previous, ...data };
+          try {
+            window.localStorage.setItem(SITE_SETTINGS_CACHE_KEY, JSON.stringify(merged));
+          } catch { /* ignore storage quota errors */ }
+          return merged;
+        });
       })
       .catch(() => {})
       .finally(() => {

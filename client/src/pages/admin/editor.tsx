@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { fetchAdminPost, createPost, updatePost, uploadImage, localizePostImages, fetchPostVersions, restorePostVersion, type LockInfo, type PostVersion } from "@/lib/api";
 import { CARD_GRID_SIZE_LABEL, CARD_IMAGE_MODE_LABEL, clampCardHeight, clampCardWidth, getArticleCardImageMode, getCardGridSize } from "@/lib/card-layout";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderMarkdown, renderMarkdownAsync, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
 import { analyzePost } from "@/lib/seo-analyzer";
 import { buildPageDocument, runAudit, summarizeAudit, type SiteContext } from "@monolith/seo-core";
 import { Save, Eye, EyeOff, Upload, Image, ChevronDown, ChevronUp, Bold, Italic, Heading2, Heading3, Link2, Code, Quote, List, ListOrdered, Minus, Maximize2, Minimize2, Table, CheckSquare, FileCode, ImageDown, History, Check, X, ArrowDownUp, PanelRightClose, PanelRight, ArrowLeft, RotateCcw, SlidersHorizontal, CheckCircle2, AlertTriangle, XCircle, LockKeyhole } from "lucide-react";
@@ -155,6 +155,22 @@ export function AdminEditor() {
   const [passwordChange, setPasswordChange] = useState(false);
   const [removePassword, setRemovePassword] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
+  const [previewHtml, setPreviewHtml] = useState("");
+
+  useEffect(() => {
+    if (!showPreview) return;
+    setPreviewHtml(renderMarkdown(form.content));
+    if (!hasMathFormula(form.content) || isKatexLoaded()) return;
+    let cancelled = false;
+    void renderMarkdownAsync(form.content)
+      .then((mathHtml) => {
+        if (!cancelled) setPreviewHtml(mathHtml);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showPreview, form.content]);
   const [uploading, setUploading] = useState(false);
   const [wordCount, setWordCount] = useState(0);
   const [metaCollapsed, setMetaCollapsed] = useState(false);
@@ -1241,7 +1257,7 @@ export function AdminEditor() {
               {form.title && (
                 <h1 className="mb-[16px] font-heading text-[24px] font-semibold tracking-[-0.03em]">{form.title}</h1>
               )}
-              <div className="prose-monolith" dangerouslySetInnerHTML={{ __html: renderMarkdown(form.content) }} />
+              <div className="prose-monolith" dangerouslySetInnerHTML={{ __html: previewHtml }} />
             </div>
           </div>
         )}
