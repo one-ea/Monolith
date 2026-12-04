@@ -1,5 +1,5 @@
 import { buildPageDocument, parseImageSize, renderJsonLdScript, renderSeoHead, resolveOgImage, stripMarkdown, type ImageSize, type SiteContext } from "@monolith/seo-core";
-import { getBackendUrl } from "./_shared";
+import { fetchBackend, hasBackend, type ApiEnv } from "./_shared";
 
 // Cloudflare Pages Function — 爬虫预渲染中间件
 // 拦截社交平台/搜索引擎爬虫，返回带完整 SEO head 的文章 HTML；
@@ -7,10 +7,9 @@ import { getBackendUrl } from "./_shared";
 // 普通用户请求不受影响，直接返回 SPA
 
 const BOT_UA_REGEX =
-  /bot|crawl|spider|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Discordbot|Embedly|Quora Link Preview|Showyoubot|outbrain|pinterest|vkShare|W3C_Validator|baiduspider|yandex|sogou|360Spider/i;
+  /bot|crawl|spider|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Discordbot|Embedly|Quora Link Preview|Showyoubot|outbrain|pinterest|vkShare|W3C_Validator|baiduspider|yandex|sogou|360Spider|MicroMessenger|QQ\/|Weibo|DingTalk|Feishu|Lark|Bytespider|Applebot|BingPreview|GPTBot|OAI-SearchBot|ClaudeBot|PerplexityBot|Google-Extended/i;
 
-interface Env {
-  API_BASE: string;
+interface Env extends ApiEnv {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
 }
 
@@ -22,6 +21,18 @@ interface PublicSeoSettings {
   author_name?: string;
   author_avatar?: string;
 }
+
+const appendVary = (headers: Headers, token: string) => {
+  const existing = headers.get("Vary");
+  if (!existing) {
+    headers.set("Vary", token);
+    return;
+  }
+  const parts = existing.split(",").map((p) => p.trim().toLowerCase());
+  if (!parts.includes(token.toLowerCase())) {
+    headers.set("Vary", `${existing}, ${token}`);
+  }
+};
 
 const withHsts: PagesFunction<Env> = async (context) => {
   const response = await context.next();
@@ -96,11 +107,10 @@ const markdownProxy: PagesFunction<Env> = async (context) => {
     });
   }
 
-  const backend = getBackendUrl(context.env);
-  if (!backend) return context.next();
+  if (!hasBackend(context.env)) return context.next();
 
   // 不透传客户端 headers，避免泄漏 Cookie / Authorization 给后端代理链路
-  const res = await fetch(`${backend}/posts/${mdMatch[1]}.md`, {
+  const res = await fetchBackend(context.env, `/posts/${mdMatch[1]}.md`, {
     method,
     headers: { Accept: "text/markdown" },
   });
@@ -124,36 +134,51 @@ const prerender: PagesFunction<Env> = async (context) => {
   // 检测 User-Agent 是否为爬虫
   const ua = request.headers.get("user-agent") || "";
   if (!BOT_UA_REGEX.test(ua)) {
-    // 普通用户 → 直接返回 SPA
-    return context.next();
+    // 普通用户 → 直接返回 SPA，并声明 Vary: User-Agent 避免边缘把 SPA/预渲染混用缓存
+    const spaRes = await context.next();
+    const varied = new Response(spaRes.body, spaRes);
+    appendVary(varied.headers, "User-Agent");
+    return varied;
   }
 
   // 爬虫请求 → 从后端获取文章数据与公开站点设置
   const slug = postMatch[1];
-  const backend = getBackendUrl(context.env);
-  if (!backend) {
+  if (!hasBackend(context.env)) {
     return context.next();
   }
 
   try {
-    const headers = { "User-Agent": "Monolith-Prerender/1.0" };
+    const headers = { "User-Agent": "Monolith-Prerender/1.0", "X-Monolith-Prerender": "1" };
     const [apiResult, settingsResult] = await Promise.allSettled([
-      fetch(`${backend}/api/posts/${slug}`, { headers }),
-      fetch(`${backend}/api/settings/public`, { headers }),
+      fetchBackend(context.env, `/api/posts/${slug}`, { headers }),
+      fetchBackend(context.env, "/api/settings/public", { headers }),
     ]);
     if (apiResult.status === "rejected") return context.next();
     const apiRes = apiResult.value;
 
     if (!apiRes.ok) {
       // 文章不存在或需要访问密码：不要把受保护内容渲染进 head。
-      // 401 时额外标记 noindex，避免搜索引擎索引“需要密码”的占位页。
+      // 404 时返回真实 404 + noindex 消除 Soft-404；401 时标记 noindex。
       const fallback = await context.next();
-      if (apiRes.status === 401) {
-        const secured = new Response(fallback.body, fallback);
-        secured.headers.set("X-Robots-Tag", "noindex, nofollow");
-        return secured;
+      const outHeaders = new Headers(fallback.headers);
+      appendVary(outHeaders, "User-Agent");
+      if (apiRes.status === 404) {
+        outHeaders.set("X-Robots-Tag", "noindex, nofollow");
+        outHeaders.set("Cache-Control", "no-store");
+        return new Response(fallback.body, {
+          status: 404,
+          statusText: "Not Found",
+          headers: outHeaders,
+        });
       }
-      return fallback;
+      if (apiRes.status === 401) {
+        outHeaders.set("X-Robots-Tag", "noindex, nofollow");
+      }
+      return new Response(fallback.body, {
+        status: fallback.status,
+        statusText: fallback.statusText,
+        headers: outHeaders,
+      });
     }
 
     const post = (await apiRes.json()) as {
@@ -223,6 +248,7 @@ const prerender: PagesFunction<Env> = async (context) => {
         // 10 分钟窗口：文章编辑后爬虫侧最长延迟一档刷新，避免 24h 陈旧 head
         "Cache-Control": "public, max-age=600, s-maxage=600",
         "X-Robots-Tag": "index, follow",
+        "Vary": "User-Agent",
       },
     });
   } catch {

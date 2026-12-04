@@ -1,11 +1,12 @@
 import {
-  buildTargetUrl,
   createApiBaseErrorResponse,
-  getBackendUrl,
+  fetchBackend,
+  hasBackend,
+  type ApiEnv,
 } from "../_shared";
 
 // Cloudflare Pages Function — 反向代理所有 /api/* 请求到 Workers 后端
-export const onRequest: PagesFunction<{ API_BASE: string }> = async (context) => {
+export const onRequest: PagesFunction<ApiEnv> = async (context) => {
   // 直接处理 CORS 预检请求，不转发
   if (context.request.method === "OPTIONS") {
     const origin = context.request.headers.get("Origin") || "*";
@@ -21,8 +22,7 @@ export const onRequest: PagesFunction<{ API_BASE: string }> = async (context) =>
     });
   }
 
-  const backend = getBackendUrl(context.env);
-  if (!backend) {
+  if (!hasBackend(context.env)) {
     const origin = context.request.headers.get("Origin") || "*";
     return createApiBaseErrorResponse({
       "Access-Control-Allow-Origin": origin,
@@ -30,9 +30,10 @@ export const onRequest: PagesFunction<{ API_BASE: string }> = async (context) =>
     });
   }
 
-  const target = buildTargetUrl(backend, context.request);
+  const url = new URL(context.request.url);
+  const pathAndSearch = `${url.pathname}${url.search}`;
 
-  const res = await fetch(target, {
+  const res = await fetchBackend(context.env, pathAndSearch, {
     method: context.request.method,
     headers: context.request.headers,
     body: context.request.method !== "GET" && context.request.method !== "HEAD"
@@ -44,9 +45,15 @@ export const onRequest: PagesFunction<{ API_BASE: string }> = async (context) =>
   const origin = context.request.headers.get("Origin") || "*";
   const responseHeaders = new Headers(res.headers);
   responseHeaders.set("Access-Control-Allow-Origin", origin);
-  // 保留后端为解锁响应设置的 Vary: Cookie, Authorization，再追加 Origin。
-  const existingVary = responseHeaders.get("Vary");
-  responseHeaders.set("Vary", existingVary ? `${existingVary}, Origin` : "Origin");
+  // 保留后端为解锁响应设置的 Vary: Cookie, Authorization，再追加 Origin（去重）。
+  const varyList = (responseHeaders.get("Vary") || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (!varyList.some((item) => item.toLowerCase() === "origin")) {
+    varyList.push("Origin");
+  }
+  responseHeaders.set("Vary", varyList.join(", "));
 
   return new Response(res.body, {
     status: res.status,

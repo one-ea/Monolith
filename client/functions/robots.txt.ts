@@ -1,12 +1,13 @@
 import {
-  buildTargetUrl,
   createPlainApiBaseErrorResponse,
-  getBackendUrl,
+  fetchBackend,
+  hasBackend,
+  type ApiEnv,
 } from "./_shared";
 
 // 代理 /robots.txt 到 Workers 后端
 // 仅允许 GET/HEAD，避免成为开放 method 转发器
-export const onRequest: PagesFunction<{ API_BASE: string }> = async (context) => {
+export const onRequest: PagesFunction<ApiEnv> = async (context) => {
   const method = context.request.method.toUpperCase();
   if (method !== "GET" && method !== "HEAD") {
     return new Response("Method Not Allowed", {
@@ -15,14 +16,13 @@ export const onRequest: PagesFunction<{ API_BASE: string }> = async (context) =>
     });
   }
 
-  const backend = getBackendUrl(context.env);
-  if (!backend) {
+  if (!hasBackend(context.env)) {
     return createPlainApiBaseErrorResponse();
   }
 
-  const target = buildTargetUrl(backend, context.request);
+  const url = new URL(context.request.url);
   // 不透传客户端 headers，避免泄漏 Cookie / Authorization 给后端代理链路
-  const res = await fetch(target, {
+  const res = await fetchBackend(context.env, `${url.pathname}${url.search}`, {
     method,
     headers: { Accept: "text/plain" },
   });
