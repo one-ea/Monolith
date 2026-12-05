@@ -872,7 +872,7 @@ app.get("/api/posts/:slug", async (c) => {
   const ua = rawUa.toLowerCase();
   const isPrerender = c.req.header("X-Monolith-Prerender") === "1" || ua.includes("monolith-prerender");
   const isBot = isPrerender
-    || /bot|crawl|spider|slurp|facebookexternalhit|twitterbot|slackbot|telegrambot|whatsapp|discordbot/i.test(rawUa);
+    || /bot|crawl|spider|slurp|googleother|google-extended|bingpreview|facebookexternalhit|twitterbot|slackbot|telegrambot|whatsapp|discordbot/i.test(rawUa);
 
   if (!isBot) {
     // 异步递增浏览量 + 记录日访问量——不阻塞响应

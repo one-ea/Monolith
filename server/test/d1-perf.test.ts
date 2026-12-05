@@ -173,6 +173,14 @@ test("/api/health skips DB init, bots skip view writes, and R2Adapter writes siz
   );
   assert.equal(botRes.status, 200);
 
+  const googleOtherRes = await app.request(
+    "/api/posts/hello",
+    { headers: { "User-Agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GoogleOther) Chrome/120.0.0.0 Safari/537.36" } },
+    env as never,
+    executionCtx as never,
+  );
+  assert.equal(googleOtherRes.status, 200);
+
   const prerenderRes = await app.request(
     "/api/posts/hello",
     { headers: { "User-Agent": "Mozilla/5.0", "X-Monolith-Prerender": "1" } },
