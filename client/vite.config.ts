@@ -60,10 +60,25 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
-        // og-default.png 仅用于社交分享卡（爬虫抓取），无需离线预缓存
-        globIgnores: ["**/og-default.png"],
+        // og-default.png 仅用于社交分享卡，KaTeX 与后台管理块按需懒加载，不占首页离线预缓存预算
+        globIgnores: [
+          "**/og-default.png",
+          "**/katex*.{js,css}",
+          "**/monaco*",
+          "**/editor-*.js",
+          "**/dashboard-*.js",
+          "**/analytics-*.js",
+          "**/backup-*.js",
+          "**/settings-*.js",
+          "**/media-*.js",
+          "**/access-*.js",
+          "**/seo-*.js",
+          "**/admin-*.js",
+        ],
         cleanupOutdatedCaches: true,
         navigateFallbackDenylist: [
+          /^\/api\//i,
+          /^\/cdn\//i,
           /^\/sitemap\.xml$/i,
           /^\/robots\.txt$/i,
           /^\/rss\.xml$/i,
@@ -121,5 +136,13 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/katex")) return "katex";
+          if (id.includes("node_modules/lucide-react")) return "icons";
+        },
+      },
+    },
   },
 });

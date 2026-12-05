@@ -68,6 +68,48 @@ const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   site_theme_design: "classic",
 };
 
+const SITE_SETTINGS_CACHE_KEY = "monolith_public_settings_v1";
+// 可执行脚本注入字段不写入/不从本地启动缓存恢复，确保公共设置请求失败时不会执行已删除的旧脚本。
+const NON_CACHEABLE_SETTING_KEYS = new Set<keyof PublicSiteSettings>([
+  "custom_header",
+  "custom_footer",
+  "custom_snippets",
+]);
+
+function pickCacheableSiteSettings(settings: PublicSiteSettings): Partial<PublicSiteSettings> {
+  const cacheable: Partial<PublicSiteSettings> = {};
+  for (const key of Object.keys(DEFAULT_SITE_SETTINGS) as (keyof PublicSiteSettings)[]) {
+    if (!NON_CACHEABLE_SETTING_KEYS.has(key)) {
+      cacheable[key] = settings[key];
+    }
+  }
+  return cacheable;
+}
+
+function loadCachedSiteSettings(): PublicSiteSettings {
+  try {
+    const raw = window.localStorage.getItem(SITE_SETTINGS_CACHE_KEY);
+    if (!raw) return DEFAULT_SITE_SETTINGS;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return DEFAULT_SITE_SETTINGS;
+    }
+    const next: PublicSiteSettings = { ...DEFAULT_SITE_SETTINGS };
+    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+      if (
+        Object.prototype.hasOwnProperty.call(DEFAULT_SITE_SETTINGS, key) &&
+        !NON_CACHEABLE_SETTING_KEYS.has(key as keyof PublicSiteSettings) &&
+        typeof val === "string"
+      ) {
+        (next as Record<string, string>)[key] = val;
+      }
+    }
+    return next;
+  } catch {
+    return DEFAULT_SITE_SETTINGS;
+  }
+}
+
 type SiteSettingsContextValue = {
   settings: PublicSiteSettings;
   dateSettings: SiteDateSettings;
@@ -82,7 +124,7 @@ function normalizeDatePrecision(value: string): SiteDatePrecision {
 }
 
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<PublicSiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [settings, setSettings] = useState<PublicSiteSettings>(() => loadCachedSiteSettings());
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -97,7 +139,14 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       })
       .then((data) => {
         if (cancelled) return;
-        setSettings((previous) => ({ ...previous, ...data }));
+        const merged: PublicSiteSettings = { ...DEFAULT_SITE_SETTINGS, ...data };
+        try {
+          window.localStorage.setItem(
+            SITE_SETTINGS_CACHE_KEY,
+            JSON.stringify(pickCacheableSiteSettings(merged)),
+          );
+        } catch { /* ignore storage quota errors */ }
+        setSettings(merged);
       })
       .catch(() => {})
       .finally(() => {
