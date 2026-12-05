@@ -195,6 +195,29 @@ test("/api/health skips DB init, bots skip view writes, and R2Adapter writes siz
   const rowAfterHuman = sqlite.prepare("SELECT view_count FROM posts WHERE slug = 'hello'").get() as { view_count: number };
   assert.equal(rowAfterHuman.view_count, 1);
 
+  const inAppUa = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) MicroMessenger/8.0.50 DingTalk/7.5";
+  const inAppHumanRes = await app.request(
+    "/api/posts/hello",
+    { headers: { "User-Agent": inAppUa } },
+    env as never,
+    executionCtx as never,
+  );
+  assert.equal(inAppHumanRes.status, 200);
+  await new Promise((r) => setTimeout(r, 20));
+  const rowAfterInApp = sqlite.prepare("SELECT view_count FROM posts WHERE slug = 'hello'").get() as { view_count: number };
+  assert.equal(rowAfterInApp.view_count, 2, "in-app browser readers must still be counted");
+
+  const inAppPrerenderRes = await app.request(
+    "/api/posts/hello",
+    { headers: { "User-Agent": inAppUa, "X-Monolith-Prerender": "1" } },
+    env as never,
+    executionCtx as never,
+  );
+  assert.equal(inAppPrerenderRes.status, 200);
+  await new Promise((r) => setTimeout(r, 20));
+  const rowAfterInAppPrerender = sqlite.prepare("SELECT view_count FROM posts WHERE slug = 'hello'").get() as { view_count: number };
+  assert.equal(rowAfterInAppPrerender.view_count, 2, "prerender requests with in-app UAs must still skip view writes");
+
   const r2 = new R2Adapter({
     async get() {
       return {

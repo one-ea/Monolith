@@ -201,7 +201,6 @@ export class PostgresAdapter implements IDatabase {
       )
     `;
     await this.client`CREATE INDEX IF NOT EXISTS pg_friend_links_status_idx ON friend_links(status)`;
-    await this.client`CREATE INDEX IF NOT EXISTS pg_posts_published_pinned_created_idx ON posts(published, listed, pinned, created_at)`;
     await this.client`
       CREATE TABLE IF NOT EXISTS post_versions (
         id SERIAL PRIMARY KEY,
@@ -212,7 +211,6 @@ export class PostgresAdapter implements IDatabase {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
-    await this.client`CREATE INDEX IF NOT EXISTS pg_post_versions_post_created_idx ON post_versions(post_id, created_at)`;
     await this.client`
       CREATE TABLE IF NOT EXISTS reactions (
         id SERIAL PRIMARY KEY,
@@ -234,7 +232,11 @@ export class PostgresAdapter implements IDatabase {
       )
     `;
     await this.client`CREATE INDEX IF NOT EXISTS pg_visits_path_idx ON visits(path)`;
-    await this.client`CREATE INDEX IF NOT EXISTS pg_visits_created_at_idx ON visits(created_at)`;
+    await Promise.all([
+      this.client`CREATE INDEX IF NOT EXISTS pg_posts_published_pinned_created_idx ON posts(published, listed, pinned, created_at)`,
+      this.client`CREATE INDEX IF NOT EXISTS pg_post_versions_post_created_idx ON post_versions(post_id, created_at)`,
+      this.client`CREATE INDEX IF NOT EXISTS pg_visits_created_at_idx ON visits(created_at)`,
+    ]);
   }
 
   /* ── 内部辅助 ─────────────────── */

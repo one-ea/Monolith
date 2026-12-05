@@ -159,7 +159,6 @@ export class TursoAdapter implements IDatabase {
     await this.ensureSettingsTable();
     await this.ensureViewCountColumn();
     await this.ensurePinnedColumn();
-    await this.db.run(sql`CREATE INDEX IF NOT EXISTS posts_published_pinned_created_idx ON posts(published, listed, pinned, created_at)`);
     await this.ensureCommentsTable();
     await this.ensureGuestbookMessagesTable();
     await this.ensureFriendLinksTable();
@@ -174,7 +173,6 @@ export class TursoAdapter implements IDatabase {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`);
     await this.ensurePostVersionsPostId();
-    await this.db.run(sql`CREATE INDEX IF NOT EXISTS post_versions_post_created_idx ON post_versions(post_id, created_at)`);
     await this.db.run(sql`CREATE TABLE IF NOT EXISTS reactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
@@ -192,7 +190,11 @@ export class TursoAdapter implements IDatabase {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`);
     await this.db.run(sql`CREATE INDEX IF NOT EXISTS visits_path_idx ON visits(path)`);
-    await this.db.run(sql`CREATE INDEX IF NOT EXISTS visits_created_at_idx ON visits(created_at)`);
+    await Promise.all([
+      this.db.run(sql`CREATE INDEX IF NOT EXISTS posts_published_pinned_created_idx ON posts(published, listed, pinned, created_at)`),
+      this.db.run(sql`CREATE INDEX IF NOT EXISTS post_versions_post_created_idx ON post_versions(post_id, created_at)`),
+      this.db.run(sql`CREATE INDEX IF NOT EXISTS visits_created_at_idx ON visits(created_at)`),
+    ]);
   }
 
   private async ensurePinnedColumn(): Promise<void> {
