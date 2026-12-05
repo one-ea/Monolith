@@ -33,7 +33,7 @@ export const onRequest: PagesFunction<ApiEnv> = async (context) => {
   const url = new URL(context.request.url);
   const pathAndSearch = `${url.pathname}${url.search}`;
 
-  const res = await fetchBackend(context.env, pathAndSearch, {
+  const res = await fetchBackend(context.env, url, pathAndSearch, {
     method: context.request.method,
     headers: context.request.headers,
     body: context.request.method !== "GET" && context.request.method !== "HEAD"

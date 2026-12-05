@@ -110,7 +110,7 @@ const markdownProxy: PagesFunction<Env> = async (context) => {
   if (!hasBackend(context.env)) return context.next();
 
   // 不透传客户端 headers，避免泄漏 Cookie / Authorization 给后端代理链路
-  const res = await fetchBackend(context.env, `/posts/${mdMatch[1]}.md`, {
+  const res = await fetchBackend(context.env, request.url, `/posts/${mdMatch[1]}.md`, {
     method,
     headers: { Accept: "text/markdown" },
   });
@@ -150,8 +150,8 @@ const prerender: PagesFunction<Env> = async (context) => {
   try {
     const headers = { "User-Agent": "Monolith-Prerender/1.0", "X-Monolith-Prerender": "1" };
     const [apiResult, settingsResult] = await Promise.allSettled([
-      fetchBackend(context.env, `/api/posts/${slug}`, { headers }),
-      fetchBackend(context.env, "/api/settings/public", { headers }),
+      fetchBackend(context.env, url, `/api/posts/${slug}`, { headers }),
+      fetchBackend(context.env, url, "/api/settings/public", { headers }),
     ]);
     if (apiResult.status === "rejected") return context.next();
     const apiRes = apiResult.value;

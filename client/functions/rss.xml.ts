@@ -22,7 +22,7 @@ export const onRequest: PagesFunction<ApiEnv> = async (context) => {
 
   const url = new URL(context.request.url);
   // RSS 永远匿名：不透传 Cookie / Authorization，避免解锁内容进入 public 缓存。
-  const res = await fetchBackend(context.env, `${url.pathname}${url.search}`, {
+  const res = await fetchBackend(context.env, url, `${url.pathname}${url.search}`, {
     method,
     headers: { Accept: "application/rss+xml, application/xml, text/xml" },
   });

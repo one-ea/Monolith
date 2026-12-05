@@ -47,7 +47,7 @@ export const onRequest: PagesFunction<ApiEnv> = async (context) => {
     if (val) forwardHeaders.set(name, val);
   }
 
-  const res = await fetchBackend(context.env, pathAndSearch, {
+  const res = await fetchBackend(context.env, url, pathAndSearch, {
     method,
     headers: forwardHeaders,
   });

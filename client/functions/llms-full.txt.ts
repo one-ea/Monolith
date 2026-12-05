@@ -22,7 +22,7 @@ export const onRequest: PagesFunction<ApiEnv> = async (context) => {
 
   const url = new URL(context.request.url);
   // 不透传客户端 headers（含 If-None-Match 由后端统一处理 304），避免泄漏凭据
-  const res = await fetchBackend(context.env, `${url.pathname}${url.search}`, {
+  const res = await fetchBackend(context.env, url, `${url.pathname}${url.search}`, {
     method,
     headers: { Accept: "text/plain" },
   });

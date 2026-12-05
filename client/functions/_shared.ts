@@ -23,17 +23,22 @@ export function buildTargetUrl(backend: string, request: Request): string {
 
 export async function fetchBackend(
   env: ApiEnv,
+  requestUrl: string | URL,
   pathAndSearch: string,
   init?: RequestInit,
 ): Promise<Response> {
+  const normalizedPath = pathAndSearch.startsWith("/") ? pathAndSearch : `/${pathAndSearch}`;
   if (env.API) {
-    return env.API.fetch(`https://monolith.internal${pathAndSearch}`, init);
+    // Service Binding 负责路由到目标 Worker；保留公开请求 origin，
+    // 避免未显式配置 site_origin / SITE_ORIGIN 时后端 pickSiteOrigin 回退到占位内部域名。
+    const publicOrigin = (requestUrl instanceof URL ? requestUrl : new URL(requestUrl)).origin;
+    return env.API.fetch(`${publicOrigin}${normalizedPath}`, init);
   }
   const backend = getBackendUrl(env);
   if (!backend) {
     throw new Error("Missing API binding and API_BASE");
   }
-  return fetch(`${backend}${pathAndSearch}`, init);
+  return fetch(`${backend}${normalizedPath}`, init);
 }
 
 export function createApiBaseErrorResponse(headers?: HeadersInit): Response {
