@@ -29,9 +29,12 @@ export function hasMathFormula(md: string): boolean {
   const inlineRegex = /(?<!\\)\$([^$\n]+?)\$/g;
   let match: RegExpExecArray | null;
   while ((match = inlineRegex.exec(masked)) !== null) {
-    if (isValidInlineMathMatch(match[1], masked, match.index + match[0].length)) {
+    const matchEnd = match.index + match[0].length;
+    if (isValidInlineMathMatch(match[1], masked, matchEnd)) {
       return true;
     }
+    // 候选被拒时，保留结束的 `$` 作为下一次候选匹配的起始分隔符（如 "$5 and $x$"）
+    inlineRegex.lastIndex = matchEnd - 1;
   }
   return false;
 }
@@ -42,16 +45,27 @@ export function replaceMathFormulas(
 ): string {
   const { masked, preserved } = protectCodeBlocks(md);
 
-  let out = masked.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex: string) =>
+  const afterDisplay = masked.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex: string) =>
     renderFormula(tex.trim(), true),
   );
 
-  out = out.replace(/(?<!\\)\$([^$\n]+?)\$/g, (full: string, tex: string, offset: number, source: string) => {
-    if (!isValidInlineMathMatch(tex, source, offset + full.length)) {
-      return full;
+  const inlineRegex = /(?<!\\)\$([^$\n]+?)\$/g;
+  const parts: string[] = [];
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = inlineRegex.exec(afterDisplay)) !== null) {
+    const matchEnd = match.index + match[0].length;
+    if (!isValidInlineMathMatch(match[1], afterDisplay, matchEnd)) {
+      // 保留结束的 `$` 给下一轮扫描，避免吞掉后续公式的起始分隔符
+      inlineRegex.lastIndex = matchEnd - 1;
+      continue;
     }
-    return renderFormula(tex.trim(), false);
-  });
+    parts.push(afterDisplay.slice(cursor, match.index));
+    parts.push(renderFormula(match[1].trim(), false));
+    cursor = matchEnd;
+  }
+  parts.push(afterDisplay.slice(cursor));
+  const out = parts.join("");
 
   return out.replace(/\x00MATH_GUARD_(\d+)\x00/g, (_, idx: string) => preserved[parseInt(idx, 10)]);
 }

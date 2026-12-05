@@ -119,13 +119,11 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       })
       .then((data) => {
         if (cancelled) return;
-        setSettings((previous) => {
-          const merged = { ...previous, ...data };
-          try {
-            window.localStorage.setItem(SITE_SETTINGS_CACHE_KEY, JSON.stringify(merged));
-          } catch { /* ignore storage quota errors */ }
-          return merged;
-        });
+        const merged: PublicSiteSettings = { ...DEFAULT_SITE_SETTINGS, ...data };
+        try {
+          window.localStorage.setItem(SITE_SETTINGS_CACHE_KEY, JSON.stringify(merged));
+        } catch { /* ignore storage quota errors */ }
+        setSettings(merged);
       })
       .catch(() => {})
       .finally(() => {

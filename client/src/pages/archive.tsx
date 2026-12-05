@@ -51,26 +51,32 @@ export function ArchivePage() {
     grouped.get(year)!.push(post);
   }
   const years = Array.from(grouped.keys()).sort((a, b) => Number(b) - Number(a));
-  const archiveTitle = selectedCategory
-    ? `分类：${selectedCategory}`
-    : selectedTag
-      ? `标签：${selectedTag}`
-      : "归档";
-  const archiveDescription = selectedCategory
-    ? `共 ${visiblePosts.length} 篇 ${selectedCategory} 分类文章，按时间倒序排列。`
-    : selectedTag
-      ? `共 ${visiblePosts.length} 篇「${selectedTag}」标签文章，按时间倒序排列。`
-      : `共 ${posts.length} 篇文章，按时间倒序排列。`;
-  const archiveUrl = selectedCategory
+  const archiveTitle = selectedCategory && selectedTag
+    ? `分类：${selectedCategory} · 标签：${selectedTag}`
+    : selectedCategory
+      ? `分类：${selectedCategory}`
+      : selectedTag
+        ? `标签：${selectedTag}`
+        : "归档";
+  const archiveDescription = selectedCategory && selectedTag
+    ? `共 ${visiblePosts.length} 篇 ${selectedCategory} 分类下「${selectedTag}」标签文章，按时间倒序排列。`
+    : selectedCategory
+      ? `共 ${visiblePosts.length} 篇 ${selectedCategory} 分类文章，按时间倒序排列。`
+      : selectedTag
+        ? `共 ${visiblePosts.length} 篇「${selectedTag}」标签文章，按时间倒序排列。`
+        : `共 ${posts.length} 篇文章，按时间倒序排列。`;
+  const queryParts: string[] = [];
+  if (selectedCategory) queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
+  if (selectedTag) queryParts.push(`tag=${encodeURIComponent(selectedTag)}`);
+  const archiveUrl = queryParts.length > 0 ? `/archive?${queryParts.join("&")}` : "/archive";
+  const categoryUrl = selectedCategory
     ? `/archive?category=${encodeURIComponent(selectedCategory)}`
-    : selectedTag
-      ? `/archive?tag=${encodeURIComponent(selectedTag)}`
-      : "/archive";
+    : "/archive";
   const breadcrumbs = [
     { name: "首页", url: "/" },
     { name: "归档", url: "/archive" },
-    ...(selectedCategory ? [{ name: `分类：${selectedCategory}`, url: archiveUrl }] : []),
-    ...(!selectedCategory && selectedTag ? [{ name: `标签：${selectedTag}`, url: archiveUrl }] : []),
+    ...(selectedCategory ? [{ name: `分类：${selectedCategory}`, url: categoryUrl }] : []),
+    ...(selectedTag ? [{ name: `标签：${selectedTag}`, url: archiveUrl }] : []),
   ];
 
   return (

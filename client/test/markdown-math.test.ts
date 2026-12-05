@@ -25,3 +25,18 @@ test("hasMathFormula and replaceMathFormulas handle valid inline and block math"
   assert.match(out, /`\$a\+b\$`/);
   assert.match(out, /\[DISPLAY:a\^2 \+ b\^2 = c\^2\]/);
 });
+
+test("rejected currency candidate does not swallow the opening delimiter of a following formula", () => {
+  assert.equal(hasMathFormula("$5 and $x$"), true);
+  assert.equal(hasMathFormula("$5~$20 和 $x+1$"), true);
+
+  const render = (tex: string, display: boolean) =>
+    display ? `[DISPLAY:${tex}]` : `[INLINE:${tex}]`;
+
+  assert.equal(replaceMathFormulas("$5 and $x$", render), "$5 and [INLINE:x]");
+  assert.equal(replaceMathFormulas("$5~$20 和 $x+1$", render), "$5~$20 和 [INLINE:x+1]");
+  assert.equal(
+    replaceMathFormulas("单价 $5，另有 $10 到 $20，公式 $a^2+b^2$", render),
+    "单价 $5，另有 $10 到 $20，公式 [INLINE:a^2+b^2]",
+  );
+});
