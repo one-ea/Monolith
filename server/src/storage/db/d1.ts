@@ -18,10 +18,12 @@ type DrizzleD1 = ReturnType<typeof drizzle>;
 
 export class D1Adapter implements IDatabase {
   private db: DrizzleD1;
+  private autoSchemaMigration: boolean;
   private schemaReady: Promise<void> | null = null;
 
-  constructor(d1: D1Database) {
+  constructor(d1: D1Database, options?: { autoSchemaMigration?: boolean }) {
     this.db = drizzle(d1);
+    this.autoSchemaMigration = options?.autoSchemaMigration ?? true;
   }
 
   /**
@@ -698,7 +700,7 @@ export class D1Adapter implements IDatabase {
   /* ── 独立页 ───────────────────── */
 
   async getPublishedPages(): Promise<PageSummary[]> {
-    await this.ensurePagesTable();
+    if (this.autoSchemaMigration) await this.ensurePagesTable();
     return this.db
       .select({
         slug: pages.slug,
@@ -712,7 +714,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async getAllPages(): Promise<Page[]> {
-    await this.ensurePagesTable();
+    if (this.autoSchemaMigration) await this.ensurePagesTable();
     const rows = await this.db.select().from(pages).orderBy(pages.sortOrder);
     return rows.map((p) => ({
       id: p.id,
@@ -728,7 +730,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async getPageBySlug(slug: string): Promise<Page | null> {
-    await this.ensurePagesTable();
+    if (this.autoSchemaMigration) await this.ensurePagesTable();
     const [page] = await this.db.select().from(pages).where(eq(pages.slug, slug));
     if (!page) return null;
     return {
@@ -751,7 +753,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async upsertPage(data: UpsertPageInput): Promise<{ action: "created" | "updated" }> {
-    await this.ensurePagesTable();
+    if (this.autoSchemaMigration) await this.ensurePagesTable();
     const existing = await this.db
       .select({ id: pages.id })
       .from(pages)
@@ -814,7 +816,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async saveSettings(settings: Record<string, string>): Promise<void> {
-    await this.ensureSettingsTable();
+    if (this.autoSchemaMigration) await this.ensureSettingsTable();
     for (const [key, value] of Object.entries(settings)) {
       await this.db.run(
         sql`INSERT INTO settings (key, value) VALUES (${key}, ${value}) ON CONFLICT(key) DO UPDATE SET value = ${value}`
@@ -1019,37 +1021,37 @@ export class D1Adapter implements IDatabase {
       .limit(limit);
 
 
-    return Promise.all(
-      rows.map(async (post) => ({
-        id: post.id,
-        slug: post.slug,
-        title: post.title,
-        excerpt: post.excerpt || "",
-        coverColor: post.coverColor || "",
-        coverImage: post.coverImage || "",
-        cardWidth: normalizeCardWidth(post.cardWidth),
-        cardHeight: normalizeCardHeight(post.cardHeight),
-        createdAt: post.createdAt,
-        tags: await this.getPostTags(post.id),
-        pinned: post.pinned,
-        publishAt: post.publishAt,
-        seriesSlug: post.seriesSlug || null,
-        category: post.category || "",
-      }))
-    );
+    const tagMap = await this.getPostTagsMap(rows.map((post) => post.id));
+
+    return rows.map((post) => ({
+      id: post.id,
+      slug: post.slug,
+      title: post.title,
+      excerpt: post.excerpt || "",
+      coverColor: post.coverColor || "",
+      coverImage: post.coverImage || "",
+      cardWidth: normalizeCardWidth(post.cardWidth),
+      cardHeight: normalizeCardHeight(post.cardHeight),
+      createdAt: post.createdAt,
+      tags: tagMap.get(post.id) || [],
+      pinned: post.pinned,
+      publishAt: post.publishAt,
+      seriesSlug: post.seriesSlug || null,
+      category: post.category || "",
+    }));
   }
 
   /* ── 阅读统计 ───────────────────── */
 
   async incrementViewCount(slug: string): Promise<void> {
-    await this.ensureViewCountColumn();
+    if (this.autoSchemaMigration) await this.ensureViewCountColumn();
     await this.db.run(
       sql`UPDATE posts SET view_count = view_count + 1 WHERE slug = ${slug}`
     );
   }
 
   async getViewStats(topN = 10): Promise<ViewStats> {
-    await this.ensureViewCountColumn();
+    if (this.autoSchemaMigration) await this.ensureViewCountColumn();
     const totalResult = await this.db.run(
       sql`SELECT COALESCE(SUM(view_count), 0) as total FROM posts`
     );
@@ -1078,7 +1080,25 @@ export class D1Adapter implements IDatabase {
 
   /* ── RSS 专用 ─────────────────── */
 
-  async getRecentPublishedPosts(limit: number) {
+  async getRecentPublishedPosts(limit: number, options?: { includeContent?: boolean }) {
+    const includeContent = options?.includeContent ?? true;
+    if (!includeContent) {
+      const rows = await this.db
+        .select({
+          slug: posts.slug,
+          title: posts.title,
+          excerpt: posts.excerpt,
+          createdAt: posts.createdAt,
+          updatedAt: posts.updatedAt,
+        })
+        .from(posts)
+        .where(this.publicPostFilter())
+        .orderBy(desc(posts.createdAt))
+        .limit(limit);
+
+      return rows.map((r) => ({ ...r, excerpt: r.excerpt || "", content: "" }));
+    }
+
     const rows = await this.db
       .select({
         slug: posts.slug,
@@ -1099,7 +1119,7 @@ export class D1Adapter implements IDatabase {
   /* ── 评论 ─────────────────── */
 
   async getApprovedComments(postSlug: string): Promise<Comment[]> {
-    await this.ensureCommentsTable();
+    if (this.autoSchemaMigration) await this.ensureCommentsTable();
     const result = await this.db.run(
       sql`SELECT c.id, c.post_id, c.author_name, c.author_email, c.content, c.approved, c.parent_id, c.is_admin, c.created_at
           FROM comments c
@@ -1122,7 +1142,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async addComment(input: CreateCommentInput): Promise<Comment> {
-    await this.ensureCommentsTable();
+    if (this.autoSchemaMigration) await this.ensureCommentsTable();
     // 查找文章 ID
     const [post] = await this.db
       .select({ id: posts.id })
@@ -1162,7 +1182,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async addCommentReply(parentId: number, input: Pick<CreateCommentInput, "authorName" | "content">) {
-    await this.ensureCommentsTable();
+    if (this.autoSchemaMigration) await this.ensureCommentsTable();
     const found = await this.db.run(sql`SELECT c.*, p.slug AS post_slug, p.title AS post_title FROM comments c INNER JOIN posts p ON c.post_id = p.id WHERE c.id = ${parentId} AND c.approved = 1 LIMIT 1`);
     const row = found.results?.[0] as Record<string, unknown> | undefined;
     if (!row) throw new Error("只能回复同一文章中已审核的评论");
@@ -1174,7 +1194,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async getCommentById(id: number): Promise<(Comment & { postSlug: string; postTitle: string }) | null> {
-    await this.ensureCommentsTable();
+    if (this.autoSchemaMigration) await this.ensureCommentsTable();
     const result = await this.db.run(sql`SELECT c.*, p.slug AS post_slug, p.title AS post_title FROM comments c INNER JOIN posts p ON c.post_id = p.id WHERE c.id = ${id} LIMIT 1`);
     const row = result.results?.[0] as Record<string, unknown> | undefined;
     if (!row) return null;
@@ -1194,7 +1214,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async getAllComments(): Promise<(Comment & { postSlug: string; postTitle: string })[]> {
-    await this.ensureCommentsTable();
+    if (this.autoSchemaMigration) await this.ensureCommentsTable();
     const result = await this.db.run(
       sql`SELECT c.id, c.post_id, c.author_name, c.author_email, c.content, c.approved, c.parent_id, c.is_admin, c.created_at,
                  p.slug as post_slug, p.title as post_title
@@ -1219,7 +1239,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async approveComment(id: number) {
-    await this.ensureCommentsTable();
+    if (this.autoSchemaMigration) await this.ensureCommentsTable();
     const result = await this.db.run(sql`SELECT c.*, p.slug AS post_slug, p.title AS post_title FROM comments c INNER JOIN posts p ON c.post_id = p.id WHERE c.id = ${id} LIMIT 1`);
     const row = result.results?.[0] as Record<string, unknown> | undefined;
     if (!row) return { found: false, becameApproved: false };
@@ -1236,7 +1256,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async deleteComment(id: number): Promise<boolean> {
-    await this.ensureCommentsTable();
+    if (this.autoSchemaMigration) await this.ensureCommentsTable();
     // 先删目标行拿 found 标志（FK 生效时引擎级联清掉后代）；
     // 再用递归 CTE 兜底清理后代，覆盖 PRAGMA foreign_keys 未生效的连接；
     // UNION 去重保证 parent_id 成环的脏数据下递归自然终止
@@ -1254,7 +1274,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async getCommentCount(postSlug: string): Promise<number> {
-    await this.ensureCommentsTable();
+    if (this.autoSchemaMigration) await this.ensureCommentsTable();
     const result = await this.db.run(
       sql`SELECT COUNT(*) as count FROM comments c
           INNER JOIN posts p ON c.post_id = p.id
@@ -1350,7 +1370,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async getApprovedFriendLinks(): Promise<FriendLink[]> {
-    await this.ensureFriendLinksTable();
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
     const rows = await this.db
       .select()
       .from(friendLinks)
@@ -1360,7 +1380,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async getAllFriendLinks(): Promise<FriendLink[]> {
-    await this.ensureFriendLinksTable();
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
     const rows = await this.db
       .select()
       .from(friendLinks)
@@ -1369,7 +1389,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async createFriendLink(input: CreateFriendLinkInput): Promise<FriendLink> {
-    await this.ensureFriendLinksTable();
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
     const [created] = await this.db
       .insert(friendLinks)
       .values({
@@ -1389,7 +1409,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async updateFriendLink(id: number, input: UpdateFriendLinkInput): Promise<FriendLink | null> {
-    await this.ensureFriendLinksTable();
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
     const patch = {
       ...(input.name !== undefined && { name: input.name }),
       ...(input.url !== undefined && { url: input.url }),
@@ -1416,13 +1436,13 @@ export class D1Adapter implements IDatabase {
   }
 
   async deleteFriendLink(id: number): Promise<boolean> {
-    await this.ensureFriendLinksTable();
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
     const result = await this.db.delete(friendLinks).where(eq(friendLinks.id, id)).returning();
     return result.length > 0;
   }
 
   async importFriendLinks(input: CreateFriendLinkInput[]): Promise<number> {
-    await this.ensureFriendLinksTable();
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
     let imported = 0;
     for (const item of input) {
       await this.db
@@ -1621,7 +1641,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async toggleReaction(postSlug: string, type: string, ipHash: string): Promise<{ action: "added" | "removed" }> {
-    await this.ensureReactionsTable();
+    if (this.autoSchemaMigration) await this.ensureReactionsTable();
     // 检查是否已存在
     const [existing] = await this.db
       .select()
@@ -1649,7 +1669,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async recordVisit(data: { path: string; country: string; refererDomain: string; deviceType: string }): Promise<void> {
-    await this.ensureVisitsTable();
+    if (this.autoSchemaMigration) await this.ensureVisitsTable();
     await this.db.insert(visits).values({
       path: data.path,
       country: data.country,
@@ -1659,7 +1679,7 @@ export class D1Adapter implements IDatabase {
   }
 
   async getAnalytics(daysInput: number) {
-    await this.ensureVisitsTable();
+    if (this.autoSchemaMigration) await this.ensureVisitsTable();
     let days = Math.max(0, parseInt(String(daysInput), 10));
     if (isNaN(days)) days = 7;
     const sinceMod = `-${days} days`;
