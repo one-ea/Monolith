@@ -23,6 +23,7 @@ import {
   shortHash,
   verifyPassword,
 } from "./security/password";
+import { secretEquals } from "./security/secret-compare";
 import {
   createUnlockToken,
   getUnlockSecret,
@@ -1866,7 +1867,7 @@ app.post("/api/auth/login", async (c) => {
     }
   }
 
-  if (!body.password || body.password !== c.env.ADMIN_PASSWORD) {
+  if (typeof body.password !== "string" || !body.password || !(await secretEquals(body.password, c.env.ADMIN_PASSWORD))) {
     return c.json({ error: "密码错误" }, 401);
   }
 
