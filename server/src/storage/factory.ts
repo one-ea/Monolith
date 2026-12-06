@@ -15,6 +15,51 @@ import { S3Adapter } from "./object/s3";
 import { ImgbedAdapter, type ImgbedAuthStyle, type ImgbedManageApi } from "./object/imgbed";
 
 /**
+ * 从环境变量构造 imgbed 图床适配器。
+ * 存储工厂（STORAGE_PROVIDER=imgbed）与 admin 转存路由共用；
+ * 转存场景下 IMGBED_* 可独立于 STORAGE_PROVIDER 配置。
+ *
+ * 配置走 Workers env 而非后台 settings 键值：IObjectStorage 在请求中间件里
+ * 构造，凭据/端点属基础设施机密（与 S3_* 同层，secret 管理走 wrangler /
+ * Dashboard，不进 D1 明文）；接入 DB settings 会引入 storage → DB 反向依赖。
+ * 行为微调项（jsonPath / urlTemplate 等）先以 env 落地，控制台管理留作后续提案。
+ */
+export function createImgbedAdapter(env: Record<string, unknown>): ImgbedAdapter {
+  const uploadUrl = env.IMGBED_UPLOAD_URL as string;
+
+  if (!uploadUrl) {
+    throw new Error(
+      "imgbed 配置不完整，需要设置: IMGBED_UPLOAD_URL（可选: IMGBED_TOKEN, IMGBED_AUTH_STYLE, " +
+      "IMGBED_AUTH_QUERY, IMGBED_FILE_FIELD, IMGBED_RESPONSE_TYPE, IMGBED_JSON_PATH, " +
+      "IMGBED_URL_TEMPLATE, IMGBED_UPLOAD_FIELDS, IMGBED_MANAGE_API）"
+    );
+  }
+
+  let extraFields: Record<string, string> | undefined;
+  const rawFields = env.IMGBED_UPLOAD_FIELDS as string | undefined;
+  if (rawFields) {
+    try {
+      extraFields = JSON.parse(rawFields) as Record<string, string>;
+    } catch {
+      throw new Error('IMGBED_UPLOAD_FIELDS 必须是 JSON 对象，如 {"strategy_id":"1"}');
+    }
+  }
+
+  return new ImgbedAdapter({
+    uploadUrl,
+    token: env.IMGBED_TOKEN as string | undefined,
+    authStyle: env.IMGBED_AUTH_STYLE as ImgbedAuthStyle | undefined,
+    authQuery: env.IMGBED_AUTH_QUERY as string | undefined,
+    fileField: env.IMGBED_FILE_FIELD as string | undefined,
+    responseType: env.IMGBED_RESPONSE_TYPE as "json" | "text" | undefined,
+    jsonPath: env.IMGBED_JSON_PATH as string | undefined,
+    urlTemplate: env.IMGBED_URL_TEMPLATE as string | undefined,
+    extraFields,
+    manageApi: env.IMGBED_MANAGE_API as ImgbedManageApi | undefined,
+  });
+}
+
+/**
  * 创建数据库适配器
  * 支持的 DB_PROVIDER: 'd1' (默认) | 'turso' | 'postgres'
  */
@@ -121,44 +166,8 @@ export function createObjectStorage(env: Record<string, unknown>): IObjectStorag
       });
     }
 
-    case "imgbed": {
-      // 配置走 Workers env 而非后台 settings 键值：IObjectStorage 在请求中间件里
-      // 构造，凭据/端点属基础设施机密（与 S3_* 同层，secret 管理走 wrangler /
-      // Dashboard，不进 D1 明文）；接入 DB settings 会引入 storage → DB 反向依赖。
-      // 行为微调项（jsonPath / urlTemplate 等）先以 env 落地，控制台管理留作后续提案。
-      const uploadUrl = env.IMGBED_UPLOAD_URL as string;
-
-      if (!uploadUrl) {
-        throw new Error(
-          "imgbed 配置不完整，需要设置: IMGBED_UPLOAD_URL（可选: IMGBED_TOKEN, IMGBED_AUTH_STYLE, " +
-          "IMGBED_AUTH_QUERY, IMGBED_FILE_FIELD, IMGBED_RESPONSE_TYPE, IMGBED_JSON_PATH, " +
-          "IMGBED_URL_TEMPLATE, IMGBED_UPLOAD_FIELDS, IMGBED_MANAGE_API）"
-        );
-      }
-
-      let extraFields: Record<string, string> | undefined;
-      const rawFields = env.IMGBED_UPLOAD_FIELDS as string | undefined;
-      if (rawFields) {
-        try {
-          extraFields = JSON.parse(rawFields) as Record<string, string>;
-        } catch {
-          throw new Error('IMGBED_UPLOAD_FIELDS 必须是 JSON 对象，如 {"strategy_id":"1"}');
-        }
-      }
-
-      return new ImgbedAdapter({
-        uploadUrl,
-        token: env.IMGBED_TOKEN as string | undefined,
-        authStyle: env.IMGBED_AUTH_STYLE as ImgbedAuthStyle | undefined,
-        authQuery: env.IMGBED_AUTH_QUERY as string | undefined,
-        fileField: env.IMGBED_FILE_FIELD as string | undefined,
-        responseType: env.IMGBED_RESPONSE_TYPE as "json" | "text" | undefined,
-        jsonPath: env.IMGBED_JSON_PATH as string | undefined,
-        urlTemplate: env.IMGBED_URL_TEMPLATE as string | undefined,
-        extraFields,
-        manageApi: env.IMGBED_MANAGE_API as ImgbedManageApi | undefined,
-      });
-    }
+    case "imgbed":
+      return createImgbedAdapter(env);
 
     default:
       throw new Error(`不支持的存储提供者: ${provider}。可选值: r2, s3, imgbed`);

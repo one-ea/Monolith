@@ -11,7 +11,7 @@ import { parsePublicCommentInput } from "./public-comment-input";
 import { cors } from "hono/cors";
 import { sign, verify } from "hono/jwt";
 import type { Context } from "hono";
-import { createDatabase, createObjectStorage } from "./storage/factory";
+import { createDatabase, createObjectStorage, createImgbedAdapter } from "./storage/factory";
 import { ImgbedAdapter } from "./storage/object/imgbed";
 import type { CreateFriendLinkInput, CreatePostInput, ContentLockKind, FriendLink, IDatabase, PostAccess, PostLock } from "./storage/interfaces";
 import type { IObjectStorage } from "./storage/interfaces";
@@ -2559,8 +2559,384 @@ app.post("/api/admin/localize-all-images", async (c) => {
     results.push({ slug: post.slug, title: post.title, replaced, failed });
   }
 
-  return c.json({ totalReplaced, totalFailed, posts: results });
+      return c.json({ totalReplaced, totalFailed, posts: results });
 });
+
+// ── 转存图床（imgbed）─────────────────────────
+// 存量媒体（R2/S3 → 图床）与外链直传（外链 → 图床）两个入口；
+// IMGBED_* 独立于 STORAGE_PROVIDER 配置，正文引用重写为图床直链，
+// 原 R2/S3 对象保留作备份。
+
+const TRANSFER_IMAGE_EXTS = /\.(jpe?g|png|gif|webp|svg|avif|bmp)$/i;
+const TRANSFER_VIDEO_EXTS = /\.(mp4|webm|ogg|mov)$/i;
+
+type TransferMediaKind = "image" | "video" | "other";
+
+function transferMediaKind(url: string): TransferMediaKind {
+  if (TRANSFER_VIDEO_EXTS.test(url)) return "video";
+  if (TRANSFER_IMAGE_EXTS.test(url)) return "image";
+  return "other";
+}
+
+/** 转存请求共通参数校验：默认只转图片，视频需显式勾选 */
+async function readTransferRequest(
+  c: AppContext
+): Promise<{ ok: true; body: { scope: "post" | "all"; slug?: string; wantImage: boolean; wantVideo: boolean } } | { ok: false; response: Response }> {
+  const parsed = await readJson<{
+    scope?: "post" | "all";
+    slug?: string;
+    types?: { image?: boolean; video?: boolean };
+  }>(c);
+  if (!parsed.ok) return parsed;
+  const { scope = "all", slug, types } = parsed.body;
+  const wantImage = types?.image !== false;
+  const wantVideo = types?.video === true;
+  if (!wantImage && !wantVideo) {
+    return { ok: false, response: c.json({ error: "请至少选择一种媒体类型" }, 400) };
+  }
+  if (scope !== "post" && scope !== "all") {
+    return { ok: false, response: c.json({ error: "scope 只支持 post 或 all" }, 400) };
+  }
+  if (scope === "post" && !slug) {
+    return { ok: false, response: c.json({ error: "缺少文章 slug" }, 400) };
+  }
+  return { ok: true, body: { scope, slug, wantImage, wantVideo } };
+}
+
+/** 从内容中提取 /cdn/uploads/* 引用键（Markdown 与 HTML 属性两种形态） */
+function extractCdnUploadKeys(content: string): string[] {
+  const keys = new Set<string>();
+  const regex = /\/cdn\/(uploads\/[^\s"')\]]+)/g;
+  let match;
+  while ((match = regex.exec(content)) !== null) {
+    keys.add(match[1]);
+  }
+  return Array.from(keys);
+}
+
+/** 把存储对象流读成完整 ArrayBuffer（图床上传需要） */
+async function readObjectBuffer(body: ReadableStream<Uint8Array>): Promise<ArrayBuffer> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes.buffer;
+}
+
+/** 外链媒体下载：图片 10MB，视频 50MB；视频按扩展名判定后放宽 content-type */
+async function fetchTransferMedia(
+  url: string,
+  kind: "image" | "video",
+  redirectCount = 0
+): Promise<{ body: ArrayBuffer; contentType: string }> {
+  const maxBytes = kind === "video" ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (redirectCount > 3) throw new Error("重定向次数过多");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const response = await fetch(url, {
+      headers: { "User-Agent": "Monolith-Bot/1.0" },
+      signal: controller.signal,
+      // 手动跟随重定向并逐跳校验，避免公开 URL 302 到内网 / 非 https 目标。
+      redirect: "manual",
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location) throw new Error("重定向缺少 Location");
+      let next: string;
+      try {
+        next = new URL(location, url).toString();
+      } catch {
+        throw new Error("重定向地址无效");
+      }
+      if (!isSafeImageUrl(next)) throw new Error("重定向目标不允许");
+      return fetchTransferMedia(next, kind, redirectCount + 1);
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const contentType = response.headers.get("content-type") || "";
+    const contentTypeOk = kind === "video"
+      ? contentType.startsWith("video/") || contentType === "application/octet-stream"
+      : contentType.startsWith("image/");
+    if (!contentTypeOk) throw new Error(`响应 content-type 不是预期的媒体类型 (${contentType || "未知"})`);
+    const contentLength = Number(response.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      throw new Error(`超过 ${Math.round(maxBytes / 1024 / 1024)}MB 限制`);
+    }
+    if (!response.body) throw new Error("响应没有内容");
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          throw new Error(`超过 ${Math.round(maxBytes / 1024 / 1024)}MB 限制`);
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const body = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { body: body.buffer, contentType };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** 构造转存目标图床客户端；未配置时返回 400 */
+function resolveTransferImgbed(c: AppContext): { ok: true; imgbed: ImgbedAdapter } | { ok: false; response: Response } {
+  try {
+    return { ok: true, imgbed: createImgbedAdapter(c.env as unknown as Record<string, unknown>) };
+  } catch (err) {
+    return { ok: false, response: c.json({ error: err instanceof Error ? err.message : "图床未配置" }, 400) };
+  }
+}
+
+// 本地存量媒体转存图床：读当前存储对象 → 上传图床 → 重写正文引用
+app.post("/api/admin/imgbed/transfer-local", async (c) => {
+  const request = await readTransferRequest(c);
+  if (!request.ok) return request.response;
+  const { scope, slug, wantImage, wantVideo } = request.body;
+
+  const db = c.get("db");
+  const storage = c.get("storage");
+
+  const posts = scope === "post"
+    ? [await db.getPostBySlug(slug!)]
+    : await db.getAllPosts();
+
+  let imgbed: ImgbedAdapter;
+  const imgbedResolved = resolveTransferImgbed(c);
+  if (!imgbedResolved.ok) return imgbedResolved.response;
+  imgbed = imgbedResolved.imgbed;
+
+  const urlCache = new Map<string, string>(); // key → 图床直链，跨文章去重复传
+  const errors: string[] = [];
+  let totalTransferred = 0;
+  let totalFailed = 0;
+  const results: { slug: string; title: string; transferred: number; failed: number }[] = [];
+
+  for (const post of posts) {
+    if (!post) continue;
+    const keys = extractCdnUploadKeys(post.content).filter((key) => {
+      const kind = transferMediaKind(key);
+      if (kind === "image") return wantImage;
+      if (kind === "video") return wantVideo;
+      return false; // 未知扩展名不转存
+    });
+    if (keys.length === 0) continue;
+
+    let content = post.content;
+    let transferred = 0;
+    let failed = 0;
+
+    for (const key of keys) {
+      const localUrl = `/cdn/${key}`;
+      if (!content.includes(localUrl)) continue;
+      let imgbedUrl = urlCache.get(key);
+      if (!imgbedUrl) {
+        try {
+          const object = await storage.get(key);
+          if (!object) throw new Error("对象不存在于当前存储");
+          const bytes = await readObjectBuffer(object.body);
+          const put = await imgbed.put(key, bytes, { contentType: object.contentType });
+          imgbedUrl = put.url;
+          if (!imgbedUrl) throw new Error("图床未返回直链");
+          urlCache.set(key, imgbedUrl);
+        } catch (err) {
+          failed++;
+          errors.push(`${key}: ${err instanceof Error ? err.message : "未知错误"}`);
+          continue;
+        }
+      }
+      content = content.split(localUrl).join(imgbedUrl);
+      transferred++;
+    }
+
+    if (transferred > 0) await db.updatePost(post.slug, { content });
+    totalTransferred += transferred;
+    totalFailed += failed;
+    if (transferred > 0 || failed > 0) {
+      results.push({ slug: post.slug, title: post.title, transferred, failed });
+    }
+  }
+
+  return c.json({ totalTransferred, totalFailed, posts: results, errors: errors.slice(0, 20) });
+});
+
+// 媒体库单（多）文件转存：只重写引用指定 key 的文章
+app.post("/api/admin/imgbed/transfer-keys", async (c) => {
+  const parsed = await readJson<{ keys?: string[]; types?: { image?: boolean; video?: boolean } }>(c);
+  if (!parsed.ok) return parsed.response;
+  const keys = (parsed.body.keys || []).filter((key) => typeof key === "string" && key.startsWith("uploads/"));
+  if (keys.length === 0) return c.json({ error: "缺少有效的文件 keys" }, 400);
+
+  const wantImage = parsed.body.types?.image !== false;
+  const wantVideo = parsed.body.types?.video === true;
+
+  const db = c.get("db");
+  const storage = c.get("storage");
+
+  let imgbed: ImgbedAdapter;
+  const imgbedResolved = resolveTransferImgbed(c);
+  if (!imgbedResolved.ok) return imgbedResolved.response;
+  imgbed = imgbedResolved.imgbed;
+
+  const targetKeys = new Set(keys);
+  const errors: string[] = [];
+  let totalTransferred = 0;
+  let totalFailed = 0;
+  const results: { slug: string; title: string; transferred: number; failed: number }[] = [];
+
+  const allPosts = await db.getAllPosts();
+  for (const post of allPosts) {
+    const referenced = extractCdnUploadKeys(post.content).filter((key) => targetKeys.has(key));
+    if (referenced.length === 0) continue;
+
+    let content = post.content;
+    let transferred = 0;
+    let failed = 0;
+
+    for (const key of referenced) {
+      const kind = transferMediaKind(key);
+      if (kind === "image" && !wantImage) continue;
+      if (kind === "video" && !wantVideo) continue;
+
+      const localUrl = `/cdn/${key}`;
+      if (!content.includes(localUrl)) continue;
+      try {
+        const object = await storage.get(key);
+        if (!object) throw new Error("对象不存在于当前存储");
+        const bytes = await readObjectBuffer(object.body);
+        const put = await imgbed.put(key, bytes, { contentType: object.contentType });
+        if (!put.url) throw new Error("图床未返回直链");
+        content = content.split(localUrl).join(put.url);
+        transferred++;
+      } catch (err) {
+        failed++;
+        errors.push(`${key}: ${err instanceof Error ? err.message : "未知错误"}`);
+      }
+    }
+
+    if (transferred > 0) await db.updatePost(post.slug, { content });
+    totalTransferred += transferred;
+    totalFailed += failed;
+    if (transferred > 0 || failed > 0) {
+      results.push({ slug: post.slug, title: post.title, transferred, failed });
+    }
+  }
+
+  return c.json({ totalTransferred, totalFailed, posts: results, errors: errors.slice(0, 20) });
+});
+
+// 非图床外链直传图床：下载外链 → 直传图床（不落 R2/S3）→ 重写正文引用
+app.post("/api/admin/imgbed/transfer-external", async (c) => {
+  const request = await readTransferRequest(c);
+  if (!request.ok) return request.response;
+  const { scope, slug, wantImage, wantVideo } = request.body;
+
+  const db = c.get("db");
+
+  let imgbed: ImgbedAdapter;
+  const imgbedResolved = resolveTransferImgbed(c);
+  if (!imgbedResolved.ok) return imgbedResolved.response;
+  imgbed = imgbedResolved.imgbed;
+
+  const posts = scope === "post"
+    ? [await db.getPostBySlug(slug!)]
+    : await db.getAllPosts();
+
+  const errors: string[] = [];
+  let totalTransferred = 0;
+  let totalFailed = 0;
+  const results: { slug: string; title: string; transferred: number; failed: number }[] = [];
+
+  for (const post of posts) {
+    if (!post) continue;
+    const externalUrls = extractExternalImageUrls(post.content).filter((url) => {
+      // 已在图床上的直链不再回传
+      if (imgbed.ownsUrl(url)) return false;
+      const kind = transferMediaKind(url);
+      // 明确视频扩展名走视频勾选；图片与无扩展名外链走图片勾选
+      // （对齐 localize-all-images 的识别范围），content-type 校验兜底
+      if (kind === "video") return wantVideo;
+      return wantImage;
+    });
+    if (externalUrls.length === 0) continue;
+
+    let content = post.content;
+    let transferred = 0;
+    let failed = 0;
+
+    for (const url of externalUrls) {
+      let kind = transferMediaKind(url);
+      if (kind === "other") kind = "image"; // 无扩展名外链按图片下载，content-type 校验兜底
+      if (!isSafeImageUrl(url)) {
+        failed++;
+        errors.push(`${url}: 仅允许 HTTPS 外部媒体地址`);
+        continue;
+      }
+      try {
+        const { body: arrayBuf, contentType } = await fetchTransferMedia(url, kind);
+        const urlExt = TRANSFER_IMAGE_EXTS.test(url) || TRANSFER_VIDEO_EXTS.test(url)
+          ? (url.split("?")[0].split("#")[0].split(".").pop() || "").toLowerCase()
+          : "";
+        const ext = urlExt || (contentType.includes("mp4") ? "mp4"
+          : contentType.includes("webm") ? "webm"
+          : contentType.includes("ogg") ? "ogg"
+          : contentType.includes("quicktime") ? "mov"
+          : contentType.includes("jpeg") || contentType.includes("jpg") ? "jpg"
+          : contentType.includes("png") ? "png"
+          : contentType.includes("gif") ? "gif"
+          : contentType.includes("webp") ? "webp"
+          : contentType.includes("svg") ? "svg"
+          : "bin");
+        const key = `uploads/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const put = await imgbed.put(key, arrayBuf, { contentType });
+        if (!put.url) throw new Error("图床未返回直链");
+        content = content.split(url).join(put.url);
+        transferred++;
+      } catch (err) {
+        failed++;
+        errors.push(`${url}: ${err instanceof Error ? err.message : "未知错误"}`);
+      }
+    }
+
+    if (transferred > 0) await db.updatePost(post.slug, { content });
+    totalTransferred += transferred;
+    totalFailed += failed;
+    if (transferred > 0 || failed > 0) {
+      results.push({ slug: post.slug, title: post.title, transferred, failed });
+    }
+  }
+
+  return c.json({ totalTransferred, totalFailed, posts: results, errors: errors.slice(0, 20) });
+});
+
 
 // 上传图片
 app.post("/api/admin/upload", async (c) => {

@@ -931,6 +931,58 @@ export async function localizeAllImages(): Promise<LocalizeAllResult> {
   return res.json();
 }
 
+/* ── 转存图床（imgbed）───────────────────────── */
+
+export type ImgbedTransferTypes = {
+  /** 转存图片（默认 true） */
+  image?: boolean;
+  /** 转存视频（默认 false，需显式勾选） */
+  video?: boolean;
+};
+
+export type ImgbedTransferResult = {
+  totalTransferred: number;
+  totalFailed: number;
+  posts: { slug: string; title: string; transferred: number; failed: number }[];
+  errors?: string[];
+};
+
+async function postImgbedTransfer(path: string, body: unknown): Promise<ImgbedTransferResult> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await readError(res, "转存图床失败"));
+  return res.json();
+}
+
+/** 本地存量媒体（R2/S3）转存图床 */
+export function transferLocalToImgbed(payload: {
+  scope: "post" | "all";
+  slug?: string;
+  types?: ImgbedTransferTypes;
+}): Promise<ImgbedTransferResult> {
+  return postImgbedTransfer("/api/admin/imgbed/transfer-local", payload);
+}
+
+/** 非图床外链直传图床（不落 R2/S3） */
+export function transferExternalToImgbed(payload: {
+  scope: "post" | "all";
+  slug?: string;
+  types?: ImgbedTransferTypes;
+}): Promise<ImgbedTransferResult> {
+  return postImgbedTransfer("/api/admin/imgbed/transfer-external", payload);
+}
+
+/** 媒体库单（多）文件转存图床：重写引用指定文件的文章 */
+export function transferKeysToImgbed(payload: {
+  keys: string[];
+  types?: ImgbedTransferTypes;
+}): Promise<ImgbedTransferResult> {
+  return postImgbedTransfer("/api/admin/imgbed/transfer-keys", payload);
+}
+
 /* ── Halo 迁移导入 ─────────────────────────── */
 export type HaloPreview = {
   success: boolean;
