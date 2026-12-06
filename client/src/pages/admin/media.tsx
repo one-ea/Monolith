@@ -3,11 +3,12 @@ import { Link } from "wouter";
 import {
   fetchMedia, deleteMedia, uploadImage,
   localizeAllImages,
+  transferLocalToImgbed, transferExternalToImgbed, transferKeysToImgbed,
   type MediaItem,
 } from "@/lib/api";
 import {
   Trash2, Image as ImageIcon, Grid, List, Upload,
-  Copy, Check, X, Eye, ImageDown,
+  Copy, Check, X, Eye, ImageDown, CloudUpload,
 } from "lucide-react";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
@@ -38,6 +39,9 @@ export function AdminMedia() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localizing, setLocalizing] = useState(false);
   const [msg, setMsg] = useState<{ text: string; type: "success" | "error" } | null>(null);
+  // 转存图床：类型勾选（图片默认勾选，视频可选）与进行中的操作
+  const [transferTypes, setTransferTypes] = useState<{ image: boolean; video: boolean }>({ image: true, video: false });
+  const [transferring, setTransferring] = useState<"" | "local" | "external" | "keys">("");
 
   useEffect(() => {
     document.title = "媒体资产 | Monolith";
@@ -129,6 +133,70 @@ export function AdminMedia() {
 
   const totalSize = media.reduce((acc, m) => acc + m.size, 0);
 
+  const transferBusy = transferring !== "";
+
+  const transferTypeLabel = () => [
+    transferTypes.image ? "图片" : "",
+    transferTypes.video ? "视频" : "",
+  ].filter(Boolean).join(" + ") || "（未选择）";
+
+  const reportTransferResult = (result: { totalTransferred: number; totalFailed: number; posts: unknown[]; errors?: string[] }, verb: string) => {
+    if (result.totalTransferred > 0) {
+      setMsg({
+        text: `已${verb} ${result.totalTransferred} 个媒体（涉及 ${result.posts.length} 篇文章）${result.totalFailed ? `，${result.totalFailed} 个失败` : ""}`,
+        type: "success",
+      });
+    } else if (result.totalFailed > 0) {
+      setMsg({ text: `${verb}失败 ${result.totalFailed} 个${result.errors?.length ? `：${result.errors[0]}` : ""}`, type: "error" });
+    } else {
+      setMsg({ text: "没有匹配转存范围的媒体", type: "success" });
+    }
+  };
+
+  const handleTransferAllLocal = async () => {
+    if (!confirm(`确定将所有文章引用的本地${transferTypeLabel()}转存到图床？\n正文引用将改写为图床直链，原对象保留作备份。`)) return;
+    setTransferring("local");
+    setMsg(null);
+    try {
+      const result = await transferLocalToImgbed({ scope: "all", types: transferTypes });
+      reportTransferResult(result, "转存");
+      loadMedia();
+    } catch (err) {
+      setMsg({ text: err instanceof Error ? err.message : "本地转存失败", type: "error" });
+    } finally {
+      setTransferring("");
+    }
+  };
+
+  const handleTransferAllExternal = async () => {
+    if (!confirm(`确定将所有文章的外链${transferTypeLabel()}直传到图床？\n下载外链后直接上传图床，不经过本地对象存储。`)) return;
+    setTransferring("external");
+    setMsg(null);
+    try {
+      const result = await transferExternalToImgbed({ scope: "all", types: transferTypes });
+      reportTransferResult(result, "直传");
+    } catch (err) {
+      setMsg({ text: err instanceof Error ? err.message : "外链直传失败", type: "error" });
+    } finally {
+      setTransferring("");
+    }
+  };
+
+  const handleTransferSingle = async (key: string) => {
+    if (!confirm("确定将此文件转存到图床，并改写引用它的文章？")) return;
+    setTransferring("keys");
+    setMsg(null);
+    try {
+      const result = await transferKeysToImgbed({ keys: [key], types: { image: true, video: true } });
+      reportTransferResult(result, "转存");
+      loadMedia();
+    } catch (err) {
+      setMsg({ text: err instanceof Error ? err.message : "转存失败", type: "error" });
+    } finally {
+      setTransferring("");
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-[960px] py-[32px]">
       {/* ─── 顶栏 ─── */}
@@ -218,6 +286,51 @@ export function AdminMedia() {
           {localizing ? "扫描中..." : "批量转换"}
         </button>
       </div>
+      {/* ─── 转存图床 ─── */}
+      <div className="mb-[16px] rounded-lg border border-border/25 bg-card/10 p-[14px]">
+        <div className="flex flex-col gap-[10px] sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[13px] text-foreground flex items-center gap-[5px]">
+              <CloudUpload className="h-[13px] w-[13px] shrink-0 text-muted-foreground/50" />转存图床
+            </p>
+            <p className="mt-[1px] ml-[18px] text-[11px] text-muted-foreground/35">
+              本地存量与外链媒体转入图床（IMGBED_* 配置），正文引用改写为图床直链
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-[6px]">
+            <label className="flex h-[32px] cursor-pointer select-none items-center gap-[4px] rounded-md px-[6px] text-[11px] text-muted-foreground/70 transition-colors hover:text-foreground">
+              <input
+                type="checkbox"
+                checked={transferTypes.image}
+                onChange={(e) => setTransferTypes((prev) => ({ ...prev, image: e.target.checked }))}
+                className="rounded accent-foreground"
+              />图片
+            </label>
+            <label className="flex h-[32px] cursor-pointer select-none items-center gap-[4px] rounded-md px-[6px] text-[11px] text-muted-foreground/70 transition-colors hover:text-foreground">
+              <input
+                type="checkbox"
+                checked={transferTypes.video}
+                onChange={(e) => setTransferTypes((prev) => ({ ...prev, video: e.target.checked }))}
+                className="rounded accent-foreground"
+              />视频
+            </label>
+            <button
+              onClick={handleTransferAllLocal}
+              disabled={transferBusy || localizing}
+              className="inline-flex items-center gap-[5px] h-[32px] px-[12px] rounded-md text-[12px] text-muted-foreground border border-border/25 hover:text-foreground hover:border-foreground/20 disabled:opacity-50 transition-colors"
+            >
+              <CloudUpload className="h-[12px] w-[12px]" />{transferring === "local" ? "转存中..." : "本地存量转存"}
+            </button>
+            <button
+              onClick={handleTransferAllExternal}
+              disabled={transferBusy || localizing}
+              className="inline-flex items-center gap-[5px] h-[32px] px-[12px] rounded-md text-[12px] text-muted-foreground border border-border/25 hover:text-foreground hover:border-foreground/20 disabled:opacity-50 transition-colors"
+            >
+              <ImageDown className="h-[12px] w-[12px]" />{transferring === "external" ? "直传中..." : "外链直传"}
+            </button>
+          </div>
+        </div>
+      </div>
       {msg && (
         <div className={`mb-[12px] rounded-md px-[12px] py-[8px] text-[12px] ${
           msg.type === "success" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-red-500/10 text-red-400 border border-red-500/20"
@@ -294,6 +407,14 @@ export function AdminMedia() {
                   {copied === item.url ? <Check className="h-[12px] w-[12px] text-green-400" /> : <Copy className="h-[12px] w-[12px]" />}
                 </button>
                 <button
+                  onClick={(e) => { e.stopPropagation(); handleTransferSingle(item.key); }}
+                  disabled={transferBusy}
+                  title="转存图床"
+                  className="p-[5px] rounded-md bg-black/40 text-white/80 hover:bg-black/60 transition-colors disabled:opacity-40"
+                >
+                  <CloudUpload className="h-[12px] w-[12px]" />
+                </button>
+                <button
                   onClick={(e) => { e.stopPropagation(); handleDeleteSingle(item.key); }}
                   className="p-[5px] rounded-md bg-black/40 text-white/80 hover:bg-red-500/80 transition-colors"
                 >
@@ -357,6 +478,13 @@ export function AdminMedia() {
                   className="p-[7px] rounded-md text-muted-foreground/30 hover:text-foreground hover:bg-accent/15 transition-colors" title="复制链接"
                 >
                   {copied === item.url ? <Check className="h-[13px] w-[13px] text-green-400" /> : <Copy className="h-[13px] w-[13px]" />}
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); handleTransferSingle(item.key); }}
+                  disabled={transferBusy}
+                  className="p-[7px] rounded-md text-muted-foreground/30 hover:text-foreground hover:bg-accent/15 transition-colors disabled:opacity-40" title="转存图床"
+                >
+                  <CloudUpload className="h-[13px] w-[13px]" />
                 </button>
                 <button
                   onClick={(e) => { e.stopPropagation(); handleDeleteSingle(item.key); }}
