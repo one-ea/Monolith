@@ -12,6 +12,7 @@ import { cors } from "hono/cors";
 import { sign, verify } from "hono/jwt";
 import type { Context } from "hono";
 import { createDatabase, createObjectStorage } from "./storage/factory";
+import { ImgbedAdapter } from "./storage/object/imgbed";
 import type { CreateFriendLinkInput, CreatePostInput, ContentLockKind, FriendLink, IDatabase, PostAccess, PostLock } from "./storage/interfaces";
 import type { IObjectStorage } from "./storage/interfaces";
 import {
@@ -2439,12 +2440,16 @@ app.post("/api/admin/posts/:slug/localize-images", async (c) => {
     return c.json({ replaced: 0, failed: 0, message: "未发现外链图片" });
   }
 
+  // imgbed 提供者下，已在图床上的直链已是「本地」存储，跳过避免重复下载回传
+  const imgbedStorage = storage instanceof ImgbedAdapter ? storage : null;
+
   let replaced = 0;
   let failed = 0;
   const errors: string[] = [];
   let content = post.content;
 
   for (const url of externalUrls) {
+    if (imgbedStorage?.ownsUrl(url)) continue;
     if (!isSafeImageUrl(url)) {
       failed++;
       errors.push(`${url}: 仅允许 HTTPS 外部图片地址`);
@@ -2496,6 +2501,9 @@ app.post("/api/admin/localize-all-images", async (c) => {
   let totalFailed = 0;
   const results: { slug: string; title: string; replaced: number; failed: number }[] = [];
 
+  // imgbed 提供者下，已在图床上的直链已是「本地」存储，跳过避免重复下载回传
+  const imgbedStorage = storage instanceof ImgbedAdapter ? storage : null;
+
   for (const post of allPosts) {
     const externalUrls = extractExternalImageUrls(post.content);
     if (externalUrls.length === 0) continue;
@@ -2505,6 +2513,7 @@ app.post("/api/admin/localize-all-images", async (c) => {
     let content = post.content;
 
     for (const url of externalUrls) {
+      if (imgbedStorage?.ownsUrl(url)) continue;
       if (!isSafeImageUrl(url)) { failed++; continue; }
       try {
         const { body: arrayBuf, contentType } = await fetchImageWithLimit(url);

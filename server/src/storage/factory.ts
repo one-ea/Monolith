@@ -122,6 +122,10 @@ export function createObjectStorage(env: Record<string, unknown>): IObjectStorag
     }
 
     case "imgbed": {
+      // 配置走 Workers env 而非后台 settings 键值：IObjectStorage 在请求中间件里
+      // 构造，凭据/端点属基础设施机密（与 S3_* 同层，secret 管理走 wrangler /
+      // Dashboard，不进 D1 明文）；接入 DB settings 会引入 storage → DB 反向依赖。
+      // 行为微调项（jsonPath / urlTemplate 等）先以 env 落地，控制台管理留作后续提案。
       const uploadUrl = env.IMGBED_UPLOAD_URL as string;
 
       if (!uploadUrl) {

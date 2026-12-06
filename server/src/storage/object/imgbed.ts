@@ -14,8 +14,8 @@
    配置示例（CloudFlare-ImgBed）：
      STORAGE_PROVIDER=imgbed
      IMGBED_UPLOAD_URL=https://img.example.com/upload
-     IMGBED_TOKEN=<authCode 或 API Token>
-     IMGBED_AUTH_STYLE=query            # authCode 走 query 时改用 IMGBED_AUTH_QUERY=authCode=xxx
+     IMGBED_AUTH_QUERY=authCode=<authCode>       # query 型鉴权走这里
+     # 或 API Token：IMGBED_TOKEN=<token> + IMGBED_AUTH_STYLE=bearer（默认）
      IMGBED_MANAGE_API=imgbed
    ────────────────────────────────────────────── */
 
@@ -54,6 +54,9 @@ const DEFAULT_JSON_PATHS = ["0.src", "src", "data.links.url", "data.url", "image
 /** 上传/管理请求超时 */
 const REQUEST_TIMEOUT_MS = 30_000;
 
+/** 单次上传累计大小上限：Workers isolate 内存有限（128MB），超限立即失败而不是 OOM */
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
 function resolveJsonPath(root: unknown, path: string): string | null {
   let current: unknown = root;
   for (const segment of path.split(".")) {
@@ -91,6 +94,11 @@ export class ImgbedAdapter implements IObjectStorage {
       // 生产图床必须是 https；仅本地回环地址放行 http 用于开发联调
       throw new Error("IMGBED_UPLOAD_URL 必须是 https:// 地址（本地回环地址可用 http）");
     }
+    // 校验 authStyle：query 型鉴权走 IMGBED_AUTH_QUERY，不认识样式直接报配置错误，
+    // 避免未知值静默落入 Basic 分支
+    if (config.authStyle !== undefined && !["bearer", "header", "basic"].includes(config.authStyle)) {
+      throw new Error(`IMGBED_AUTH_STYLE 只支持 bearer / header / basic，收到: ${config.authStyle}（query 型鉴权请改用 IMGBED_AUTH_QUERY）`);
+    }
     this.origin = origin;
     this.config = {
       ...config,
@@ -112,22 +120,34 @@ export class ImgbedAdapter implements IObjectStorage {
     if (typeof data === "string") {
       body = data;
     } else if (data instanceof ArrayBuffer) {
+      if (data.byteLength > MAX_UPLOAD_BYTES) {
+        throw new Error(`图床上传大小超过 ${MAX_UPLOAD_BYTES / 1024 / 1024}MB 限制`);
+      }
       body = new Uint8Array(data);
     } else {
+      // 流式读取并执行累计大小上限：Workers isolate 内存有限，
+      // 无上限缓冲会在请求图床之前 OOM
       const reader = data.getReader();
       const chunks: Uint8Array[] = [];
-      let done = false;
-      while (!done) {
-        const result = await reader.read();
-        if (result.value) chunks.push(result.value);
-        done = result.done;
+      let total = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > MAX_UPLOAD_BYTES) {
+            throw new Error(`图床上传大小超过 ${MAX_UPLOAD_BYTES / 1024 / 1024}MB 限制`);
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
       }
-      const totalLength = chunks.reduce((sum, c) => sum + c.length, 0);
-      body = new Uint8Array(totalLength);
+      body = new Uint8Array(total);
       let offset = 0;
       for (const chunk of chunks) {
         body.set(chunk, offset);
-        offset += chunk.length;
+        offset += chunk.byteLength;
       }
     }
 
@@ -139,22 +159,30 @@ export class ImgbedAdapter implements IObjectStorage {
     const filename = key.split("/").pop() || "upload.bin";
     form.append(this.config.fileField, new Blob([body], { type: options?.contentType || "application/octet-stream" }), filename);
 
-    const res = await this.fetchWithTimeout(this.uploadUrlWithAuth(), {
+    const { ok, status, text } = await this.requestText(this.uploadUrlWithAuth(), {
       method: "POST",
       headers: this.authHeaders(),
       body: form,
     });
 
-    if (!res.ok) {
-      throw new Error(`图床上传失败 (HTTP ${res.status}): ${await errorSnippet(res)}`);
+    if (!ok) {
+      throw new Error(`图床上传失败 (HTTP ${status}): ${snippet(text)}`);
     }
 
-    const text = await res.text();
     const directUrl = this.extractDirectUrl(text);
     if (!directUrl) {
       throw new Error(`图床响应中未找到直链，请检查 IMGBED_RESPONSE_TYPE / IMGBED_JSON_PATH 配置。响应片段: ${snippet(text)}`);
     }
     return { url: directUrl };
+  }
+
+  /** 判断 URL 是否已属于本图床（外链转存、localize 时跳过，避免重复回传） */
+  ownsUrl(url: string): boolean {
+    try {
+      return new URL(url).origin === this.origin;
+    } catch {
+      return false;
+    }
   }
 
   async get(_key: string): Promise<StorageObject | null> {
@@ -174,23 +202,21 @@ export class ImgbedAdapter implements IObjectStorage {
     const id = key.slice("uploads/".length);
     if (!id) throw new Error("缺少图床文件标识");
 
-    let res: Response;
+    let url: string;
     if (this.config.manageApi === "imgbed") {
-      res = await this.fetchWithTimeout(this.withAuthQuery(`${this.origin}/api/manage/delete/${id}`), {
-        method: "DELETE",
-        headers: this.authHeaders(),
-      });
+      url = this.withAuthQuery(`${this.origin}/api/manage/delete/${id}`);
     } else if (this.config.manageApi === "lsky") {
-      res = await this.fetchWithTimeout(this.withAuthQuery(`${this.origin}/api/v1/images/${encodeURIComponent(id)}`), {
-        method: "DELETE",
-        headers: this.authHeaders(),
-      });
+      url = this.withAuthQuery(`${this.origin}/api/v1/images/${encodeURIComponent(id)}`);
     } else {
       throw new Error("图床未配置管理 API (IMGBED_MANAGE_API=imgbed|lsky)，无法删除文件");
     }
 
-    if (!res.ok) {
-      throw new Error(`图床删除失败 (HTTP ${res.status}): ${await errorSnippet(res)}`);
+    const { ok, status, text } = await this.requestText(url, {
+      method: "DELETE",
+      headers: this.authHeaders(),
+    });
+    if (!ok) {
+      throw new Error(`图床删除失败 (HTTP ${status}): ${snippet(text)}`);
     }
   }
 
@@ -266,6 +292,8 @@ export class ImgbedAdapter implements IObjectStorage {
 
   private toDirectUrl(src: string): string | null {
     if (/^https?:\/\//i.test(src)) return src;
+    // 协议相对地址（//cdn.example.com/a.png）按 https 解析，不能拼到本源后面
+    if (src.startsWith("//")) return `https:${src}`;
     if (src.startsWith("/")) return `${this.origin}${src}`;
     if (this.config.urlTemplate) {
       return this.config.urlTemplate.replace("{src}", encodeURIComponent(src));
@@ -274,18 +302,23 @@ export class ImgbedAdapter implements IObjectStorage {
   }
 
   private async listImgbed(limit: number): Promise<StorageListItem[]> {
-    const res = await this.fetchWithTimeout(
-      this.withAuthQuery(`${this.origin}/api/manage/list?start=0&count=${limit}`),
+    // recursive=true：官方默认只列根目录，子目录文件也要对媒体库可见
+    const { ok, status, text } = await this.requestText(
+      this.withAuthQuery(`${this.origin}/api/manage/list?start=0&count=${limit}&recursive=true`),
       { headers: this.authHeaders() },
     );
-    if (!res.ok) {
-      throw new Error(`图床列表获取失败 (HTTP ${res.status}): ${await errorSnippet(res)}`);
+    if (!ok) {
+      throw new Error(`图床列表获取失败 (HTTP ${status}): ${snippet(text)}`);
     }
-    const data = await res.json() as { files?: { name?: string; metadata?: Record<string, unknown> }[] };
+    const data = JSON.parse(text) as { files?: { name?: string; metadata?: Record<string, unknown> }[] };
     return (data.files || []).map((file) => {
       const metadata = file.metadata || {};
-      const size = typeof metadata.size === "number" ? metadata.size : Number(metadata.size) || 0;
-      const uploaded = typeof metadata.uploadDate === "string" ? metadata.uploadDate : new Date().toISOString();
+      // 官方字段为 metadata["File-Size"] 与 metadata.TimeStamp（毫秒时间戳）；
+      // 兼容变体字段 size / uploadDate
+      const size = readSize(metadata["File-Size"]) ?? readSize(metadata.size) ?? 0;
+      const uploaded = readMsDate(metadata.TimeStamp)
+        ?? (typeof metadata.uploadDate === "string" && metadata.uploadDate ? metadata.uploadDate : null)
+        ?? new Date().toISOString();
       return {
         key: `uploads/${file.name || ""}`,
         size,
@@ -301,15 +334,15 @@ export class ImgbedAdapter implements IObjectStorage {
     const maxRequests = 13; // 安全上限：40 条/页 × 13 ≈ 500 条
 
     for (let page = 1; page <= maxRequests && items.length < limit; page++) {
-      const res = await this.fetchWithTimeout(
+      const { ok, status, text } = await this.requestText(
         this.withAuthQuery(`${this.origin}/api/v1/images?page=${page}`),
         { headers: this.authHeaders() },
       );
-      if (!res.ok) {
-        throw new Error(`图床列表获取失败 (HTTP ${res.status}): ${await errorSnippet(res)}`);
+      if (!ok) {
+        throw new Error(`图床列表获取失败 (HTTP ${status}): ${snippet(text)}`);
       }
       // 响应是 API 信封包裹的 Laravel 分页器：data.data 为记录数组，data.last_page 为总页数
-      const payload = await res.json() as {
+      const payload = JSON.parse(text) as {
         data?: {
           data?: {
             key?: string;
@@ -340,14 +373,18 @@ export class ImgbedAdapter implements IObjectStorage {
     return items;
   }
 
-  private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  /** fetch 与响应体读取共用同一超时生命周期，防止图床返回响应头后停发响应体导致长时间挂起 */
+  private async requestText(url: string, init: RequestInit): Promise<{ ok: boolean; status: number; text: string }> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      return await fetch(url, { ...init, signal: controller.signal });
+      const res = await fetch(url, { ...init, signal: controller.signal });
+      const text = await res.text();
+      return { ok: res.ok, status: res.status, text };
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
-        throw new Error(`图床请求超时 (${REQUEST_TIMEOUT_MS / 1000}s): ${url}`);
+        // 错误信息只带脱敏 URL：query 可能携带 authCode/key 凭据
+        throw new Error(`图床请求超时 (${REQUEST_TIMEOUT_MS / 1000}s): ${safeUrlForLog(url)}`);
       }
       throw err;
     } finally {
@@ -356,15 +393,25 @@ export class ImgbedAdapter implements IObjectStorage {
   }
 }
 
+/** 日志与报错用的脱敏 URL：隐藏可能含凭据的 query */
+function safeUrlForLog(url: string): string {
+  const queryIndex = url.indexOf("?");
+  return queryIndex >= 0 ? `${url.slice(0, queryIndex)}?…` : url;
+}
+
+/** 读取大小字段：官方响应为字符串形式的字节数 */
+function readSize(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** TimeStamp 毫秒时间戳 → ISO 字符串 */
+function readMsDate(value: unknown): string | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+  return new Date(value).toISOString();
+}
+
 function snippet(text: string): string {
   const trimmed = text.trim();
   return trimmed.length > 200 ? `${trimmed.slice(0, 200)}…` : trimmed;
-}
-
-async function errorSnippet(res: Response): Promise<string> {
-  try {
-    return snippet(await res.text());
-  } catch {
-    return "<无响应体>";
-  }
 }
