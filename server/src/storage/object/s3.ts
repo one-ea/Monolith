@@ -11,7 +11,7 @@ import {
   DeleteObjectCommand,
   ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
-import type { IObjectStorage, StorageObject, StorageListItem } from "../interfaces";
+import type { IObjectStorage, StorageObject, StorageListItem, StoragePutResult } from "../interfaces";
 
 export type S3Config = {
   endpoint: string;      // 如 https://s3.us-west-002.backblazeb2.com
@@ -45,7 +45,7 @@ export class S3Adapter implements IObjectStorage {
     key: string,
     data: ReadableStream | ArrayBuffer | string,
     options?: { contentType?: string; customMetadata?: Record<string, string> }
-  ): Promise<void> {
+  ): Promise<StoragePutResult> {
     // 将各种输入统一转为 Uint8Array
     let body: Uint8Array | string;
     if (typeof data === "string") {
@@ -78,6 +78,8 @@ export class S3Adapter implements IObjectStorage {
       ContentType: options?.contentType,
       Metadata: options?.customMetadata,
     }));
+
+    return {};
   }
 
   async get(key: string): Promise<StorageObject | null> {
