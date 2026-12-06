@@ -1460,6 +1460,17 @@ app.get("/api/stats/traffic", async (c) => {
   });
 });
 
+const parseUtcDate = (raw?: string | null): Date => {
+  if (!raw) return new Date(NaN);
+  const trimmed = raw.trim();
+  const normalized =
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(trimmed)
+    || /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+$/.test(trimmed)
+      ? `${trimmed.replace(" ", "T")}Z`
+      : trimmed;
+  return new Date(normalized);
+};
+
 // RSS 2.0 XML feed
 app.get("/rss.xml", async (c) => {
   const db = c.get("db");
@@ -1480,13 +1491,17 @@ app.get("/rss.xml", async (c) => {
   const escXml = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-  const items = allPosts.map((p) => `    <item>
+  const items = allPosts.map((p) => {
+    const pubDate = parseUtcDate(p.createdAt);
+    const pubDateStr = Number.isNaN(pubDate.getTime()) ? new Date().toUTCString() : pubDate.toUTCString();
+    return `    <item>
       <title>${escXml(p.title)}</title>
       <link>${siteUrl}/posts/${p.slug}</link>
       <guid isPermaLink="true">${siteUrl}/posts/${p.slug}</guid>
       <description>${escXml(p.excerpt || "")}</description>
-      <pubDate>${new Date(p.createdAt).toUTCString()}</pubDate>
-    </item>`).join("\n");
+      <pubDate>${pubDateStr}</pubDate>
+    </item>`;
+  }).join("\n");
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -1523,10 +1538,21 @@ app.get("/sitemap.xml", async (c) => {
   const urls: string[] = [];
   const seenLocs = new Set<string>([`${siteUrl}/`]);
 
+  let homeLastMod = "";
+  let latestMs = -1;
+  for (const post of allPosts) {
+    const parsed = parseUtcDate(post.updatedAt || post.createdAt);
+    const ms = parsed.getTime();
+    if (!Number.isNaN(ms) && ms > latestMs) {
+      latestMs = ms;
+      homeLastMod = parsed.toISOString().split("T")[0];
+    }
+  }
+
   // 首页
   urls.push(`  <url>
     <loc>${escXml(siteUrl)}/</loc>
-    <changefreq>daily</changefreq>
+    ${homeLastMod ? `<lastmod>${homeLastMod}</lastmod>\n    ` : ""}<changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>`);
 
@@ -1540,11 +1566,23 @@ app.get("/sitemap.xml", async (c) => {
     seenLocs.add(`${siteUrl}/archive`);
   }
 
+  // 内置公开导航页
+  for (const builtInPath of ["/about", "/friends", "/guestbook"]) {
+    const builtInLoc = `${siteUrl}${builtInPath}`;
+    if (seenLocs.has(builtInLoc)) continue;
+    seenLocs.add(builtInLoc);
+    urls.push(`  <url>
+    <loc>${escXml(builtInLoc)}</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>`);
+  }
+
   // 文章
   for (const post of allPosts) {
     urls.push(`  <url>
     <loc>${escXml(siteUrl)}/posts/${escXml(post.slug)}</loc>
-    ${(() => { const d = new Date(post.updatedAt || post.createdAt); return `<lastmod>${Number.isNaN(d.getTime()) ? new Date().toISOString().split("T")[0] : d.toISOString().split("T")[0]}</lastmod>`; })()}
+    ${(() => { const d = parseUtcDate(post.updatedAt || post.createdAt); return `<lastmod>${Number.isNaN(d.getTime()) ? new Date().toISOString().split("T")[0] : d.toISOString().split("T")[0]}</lastmod>`; })()}
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>`);
