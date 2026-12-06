@@ -386,14 +386,27 @@ export type StorageListItem = {
   key: string;
   size: number;
   uploaded: string;
+  /** 直传后端（图床）的公开直链；键值存储（R2/S3）为空，由路由按 /cdn/:key 生成 */
+  url?: string;
+};
+
+export type StoragePutResult = {
+  /** 直传后端（图床）上传后返回的公开直链；键值存储（R2/S3）为空，由路由按 /cdn/:key 生成 */
+  url?: string;
 };
 
 export interface IObjectStorage {
-  /** 上传文件 */
+  /**
+   * 是否承载 backups/ 等内部对象。键值存储（R2/S3）不设置（视为 true），
+   * 图床适配器显式为 false，路由据此返回明确错误而不是上传失败。
+   */
+  supportsInternalObjects?: boolean;
+
+  /** 上传文件，返回公开直链（仅直传后端提供） */
   put(key: string, data: ReadableStream | ArrayBuffer | string, options?: {
     contentType?: string;
     customMetadata?: Record<string, string>;
-  }): Promise<void>;
+  }): Promise<StoragePutResult>;
 
   /** 获取文件 */
   get(key: string): Promise<StorageObject | null>;

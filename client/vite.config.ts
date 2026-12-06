@@ -69,6 +69,9 @@ export default defineConfig({
           /^\/rss\.xml$/i,
           /^\/llms(?:-full)?\.txt$/i,
           /^\/posts\/.*\.md$/i,
+          // /cdn/ 媒体直链可能以 iframe 导航形式内嵌（PDF 预览），
+          // 不能被 SPA 兜底劫持成 index.html
+          /^\/cdn\//i,
         ],
         runtimeCaching: [
           {
