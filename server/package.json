@@ -34,6 +34,6 @@
     "eslint": "^10.16.0",
     "eslint-plugin-security": "^4.2.1",
     "typescript": "^5.7.0",
-    "wrangler": "^4.169.0"
+    "wrangler": "^4.171.0"
   }
 }
