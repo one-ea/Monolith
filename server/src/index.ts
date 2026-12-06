@@ -84,7 +84,12 @@ app.use("*", async (c, next) => {
   await next();
   const headers = c.res.headers;
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("X-Frame-Options", "DENY");
+  // /cdn/ 是公开媒体直链：正文以 iframe 内嵌 PDF 预览（markdown 渲染），
+  // 生产拓扑下 Pages 与 Workers 常为跨源，DENY 会连自家嵌入一起拒绝。
+  // 媒体本身可被 <img> 跨源热链，iframe 豁免不扩大暴露面。
+  if (!c.req.path.startsWith("/cdn/")) {
+    headers.set("X-Frame-Options", "DENY");
+  }
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   if (c.req.url.startsWith("https://")) {
@@ -2165,12 +2170,18 @@ app.delete("/api/admin/guestbook/:id", async (c) => {
 // 从 markdown 中提取首张图片 URL，作为封面缺省兜底
 function extractFirstImage(markdown: string): string {
   if (!markdown) return "";
+  // PDF 嵌入语法走内嵌文档预览而非图片，不能充当封面图。
+  // 只按路径扩展名判定：?file=x.pdf 之类的查询串与客户端渲染语义对齐，
+  // 尾部斜杠（/file.pdf/）与客户端取末段扩展名的行为保持一致。
+  const isPdfEmbed = (url: string) => /\.pdf$/i.test(url.split(/[?#]/)[0].replace(/\/+$/, ""));
   // 优先匹配 ![](url)；只允许非空白与非右括号字符，避免回溯灾难
-  const md = markdown.match(/!\[[^\]]*\]\(([^\s)]+)/);
-  if (md?.[1]) return md[1];
-  // 兜底匹配 <img src="url">
-  const html = markdown.match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (html?.[1]) return html[1];
+  for (const md of markdown.matchAll(/!\[[^\]]*\]\(([^\s)]+)/g)) {
+    if (md[1] && !isPdfEmbed(md[1])) return md[1];
+  }
+  // 兜底匹配 <img src="url">：跳过 PDF，取首个真正的图片
+  for (const img of markdown.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) {
+    if (img[1] && !isPdfEmbed(img[1])) return img[1];
+  }
   return "";
 }
 
