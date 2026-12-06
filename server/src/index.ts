@@ -2165,12 +2165,15 @@ app.delete("/api/admin/guestbook/:id", async (c) => {
 // 从 markdown 中提取首张图片 URL，作为封面缺省兜底
 function extractFirstImage(markdown: string): string {
   if (!markdown) return "";
+  // PDF 嵌入语法走内嵌文档预览而非图片，不能充当封面图
+  const isPdfEmbed = (url: string) => /\.pdf(\?|#|$)/i.test(url);
   // 优先匹配 ![](url)；只允许非空白与非右括号字符，避免回溯灾难
-  const md = markdown.match(/!\[[^\]]*\]\(([^\s)]+)/);
-  if (md?.[1]) return md[1];
+  for (const md of markdown.matchAll(/!\[[^\]]*\]\(([^\s)]+)/g)) {
+    if (md[1] && !isPdfEmbed(md[1])) return md[1];
+  }
   // 兜底匹配 <img src="url">
   const html = markdown.match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (html?.[1]) return html[1];
+  if (html?.[1] && !isPdfEmbed(html[1])) return html[1];
   return "";
 }
 
