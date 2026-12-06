@@ -2,7 +2,7 @@
    R2 适配器 — Cloudflare R2 对象存储实现
    ────────────────────────────────────────────── */
 
-import type { IObjectStorage, StorageObject, StorageListItem } from "../interfaces";
+import type { IObjectStorage, StorageListItem, StorageObject, StoragePutResult } from "../interfaces";
 
 export class R2Adapter implements IObjectStorage {
   private bucket: R2Bucket;
@@ -15,13 +15,14 @@ export class R2Adapter implements IObjectStorage {
     key: string,
     data: ReadableStream | ArrayBuffer | string,
     options?: { contentType?: string; customMetadata?: Record<string, string> }
-  ): Promise<void> {
+  ): Promise<StoragePutResult> {
     await this.bucket.put(key, data, {
       httpMetadata: options?.contentType
         ? { contentType: options.contentType }
         : undefined,
       customMetadata: options?.customMetadata,
     });
+    return {};
   }
 
   async get(key: string): Promise<StorageObject | null> {

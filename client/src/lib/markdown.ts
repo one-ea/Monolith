@@ -213,6 +213,20 @@ renderer.image = ({ href, title, text }: { href: string; title?: string | null; 
     </figure>`;
   }
 
+  // 2. PDF 内嵌预览：桌面/平板用浏览器原生查看器，移动端回退为下载链接
+  if (mediaExtension === "pdf") {
+    const docTitle = text || "PDF 文档";
+    const titleAttr = escapeHtml(docTitle);
+    const pdfIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 15h8"/><path d="M8 11h2"/></svg>`;
+    return `<figure class="md-figure md-pdf">
+      <div class="relative w-full h-[800px] max-h-[80vh] rounded-lg overflow-hidden border border-border/20 shadow-lg hidden md:block">
+        <iframe src="${normalizedHref}" title="${titleAttr}" loading="lazy" class="absolute inset-0 w-full h-full"></iframe>
+      </div>
+      <a href="${normalizedHref}" download target="_blank" rel="noopener noreferrer" class="md:hidden inline-flex items-center justify-center gap-2 rounded-md border border-border/20 bg-surface-container px-4 py-3 text-sm text-foreground-secondary shadow-e1 hover:text-foreground">${pdfIcon}打开 PDF 文档</a>
+      ${text ? `<figcaption>${titleAttr}</figcaption>` : ""}
+    </figure>`;
+  }
+
   // 2. 哔哩哔哩 (Bilibili) 视频支持解析
   const bpxMatch = normalizedHref.match(/bilibili\.com\/video\/([a-zA-Z0-9]+)/i);
   if (bpxMatch) {
@@ -358,7 +372,7 @@ export function renderMarkdown(md: string): string {
       "allow", "allowfullscreen", "frameborder", "scrolling",
       "playsinline", "preload", "controls",
       "loading", "decoding", "data-lazy-img",
-      "target", "rel",
+      "target", "rel", "download",
       "xmlns", "encoding", "mathvariant", "stretchy", "fence",
       "separator", "accent", "accentunder", "lspace", "rspace",
       "columnalign", "rowalign", "columnspacing", "rowspacing",
