@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "wouter";
 import { Link } from "wouter";
 import { Separator } from "@/components/ui/separator";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderMarkdown, renderMarkdownAsync, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
 import { ArrowLeft } from "lucide-react";
 import { SeoHead } from "@/components/seo-head";
 
@@ -16,6 +16,7 @@ type PageData = {
 export function DynamicPage() {
   const params = useParams<{ slug: string }>();
   const [page, setPage] = useState<PageData | null>(null);
+  const [htmlContent, setHtmlContent] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -30,6 +31,28 @@ export function DynamicPage() {
       .catch(() => setError("页面加载失败"))
       .finally(() => setLoading(false));
   }, [params.slug]);
+
+  useEffect(() => {
+    if (!page) {
+      setHtmlContent("");
+      return;
+    }
+    setHtmlContent(renderMarkdown(page.content));
+    if (!hasMathFormula(page.content) || isKatexLoaded()) {
+      return;
+    }
+
+    let cancelled = false;
+    void renderMarkdownAsync(page.content)
+      .then((mathHtml) => {
+        if (!cancelled) setHtmlContent(mathHtml);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page]);
 
   if (loading) {
     return (
@@ -68,7 +91,7 @@ export function DynamicPage() {
 
       <Separator className="mb-[32px] bg-border/30" />
 
-      <div className="prose-monolith animate-fade-in delay-2" dangerouslySetInnerHTML={{ __html: renderMarkdown(page.content) }} />
+      <div className="prose-monolith animate-fade-in delay-2" dangerouslySetInnerHTML={{ __html: htmlContent }} />
     </article>
   );
 }

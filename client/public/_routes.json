@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/assets/*",
+    "/favicon.png",
+    "/favicon-16.png",
+    "/favicon-32.png",
+    "/favicon-48.png",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/icon-192-maskable.png",
+    "/icon-512-maskable.png",
+    "/monolith-logo.svg",
+    "/monolith-logo-light.svg",
+    "/monolith-logo-mono.svg",
+    "/monolith-lockup.svg",
+    "/monolith-og.svg",
+    "/og-default.png",
+    "/manifest.webmanifest",
+    "/sw.js",
+    "/registerSW.js",
+    "/workbox-*.js",
+    "/tracker.js"
+  ]
+}
