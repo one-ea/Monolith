@@ -17,4 +17,10 @@ describe("secretEquals", () => {
     await expect(secretEquals("密码✓", "密码✓")).resolves.toBe(true);
     await expect(secretEquals("密码✓", "密码✗")).resolves.toBe(false);
   });
+
+  it("does not merge lone surrogates into U+FFFD collisions", async () => {
+    // TextEncoder 会把两个都编码成 U+FFFD 字节序列，导致不同的字符串比较相等。
+    await expect(secretEquals("Admin-\uD800-2026!", "Admin-\uFFFD-2026!")).resolves.toBe(false);
+    await expect(secretEquals("Admin-\uD800-2026!", "Admin-\uD800-2026!")).resolves.toBe(true);
+  });
 });
