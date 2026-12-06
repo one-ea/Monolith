@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
-import { fetchAdminPost, createPost, updatePost, uploadImage, localizePostImages, fetchPostVersions, restorePostVersion, type LockInfo, type PostVersion } from "@/lib/api";
+import { fetchAdminPost, createPost, updatePost, uploadImage, localizePostImages, fetchPostVersions, restorePostVersion, transferLocalToImgbed, transferExternalToImgbed, type LockInfo, type PostVersion } from "@/lib/api";
 import { CARD_GRID_SIZE_LABEL, CARD_IMAGE_MODE_LABEL, clampCardHeight, clampCardWidth, getArticleCardImageMode, getCardGridSize } from "@/lib/card-layout";
 import { renderMarkdown } from "@/lib/markdown";
 import { analyzePost } from "@/lib/seo-analyzer";
 import { buildPageDocument, runAudit, summarizeAudit, type SiteContext } from "@monolith/seo-core";
-import { Save, Eye, EyeOff, Upload, Image, ChevronDown, ChevronUp, Bold, Italic, Heading2, Heading3, Link2, Code, Quote, List, ListOrdered, Minus, Maximize2, Minimize2, Table, CheckSquare, FileCode, ImageDown, History, Check, X, ArrowDownUp, PanelRightClose, PanelRight, ArrowLeft, RotateCcw, SlidersHorizontal, CheckCircle2, AlertTriangle, XCircle, LockKeyhole } from "lucide-react";
+import { Save, Eye, EyeOff, Upload, Image, ChevronDown, ChevronUp, Bold, Italic, Heading2, Heading3, Link2, Code, Quote, List, ListOrdered, Minus, Maximize2, Minimize2, Table, CheckSquare, FileCode, ImageDown, CloudUpload, History, Check, X, ArrowDownUp, PanelRightClose, PanelRight, ArrowLeft, RotateCcw, SlidersHorizontal, CheckCircle2, AlertTriangle, XCircle, LockKeyhole } from "lucide-react";
+import { Popover, PopoverTrigger, PopoverContent, PopoverTitle, PopoverDescription } from "@/components/ui/popover";
 import { Link } from "wouter";
 import Editor, { type Monaco } from "@monaco-editor/react";
 import type * as MonacoTypes from "monaco-editor";
@@ -169,6 +170,10 @@ export function AdminEditor() {
   const [versions, setVersions] = useState<PostVersion[]>([]);
   const [showVersions, setShowVersions] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  // 转存图床：弹层开关、类型勾选、进行中的操作
+  const [transferPopoverOpen, setTransferPopoverOpen] = useState(false);
+  const [transferTypes, setTransferTypes] = useState<{ image: boolean; video: boolean }>({ image: true, video: false });
+  const [editorTransferring, setEditorTransferring] = useState<"" | "local" | "external">("");
   const [syncScroll, setSyncScroll] = useState(true);
   const syncScrollRef = useRef(true);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -333,6 +338,38 @@ export function AdminEditor() {
     setMessage({ text, type });
     setTimeout(() => setMessage({ text: "", type: "" }), 3000);
   }, []);
+
+  /** 转存图床（整篇）：本地存量 / 外链直传两个入口，先保存确保后端基于最新内容操作 */
+  const runImgbedTransfer = async (mode: "local" | "external") => {
+    if (!params.slug) return;
+    if (!transferTypes.image && !transferTypes.video) {
+      showMsg("请至少选择一种媒体类型", "error");
+      return;
+    }
+    setEditorTransferring(mode);
+    try {
+      showMsg("正在保存并转存到图床...", "success");
+      const saved = await handleSave();
+      if (!saved) return;
+      const result = mode === "local"
+        ? await transferLocalToImgbed({ scope: "post", slug: params.slug, types: transferTypes })
+        : await transferExternalToImgbed({ scope: "post", slug: params.slug, types: transferTypes });
+      if (result.totalTransferred > 0) {
+        showMsg(`已转存 ${result.totalTransferred} 个媒体${result.totalFailed ? `，${result.totalFailed} 个失败` : ""}`, "success");
+        const fresh = await fetchAdminPost(params.slug);
+        if (fresh) updateField("content", fresh.content);
+      } else if (result.totalFailed > 0) {
+        showMsg(`转存失败 ${result.totalFailed} 个${result.errors?.length ? `：${result.errors[0]}` : ""}`, "error");
+      } else {
+        showMsg("没有匹配转存范围的媒体", "success");
+      }
+      setTransferPopoverOpen(false);
+    } catch (err) {
+      showMsg(err instanceof Error ? err.message : "转存图床失败", "error");
+    } finally {
+      setEditorTransferring("");
+    }
+  };
 
   const handleSave = async (): Promise<boolean> => {
     if (!form.slug || !form.title) {
@@ -714,6 +751,58 @@ export function AdminEditor() {
             >
               <ImageDown className="h-[12px] w-[12px]" />外链转本地
             </button>
+          )}
+          {isEdit && (
+            <Popover open={transferPopoverOpen} onOpenChange={(open) => { if (!editorTransferring) setTransferPopoverOpen(open); }}>
+              <PopoverTrigger
+                title="将文章媒体转存到图床"
+                className="inline-flex h-[36px] items-center gap-[4px] rounded-md px-[10px] text-[12px] text-muted-foreground/80 transition-colors hover:bg-accent/15 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <CloudUpload className="h-[12px] w-[12px]" />转存图床
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64">
+                <PopoverTitle className="mb-[4px]">转存图床</PopoverTitle>
+                <PopoverDescription className="mb-[12px] text-caption">
+                  本篇媒体的两种转存入口，正文引用改写为图床直链
+                </PopoverDescription>
+                <div className="mb-[12px] flex items-center gap-[12px]">
+                  <label className="flex cursor-pointer select-none items-center gap-[6px] text-[12px] text-muted-foreground hover:text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={transferTypes.image}
+                      onChange={(e) => setTransferTypes((prev) => ({ ...prev, image: e.target.checked }))}
+                      className="rounded accent-foreground"
+                    />图片
+                  </label>
+                  <label className="flex cursor-pointer select-none items-center gap-[6px] text-[12px] text-muted-foreground hover:text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={transferTypes.video}
+                      onChange={(e) => setTransferTypes((prev) => ({ ...prev, video: e.target.checked }))}
+                      className="rounded accent-foreground"
+                    />视频
+                  </label>
+                </div>
+                <div className="flex flex-col gap-[6px]">
+                  <button
+                    onClick={() => runImgbedTransfer("local")}
+                    disabled={editorTransferring !== ""}
+                    className="inline-flex h-[34px] items-center justify-center gap-[5px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground disabled:opacity-50"
+                  >
+                    <CloudUpload className="h-[12px] w-[12px]" />
+                    {editorTransferring === "local" ? "转存中..." : "本地存量转存（保留原对象）"}
+                  </button>
+                  <button
+                    onClick={() => runImgbedTransfer("external")}
+                    disabled={editorTransferring !== ""}
+                    className="inline-flex h-[34px] items-center justify-center gap-[5px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground disabled:opacity-50"
+                  >
+                    <ImageDown className="h-[12px] w-[12px]" />
+                    {editorTransferring === "external" ? "直传中..." : "外链直传（不落本地存储）"}
+                  </button>
+                </div>
+              </PopoverContent>
+            </Popover>
           )}
         </div>
       </div>
