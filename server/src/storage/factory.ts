@@ -12,6 +12,7 @@ import type { IObjectStorage } from "./interfaces";
 import { D1Adapter } from "./db/d1";
 import { R2Adapter } from "./object/r2";
 import { S3Adapter } from "./object/s3";
+import { ImgbedAdapter, type ImgbedAuthStyle, type ImgbedManageApi } from "./object/imgbed";
 
 /**
  * 创建数据库适配器
@@ -69,13 +70,26 @@ export async function createDatabase(env: Record<string, unknown>): Promise<IDat
 
 /**
  * 创建对象存储适配器
- * 支持的 STORAGE_PROVIDER: 'r2' (默认) | 's3'
+ * 支持的 STORAGE_PROVIDER: 'r2' (默认) | 's3' | 'imgbed'
  *
  * S3 兼容厂商配置示例：
  *  - AWS S3:       S3_ENDPOINT=https://s3.amazonaws.com
  *  - Backblaze B2: S3_ENDPOINT=https://s3.us-west-002.backblazeb2.com
  *  - 阿里云 OSS:   S3_ENDPOINT=https://oss-cn-hangzhou.aliyuncs.com
  *  - 腾讯云 COS:   S3_ENDPOINT=https://cos.ap-guangzhou.myqcloud.com
+ *
+ * imgbed 通用图床配置示例：
+ *  - CloudFlare-ImgBed: IMGBED_UPLOAD_URL=https://img.example.com/upload
+ *                       IMGBED_TOKEN=<authCode>（或 IMGBED_AUTH_QUERY=authCode=xxx）
+ *                       IMGBED_MANAGE_API=imgbed
+ *  - 兰空 Lsky Pro:     IMGBED_UPLOAD_URL=https://host/api/v1/upload
+ *                       IMGBED_TOKEN=<Bearer Token>
+ *                       IMGBED_MANAGE_API=lsky
+ *  - SM.MS:             IMGBED_UPLOAD_URL=https://sm.ms/api/v2/upload
+ *                       IMGBED_TOKEN=<Token> IMGBED_AUTH_STYLE=header IMGBED_FILE_FIELD=smfile
+ *  - Chevereto:         IMGBED_UPLOAD_URL=https://host/api/1/upload
+ *                       IMGBED_AUTH_QUERY=key=<API_KEY>
+ * 详细说明见 server/src/storage/object/imgbed.ts 头部注释
  */
 export function createObjectStorage(env: Record<string, unknown>): IObjectStorage {
   const provider = (env.STORAGE_PROVIDER as string) || "r2";
@@ -107,7 +121,46 @@ export function createObjectStorage(env: Record<string, unknown>): IObjectStorag
       });
     }
 
+    case "imgbed": {
+      // 配置走 Workers env 而非后台 settings 键值：IObjectStorage 在请求中间件里
+      // 构造，凭据/端点属基础设施机密（与 S3_* 同层，secret 管理走 wrangler /
+      // Dashboard，不进 D1 明文）；接入 DB settings 会引入 storage → DB 反向依赖。
+      // 行为微调项（jsonPath / urlTemplate 等）先以 env 落地，控制台管理留作后续提案。
+      const uploadUrl = env.IMGBED_UPLOAD_URL as string;
+
+      if (!uploadUrl) {
+        throw new Error(
+          "imgbed 配置不完整，需要设置: IMGBED_UPLOAD_URL（可选: IMGBED_TOKEN, IMGBED_AUTH_STYLE, " +
+          "IMGBED_AUTH_QUERY, IMGBED_FILE_FIELD, IMGBED_RESPONSE_TYPE, IMGBED_JSON_PATH, " +
+          "IMGBED_URL_TEMPLATE, IMGBED_UPLOAD_FIELDS, IMGBED_MANAGE_API）"
+        );
+      }
+
+      let extraFields: Record<string, string> | undefined;
+      const rawFields = env.IMGBED_UPLOAD_FIELDS as string | undefined;
+      if (rawFields) {
+        try {
+          extraFields = JSON.parse(rawFields) as Record<string, string>;
+        } catch {
+          throw new Error('IMGBED_UPLOAD_FIELDS 必须是 JSON 对象，如 {"strategy_id":"1"}');
+        }
+      }
+
+      return new ImgbedAdapter({
+        uploadUrl,
+        token: env.IMGBED_TOKEN as string | undefined,
+        authStyle: env.IMGBED_AUTH_STYLE as ImgbedAuthStyle | undefined,
+        authQuery: env.IMGBED_AUTH_QUERY as string | undefined,
+        fileField: env.IMGBED_FILE_FIELD as string | undefined,
+        responseType: env.IMGBED_RESPONSE_TYPE as "json" | "text" | undefined,
+        jsonPath: env.IMGBED_JSON_PATH as string | undefined,
+        urlTemplate: env.IMGBED_URL_TEMPLATE as string | undefined,
+        extraFields,
+        manageApi: env.IMGBED_MANAGE_API as ImgbedManageApi | undefined,
+      });
+    }
+
     default:
-      throw new Error(`不支持的存储提供者: ${provider}。可选值: r2, s3`);
+      throw new Error(`不支持的存储提供者: ${provider}。可选值: r2, s3, imgbed`);
   }
 }

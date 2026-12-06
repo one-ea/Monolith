@@ -120,7 +120,8 @@ export function AdminMedia() {
   };
 
   const copyUrl = (url: string) => {
-    const full = `${window.location.origin}${url}`;
+    // 图床直链已是绝对 URL，不能无条件拼 origin；R2/S3 的 /cdn/ 相对路径仍按站点解析
+    const full = new URL(url, window.location.origin).href;
     navigator.clipboard.writeText(full);
     setCopied(url);
     setTimeout(() => setCopied(null), 2000);

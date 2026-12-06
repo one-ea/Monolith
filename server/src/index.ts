@@ -12,6 +12,7 @@ import { cors } from "hono/cors";
 import { sign, verify } from "hono/jwt";
 import type { Context } from "hono";
 import { createDatabase, createObjectStorage } from "./storage/factory";
+import { ImgbedAdapter } from "./storage/object/imgbed";
 import type { CreateFriendLinkInput, CreatePostInput, ContentLockKind, FriendLink, IDatabase, PostAccess, PostLock } from "./storage/interfaces";
 import type { IObjectStorage } from "./storage/interfaces";
 import {
@@ -2450,12 +2451,16 @@ app.post("/api/admin/posts/:slug/localize-images", async (c) => {
     return c.json({ replaced: 0, failed: 0, message: "未发现外链图片" });
   }
 
+  // imgbed 提供者下，已在图床上的直链已是「本地」存储，跳过避免重复下载回传
+  const imgbedStorage = storage instanceof ImgbedAdapter ? storage : null;
+
   let replaced = 0;
   let failed = 0;
   const errors: string[] = [];
   let content = post.content;
 
   for (const url of externalUrls) {
+    if (imgbedStorage?.ownsUrl(url)) continue;
     if (!isSafeImageUrl(url)) {
       failed++;
       errors.push(`${url}: 仅允许 HTTPS 外部图片地址`);
@@ -2477,9 +2482,9 @@ app.post("/api/admin/posts/:slug/localize-images", async (c) => {
           controller.close();
         },
       });
-      await storage.put(key, stream, { contentType });
+      const putResult = await storage.put(key, stream, { contentType });
 
-      const localUrl = `/cdn/${key}`;
+      const localUrl = putResult.url || `/cdn/${key}`;
       // 全局替换该 URL（Markdown 和 HTML 中都替换）
       content = content.split(url).join(localUrl);
       replaced++;
@@ -2507,6 +2512,9 @@ app.post("/api/admin/localize-all-images", async (c) => {
   let totalFailed = 0;
   const results: { slug: string; title: string; replaced: number; failed: number }[] = [];
 
+  // imgbed 提供者下，已在图床上的直链已是「本地」存储，跳过避免重复下载回传
+  const imgbedStorage = storage instanceof ImgbedAdapter ? storage : null;
+
   for (const post of allPosts) {
     const externalUrls = extractExternalImageUrls(post.content);
     if (externalUrls.length === 0) continue;
@@ -2516,6 +2524,7 @@ app.post("/api/admin/localize-all-images", async (c) => {
     let content = post.content;
 
     for (const url of externalUrls) {
+      if (imgbedStorage?.ownsUrl(url)) continue;
       if (!isSafeImageUrl(url)) { failed++; continue; }
       try {
         const { body: arrayBuf, contentType } = await fetchImageWithLimit(url);
@@ -2533,8 +2542,8 @@ app.post("/api/admin/localize-all-images", async (c) => {
             controller.close();
           },
         });
-        await storage.put(key, stream, { contentType });
-        content = content.split(url).join(`/cdn/${key}`);
+        const putResult = await storage.put(key, stream, { contentType });
+        content = content.split(url).join(putResult.url || `/cdn/${key}`);
         replaced++;
       } catch {
         failed++;
@@ -2564,9 +2573,10 @@ app.post("/api/admin/upload", async (c) => {
   const key = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
   const storage = c.get("storage");
-  await storage.put(key, file.stream(), { contentType: file.type });
+  const { url: publicUrl } = await storage.put(key, file.stream(), { contentType: file.type });
 
-  return c.json({ url: `/cdn/${key}`, key });
+  // 图床等直传后端返回公开直链；R2/S3 沿用 /cdn/:key
+  return c.json({ url: publicUrl || `/cdn/${key}`, key });
 });
 
 // 媒体库：列出所有上传的文件
@@ -2577,7 +2587,8 @@ app.get("/api/admin/media", async (c) => {
   const media = items.map((obj) => ({
     key: obj.key,
     name: obj.key.replace("uploads/", ""),
-    url: `/cdn/${obj.key}`,
+    // 图床等直传后端返回公开直链；R2/S3 沿用 /cdn/:key
+    url: obj.url || `/cdn/${obj.key}`,
     size: obj.size,
     uploaded: obj.uploaded,
   }));
@@ -2793,6 +2804,9 @@ app.get("/api/admin/backup/export", async (c) => {
 app.post("/api/admin/backup/r2", async (c) => {
   const db = c.get("db");
   const storage = c.get("storage");
+  if (storage.supportsInternalObjects === false) {
+    return c.json({ error: "当前存储提供者是图床 (imgbed)，不承载备份对象；请使用 R2/S3 提供者" }, 400);
+  }
 
   const data = await db.exportAll();
   const json = JSON.stringify(data, null, 2);
@@ -2810,6 +2824,9 @@ app.post("/api/admin/backup/r2", async (c) => {
 // 列出备份历史
 app.get("/api/admin/backup/r2-list", async (c) => {
   const storage = c.get("storage");
+  if (storage.supportsInternalObjects === false) {
+    return c.json({ error: "当前存储提供者是图床 (imgbed)，不承载备份对象；请使用 R2/S3 提供者" }, 400);
+  }
   const items = await storage.list("backups/", 50);
 
   const backups = items.map((obj) => ({
@@ -2831,6 +2848,9 @@ app.post("/api/admin/backup/r2-delete", async (c) => {
   if (!name) return c.json({ error: "缺少文件名" }, 400);
 
   const storage = c.get("storage");
+  if (storage.supportsInternalObjects === false) {
+    return c.json({ error: "当前存储提供者是图床 (imgbed)，不承载备份对象；请使用 R2/S3 提供者" }, 400);
+  }
   await storage.delete(`backups/${name}`);
 
   return c.json({ success: true });
@@ -2842,6 +2862,9 @@ app.post("/api/admin/backup/r2-preview", async (c) => {
   if (!parsed.ok) return parsed.response;
   const { name, mode, includeSettings } = parsed.body;
   const storage = c.get("storage");
+  if (storage.supportsInternalObjects === false) {
+    return c.json({ error: "当前存储提供者是图床 (imgbed)，不承载备份对象；请使用 R2/S3 提供者" }, 400);
+  }
   const object = await storage.get(`backups/${name}`);
 
   if (!object) return c.json({ error: "备份文件不存在" }, 404);
@@ -2932,6 +2955,9 @@ app.post("/api/admin/backup/r2-restore", async (c) => {
   const storage = c.get("storage");
   const db = c.get("db");
 
+  if (storage.supportsInternalObjects === false) {
+    return c.json({ error: "当前存储提供者是图床 (imgbed)，不承载备份对象；请使用 R2/S3 提供者" }, 400);
+  }
   const object = await storage.get(`backups/${name}`);
   if (!object) return c.json({ error: "备份文件不存在" }, 404);
 
