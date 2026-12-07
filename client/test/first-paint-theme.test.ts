@@ -6,7 +6,7 @@ import html from "../index.html?raw";
 /* 首屏主题解析链（index.html 内联脚本）：读者偏好 → Pages Functions 内联站点设置 → cookie → system。
    直接执行 index.html 里的真实脚本，避免测试与实现各写一份、悄悄漂移。 */
 
-const script = html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1] ?? "";
+const script = html.match(/<script>\s*([\s\S]*?)<\/script>/i)?.[1] ?? "";
 
 interface FirstPaintInput {
   /** Pages Functions 内联的站点设置；undefined = 未注入（无 Functions 环境或回源失败） */
