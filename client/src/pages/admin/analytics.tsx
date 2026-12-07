@@ -87,7 +87,7 @@ function ConclusionPanel({ insights }: { insights: AnalyticsInsight[] }) {
       <div className="analytics-section__title">
         <Lightbulb className="h-[14px] w-[14px]" />
         本期结论
-        <span className="ml-auto text-[11px] font-normal text-muted-foreground/60">可直接执行</span>
+        <span className="ml-auto text-[11px] font-normal text-muted-foreground">可直接执行</span>
       </div>
       {insights.length === 0 ? (
         <EmptyState title="还没有足够的结论" detail="继续收集访问数据后，这里会给出增长、风险和内容动作。" />
@@ -159,7 +159,7 @@ function TrendChart({ data }: { data: AnalyticsTrendPoint[] }) {
 
   return (
     <div className="px-[12px] sm:px-[16px] pt-[12px] pb-[8px]">
-      <div className="mb-[8px] flex flex-wrap items-center gap-[12px] text-[11px] text-muted-foreground/70">
+      <div className="mb-[8px] flex flex-wrap items-center gap-[12px] text-[11px] text-muted-foreground">
         <span className="analytics-legend"><span className="analytics-legend__line analytics-legend__line--current" />本期</span>
         <span className="analytics-legend"><span className="analytics-legend__line analytics-legend__line--previous" />对照期</span>
         <span className="analytics-legend"><span className="analytics-legend__dot" />峰值 / 异常</span>
@@ -257,7 +257,7 @@ function ContentSuggestions({ suggestions }: { suggestions: ContentSuggestion[] 
       <div className="analytics-section__title">
         <BookOpen className="h-[14px] w-[14px]" />
         内容建议
-        <span className="ml-auto text-[11px] font-normal text-muted-foreground/60">置顶 / 内链 / 系列</span>
+        <span className="ml-auto text-[11px] font-normal text-muted-foreground">置顶 / 内链 / 系列</span>
       </div>
       {suggestions.length === 0 ? (
         <EmptyState title="暂无可执行内容建议" detail="当页面访问形成排序后，会自动给出置顶、补内链和系列延展建议。" />
@@ -307,7 +307,7 @@ function PageFilterBar({ filters, value, onChange }: {
       <div className="analytics-section__title">
         <Filter className="h-[14px] w-[14px]" />
         页面筛选
-        <span className="ml-auto text-[11px] font-normal text-muted-foreground/60">联动排行与建议</span>
+        <span className="ml-auto text-[11px] font-normal text-muted-foreground">联动排行与建议</span>
       </div>
       <div className="analytics-filter-grid">
         {filters.map((item) => (
@@ -360,7 +360,7 @@ function LifecycleSection({ lifecycle }: { lifecycle: AnalyticsData["derived"]["
       <div className="analytics-section__title">
         <FileText className="h-[14px] w-[14px]" />
         内容生命周期
-        <span className="ml-auto text-[11px] font-normal text-muted-foreground/60">新文 / 增长 / 常青 / 衰退</span>
+        <span className="ml-auto text-[11px] font-normal text-muted-foreground">新文 / 增长 / 常青 / 衰退</span>
       </div>
       <div className="analytics-lifecycle">
         <LifecycleColumn title="新文观察" items={lifecycle.newPosts} empty="暂无 14 天内新文进入榜单" />
@@ -378,7 +378,7 @@ function SearchDemandSection({ search }: { search: SearchAnalytics }) {
       <div className="analytics-section__title">
         <Search className="h-[14px] w-[14px]" />
         站内搜索需求
-        <span className="ml-auto text-[11px] font-normal text-muted-foreground/60">
+        <span className="ml-auto text-[11px] font-normal text-muted-foreground">
           零结果率 {(search.zeroResultRate * 100).toFixed(1)}%
         </span>
       </div>
@@ -423,7 +423,7 @@ function ReportSection({ report }: { report: AnalyticsData["derived"]["report"] 
       <div className="analytics-section__title">
         <ClipboardList className="h-[14px] w-[14px]" />
         运营周报
-        <span className="ml-auto text-[11px] font-normal text-muted-foreground/60">Markdown 可直接复盘</span>
+        <span className="ml-auto text-[11px] font-normal text-muted-foreground">Markdown 可直接复盘</span>
       </div>
       <div className="analytics-report">
         <div>
@@ -448,13 +448,13 @@ function AnalyticsSourceStrip({ status, error }: { status: AEStatus; error: AEAn
   })();
 
   return (
-    <div className="mt-[20px] flex flex-col gap-[8px] rounded-md border border-border/60 bg-foreground/[0.025] px-[12px] py-[10px] text-[12px] text-muted-foreground/70 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mt-[20px] flex flex-col gap-[8px] rounded-md border border-border/60 bg-foreground/[0.025] px-[12px] py-[10px] text-[12px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-[8px]">
         <Cloud className="h-[14px] w-[14px] text-foreground/60" />
         <span className="font-medium text-foreground/75">数据源：运营洞察</span>
         <span>{detail}</span>
       </div>
-      <span className="font-mono text-[11px] text-muted-foreground/50">
+      <span className="font-mono text-[11px] text-muted-foreground">
         {status === "ready" ? "AE READY" : status === "loading" ? "AE LOADING" : `AE ${error?.status ?? "OFF"}`}
       </span>
     </div>
@@ -555,7 +555,7 @@ export function AdminAnalytics() {
               <BarChart3 className="h-[20px] w-[20px] text-foreground/70" />
               运营洞察
             </h1>
-            <p className="mt-[4px] text-[13px] text-muted-foreground/60">从流量、内容和受众结构里提取下一步动作。</p>
+            <p className="mt-[4px] text-[13px] text-muted-foreground">从流量、内容和受众结构里提取下一步动作。</p>
           </div>
           <div className="flex min-h-[44px] items-center gap-[4px] rounded-md border border-border/50 bg-foreground/[0.03] p-[4px]">
             {[7, 14, 30].map((d) => (
@@ -599,7 +599,7 @@ export function AdminAnalytics() {
             <div className="analytics-section__title">
               <TrendingUp className="h-[14px] w-[14px]" />
               访问趋势与区间对比
-              <span className="ml-auto text-[11px] font-normal text-muted-foreground/60">
+              <span className="ml-auto text-[11px] font-normal text-muted-foreground">
                 峰值 {Math.max(...data.derived.trend.map((item) => item.count), 0)} · 日均 {data.derived.period.average}
               </span>
             </div>

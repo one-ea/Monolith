@@ -19,10 +19,10 @@ function SeriesDirectory({ seriesSlug, currentSlug, posts, mobile = false }: {
 }) {
   return (
     <nav aria-label={`${seriesSlug} 文档目录`} className={mobile ? "space-y-[4px]" : "sticky top-[88px] space-y-[10px]"}>
-      <div className="flex items-center gap-[8px] text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/45">
+      <div className="flex items-center gap-[8px] text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
         <List className="h-[13px] w-[13px]" />
         <span>文档目录</span>
-        <span className="ml-auto font-mono text-[10px] text-muted-foreground/35">{posts.length}</span>
+        <span className="ml-auto font-mono text-[10px] text-muted-foreground">{posts.length}</span>
       </div>
       <ol className="space-y-[2px] border-l border-border/20 pl-[10px]">
         {posts.map((item, index) => {
@@ -31,12 +31,12 @@ function SeriesDirectory({ seriesSlug, currentSlug, posts, mobile = false }: {
             <li key={item.slug}>
               {active ? (
                 <span className="flex min-h-[40px] items-start gap-[8px] rounded-md bg-card/45 px-[10px] py-[8px] text-[13px] font-medium text-foreground" aria-current="page">
-                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground/45">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
                   <span className="min-w-0 leading-[1.45]">{item.title}</span>
                 </span>
               ) : (
-                <Link href={`/docs/${seriesSlug}/${item.slug}`} className="flex min-h-[40px] items-start gap-[8px] rounded-md px-[10px] py-[8px] text-[13px] text-muted-foreground/70 transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground/35">{String(index + 1).padStart(2, "0")}</span>
+                <Link href={`/docs/${seriesSlug}/${item.slug}`} className="flex min-h-[40px] items-start gap-[8px] rounded-md px-[10px] py-[8px] text-[13px] text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
                   <span className="min-w-0 leading-[1.45]">{item.title}</span>
                 </Link>
               )}
@@ -231,10 +231,10 @@ export function DocsPage() {
       <ReadingProgressBar />
 
       <div className="mx-auto w-full max-w-[1240px] px-[16px] sm:px-[20px] lg:px-[32px] xl:px-[20px]">
-        <div className="flex items-center gap-[8px] py-[18px] text-[12px] text-muted-foreground/50">
+        <div className="flex items-center gap-[8px] py-[18px] text-[12px] text-muted-foreground">
           <Link href="/" className="transition-colors hover:text-foreground">首页</Link>
           <ChevronRight className="h-[12px] w-[12px]" />
-          <span className="text-muted-foreground/70">文档</span>
+          <span className="text-muted-foreground">文档</span>
           <ChevronRight className="h-[12px] w-[12px]" />
           <span className="truncate text-foreground/75">{seriesTitle}</span>
         </div>
@@ -260,12 +260,12 @@ export function DocsPage() {
           <article className="min-w-0">
             <header className="mb-[28px] rounded-md border border-border/20 bg-background/25 p-[18px] sm:p-[24px]">
               <div className="mb-[16px] flex flex-wrap items-center gap-[8px]">
-                <span className="inline-flex items-center gap-[6px] font-mono text-[11px] text-muted-foreground/45"><BookOpen className="h-[12px] w-[12px]" />DOCS / {seriesTitle.toUpperCase()}</span>
+                <span className="inline-flex items-center gap-[6px] font-mono text-[11px] text-muted-foreground"><BookOpen className="h-[12px] w-[12px]" />DOCS / {seriesTitle.toUpperCase()}</span>
                 {post.category && <Badge variant="outline" className="h-[22px] rounded-[4px] px-[7px] text-[11px]">{post.category}</Badge>}
               </div>
               <h1 className="font-heading text-[30px] font-semibold leading-[1.08] tracking-[-0.035em] text-foreground sm:text-[42px]">{post.title}</h1>
               <p className="mt-[14px] max-w-[680px] text-[15px] leading-[1.8] text-muted-foreground">{post.excerpt}</p>
-              <div className="mt-[18px] flex flex-wrap items-center gap-[10px] border-t border-border/16 pt-[12px] text-[12px] text-muted-foreground/50">
+              <div className="mt-[18px] flex flex-wrap items-center gap-[10px] border-t border-border/16 pt-[12px] text-[12px] text-muted-foreground">
                 <span>{formatSiteDate(post.createdAt, dateSettings)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{currentIndex + 1} / {seriesPosts.length}</span>
@@ -280,12 +280,12 @@ export function DocsPage() {
               {previous ? (
                 <Link href={`/docs/${params.seriesSlug}/${previous.slug}`} className="group flex min-h-[72px] items-center gap-[10px] rounded-md border border-border/18 bg-card/15 p-[12px] transition-colors hover:bg-card/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <ChevronLeft className="h-[16px] w-[16px] shrink-0 text-muted-foreground/55 transition-transform group-hover:-translate-x-[2px]" />
-                  <span className="min-w-0"><span className="block text-[11px] text-muted-foreground/45">上一篇</span><span className="mt-[4px] block truncate text-[13px] text-foreground/80">{previous.title}</span></span>
+                  <span className="min-w-0"><span className="block text-[11px] text-muted-foreground">上一篇</span><span className="mt-[4px] block truncate text-[13px] text-foreground/80">{previous.title}</span></span>
                 </Link>
               ) : <div />}
               {next && (
                 <Link href={`/docs/${params.seriesSlug}/${next.slug}`} className="group flex min-h-[72px] items-center justify-end gap-[10px] rounded-md border border-border/18 bg-card/15 p-[12px] text-right transition-colors hover:bg-card/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  <span className="min-w-0"><span className="block text-[11px] text-muted-foreground/45">下一篇</span><span className="mt-[4px] block truncate text-[13px] text-foreground/80">{next.title}</span></span><ChevronRight className="h-[16px] w-[16px] shrink-0 text-muted-foreground/55 transition-transform group-hover:translate-x-[2px]" />
+                  <span className="min-w-0"><span className="block text-[11px] text-muted-foreground">下一篇</span><span className="mt-[4px] block truncate text-[13px] text-foreground/80">{next.title}</span></span><ChevronRight className="h-[16px] w-[16px] shrink-0 text-muted-foreground transition-transform group-hover:translate-x-[2px]" />
                 </Link>
               )}
             </div>

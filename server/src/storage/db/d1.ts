@@ -4,7 +4,7 @@
    ────────────────────────────────────────────── */
 
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, desc, inArray, lt, sql, type SQLWrapper } from "drizzle-orm";
 import { posts, tags, postTags, pages, comments, guestbookMessages, friendLinks, reactions, visits, postVersions, contentLocks, unlockAttempts } from "../../db/schema";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
@@ -13,6 +13,7 @@ import type {
   ContentLock, ContentLockKind, PostAccess, PostLock,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
+import { buildSearchSnippet, escapeLikePattern } from "./search-snippet";
 
 type DrizzleD1 = ReturnType<typeof drizzle>;
 
@@ -994,14 +995,23 @@ export class D1Adapter implements IDatabase {
 
   /* ── 搜索 ─────────────────────── */
 
+  /** 全文搜索：title / excerpt / content / category / tags。
+      个人博客规模（百到千篇）下 LIKE 子串匹配是最合适的选择——中文无需分词，
+      行读取按扫描行数计（与正文大小无关），配额成本可忽略。
+      排序：标题命中 > 摘要命中 > 时间倒序；正文命中附带 snippet。 */
   async searchPosts(query: string, limit = 20): Promise<PostSummary[]> {
-    const pattern = `%${query}%`;
+    const needle = query.trim();
+    if (!needle) return [];
+    const pattern = `%${escapeLikePattern(needle)}%`;
+    const like = (column: SQLWrapper) => sql`${column} LIKE ${pattern} ESCAPE '\\'`;
+
     const rows = await this.db
       .select({
         id: posts.id,
         slug: posts.slug,
         title: posts.title,
         excerpt: posts.excerpt,
+        content: posts.content,
         coverColor: posts.coverColor,
         coverImage: posts.coverImage,
         cardWidth: posts.cardWidth,
@@ -1014,12 +1024,24 @@ export class D1Adapter implements IDatabase {
       })
       .from(posts)
       .where(
-        // 只搜索 title 和 excerpt，避免对大字段 content 做全表 LIKE 扫描
-        sql`(${posts.title} LIKE ${pattern} OR ${posts.excerpt} LIKE ${pattern}) AND ${this.publicPostFilter()}`
+        sql`(
+          ${like(posts.title)}
+          OR ${like(posts.excerpt)}
+          OR ${like(posts.content)}
+          OR (${posts.category} != '' AND ${like(posts.category)})
+          OR EXISTS (
+            SELECT 1 FROM post_tags pt
+            INNER JOIN tags t ON t.id = pt.tag_id
+            WHERE pt.post_id = ${posts.id} AND t.name LIKE ${pattern} ESCAPE '\\'
+          )
+        ) AND ${this.publicPostFilter()}`
       )
-      .orderBy(desc(posts.createdAt))
+      .orderBy(
+        desc(sql`CASE WHEN ${like(posts.title)} THEN 1 ELSE 0 END`),
+        desc(sql`CASE WHEN ${like(posts.excerpt)} THEN 1 ELSE 0 END`),
+        desc(posts.createdAt),
+      )
       .limit(limit);
-
 
     const tagMap = await this.getPostTagsMap(rows.map((post) => post.id));
 
@@ -1028,6 +1050,7 @@ export class D1Adapter implements IDatabase {
       slug: post.slug,
       title: post.title,
       excerpt: post.excerpt || "",
+      snippet: buildSearchSnippet(needle, post.content || "") || undefined,
       coverColor: post.coverColor || "",
       coverImage: post.coverImage || "",
       cardWidth: normalizeCardWidth(post.cardWidth),

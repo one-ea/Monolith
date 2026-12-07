@@ -4,6 +4,45 @@ import { AnimateIn } from "@/hooks/use-animate";
 import { fetchNavPages, type NavPage } from "@/lib/api";
 import { useSiteSettings } from "@/lib/site-settings";
 
+/** S1 边缘印记响应：/api/edge（no-store，节点随访客位置变化） */
+type EdgeInfo = { colo: string | null; ms: number };
+
+/** 测量一次 /api/edge 往返并返回 PoP 信息；失败返回 null（徽章不渲染） */
+async function measureEdge(): Promise<EdgeInfo | null> {
+  try {
+    const start = performance.now();
+    const res = await fetch("/api/edge");
+    if (!res.ok) return null;
+    const data = (await res.json()) as { colo?: string | null };
+    if (!data.colo) return null;
+    return { colo: data.colo, ms: Math.max(1, Math.round(performance.now() - start)) };
+  } catch {
+    return null;
+  }
+}
+
+function EdgeBadge() {
+  const [edge, setEdge] = useState<EdgeInfo | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void measureEdge().then((info) => {
+      if (!cancelled && info) setEdge(info);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (!edge) return null;
+  return (
+    <p
+      className="font-mono text-[11px] tracking-normal text-foreground-tertiary"
+      title="本页由 Cloudflare 边缘节点实时交付，节点代码与往返时延因你的位置而异"
+    >
+      Served from {edge.colo} · edge {edge.ms}ms
+    </p>
+  );
+}
+
 export function Footer() {
   const currentYear = new Date().getFullYear();
   const [navPages, setNavPages] = useState<NavPage[]>([]);
@@ -32,6 +71,7 @@ export function Footer() {
           </nav>
         )}
         <p className="text-[12px] text-muted-foreground/50">{displayText}</p>
+        <EdgeBadge />
       </AnimateIn>
     </footer>
   );

@@ -21,7 +21,7 @@ const EMPTY_FORM: FormState = {
   ownerEmail: "",
 };
 
-const inputClass = "h-[42px] w-full rounded-md border border-border/25 bg-background/35 px-[12px] text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/35 focus:border-foreground/25";
+const inputClass = "h-[42px] w-full rounded-md border border-border/25 bg-background/35 px-[12px] text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25";
 
 function getInitial(name: string) {
   return name.trim().slice(0, 1).toUpperCase() || "L";
@@ -90,12 +90,12 @@ export function FriendsPage() {
       />
 
       <div className="mb-[28px]">
-        <div className="mb-[10px] inline-flex items-center gap-[6px] rounded-md border border-border/25 bg-background/35 px-[10px] py-[6px] text-[12px] text-muted-foreground/70">
+        <div className="mb-[10px] inline-flex items-center gap-[6px] rounded-md border border-border/25 bg-background/35 px-[10px] py-[6px] text-[12px] text-muted-foreground">
           <Sparkles className="h-[13px] w-[13px]" />
           Links
         </div>
         <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-foreground">友链</h1>
-        <p className="mt-[8px] max-w-[620px] text-[14px] leading-[1.8] text-muted-foreground/68">
+        <p className="mt-[8px] max-w-[620px] text-[14px] leading-[1.8] text-muted-foreground">
           这里收纳一些长期关注、风格相近或彼此认识的站点。申请会先进入后台审核，避免无效链接和重复提交。
         </p>
       </div>
@@ -103,8 +103,8 @@ export function FriendsPage() {
       <div className="grid gap-[24px] lg:grid-cols-[1fr_340px]">
         <section>
           <div className="mb-[10px] flex items-center justify-between">
-            <h2 className="text-[13px] font-medium text-muted-foreground/60">已通过站点</h2>
-            <span className="text-[12px] text-muted-foreground/35">{sortedLinks.length} 个</span>
+            <h2 className="text-[13px] font-medium text-muted-foreground">已通过站点</h2>
+            <span className="text-[12px] text-muted-foreground">{sortedLinks.length} 个</span>
           </div>
 
           {loading ? (
@@ -127,7 +127,7 @@ export function FriendsPage() {
           ) : sortedLinks.length === 0 ? (
             <div className="rounded-md border border-dashed border-border/25 px-[18px] py-[48px] text-center">
               <Link2 className="mx-auto mb-[10px] h-[22px] w-[22px] text-muted-foreground/24" />
-              <p className="text-[13px] text-muted-foreground/55">暂时还没有展示中的友链</p>
+              <p className="text-[13px] text-muted-foreground">暂时还没有展示中的友链</p>
             </div>
           ) : (
             <div className="grid gap-[10px] sm:grid-cols-2">
@@ -140,7 +140,7 @@ export function FriendsPage() {
                   className="group rounded-md border border-border/25 bg-card/10 p-[14px] transition-all duration-300 hover:-translate-y-[2px] hover:border-foreground/20 hover:bg-card/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <div className="flex items-start gap-[12px]">
-                    <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/20 bg-background/40 text-[15px] font-semibold text-muted-foreground/70">
+                    <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/20 bg-background/40 text-[15px] font-semibold text-muted-foreground">
                       {link.avatarUrl ? (
                         <img src={link.avatarUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
                       ) : (
@@ -152,10 +152,10 @@ export function FriendsPage() {
                         <h3 className="truncate text-[14px] font-medium text-foreground">{link.name}</h3>
                         <ExternalLink className="h-[12px] w-[12px] shrink-0 text-muted-foreground/30 transition-colors group-hover:text-foreground/60" />
                       </div>
-                      <p className="mt-[6px] line-clamp-2 min-h-[40px] text-[12px] leading-[1.7] text-muted-foreground/62">
+                      <p className="mt-[6px] line-clamp-2 min-h-[40px] text-[12px] leading-[1.7] text-muted-foreground">
                         {link.description || "这个站点还没有填写简介。"}
                       </p>
-                      <p className="mt-[8px] truncate text-[11px] text-muted-foreground/32">{link.url}</p>
+                      <p className="mt-[8px] truncate text-[11px] text-muted-foreground">{link.url}</p>
                     </div>
                   </div>
                 </a>
@@ -173,7 +173,7 @@ export function FriendsPage() {
               value={form.description}
               onChange={(e) => updateField("description", e.target.value)}
               rows={4}
-              className="w-full resize-y rounded-md border border-border/25 bg-background/35 px-[12px] py-[10px] text-[13px] leading-[1.7] text-foreground outline-none transition-colors placeholder:text-muted-foreground/35 focus:border-foreground/25"
+              className="w-full resize-y rounded-md border border-border/25 bg-background/35 px-[12px] py-[10px] text-[13px] leading-[1.7] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25"
               placeholder="一句话介绍你的站点"
             />
             <input value={form.avatarUrl} onChange={(e) => updateField("avatarUrl", e.target.value)} className={inputClass} placeholder="头像 URL，可选" />

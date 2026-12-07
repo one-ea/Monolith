@@ -9,7 +9,7 @@ export function LegacyHero() {
               <div className="h-[42px] w-[16px] rounded-[3px] bg-gradient-to-b from-foreground/88 to-foreground/38 shadow-[0_18px_44px_oklch(0_0_0_/_18%)]" />
             </div>
             <div className="h-px flex-1 bg-border/25" />
-            <span className="hidden font-mono text-[11px] text-muted-foreground/45 sm:inline">EDGE / DESIGN / CODE</span>
+            <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">EDGE / DESIGN / CODE</span>
           </div>
 
           <h1 className="max-w-[760px] animate-blur-in delay-1 font-heading text-[40px] font-semibold leading-[0.95] tracking-[-0.045em] text-foreground sm:text-[56px] lg:text-[72px]">
@@ -26,7 +26,7 @@ export function LegacyHero() {
         </div>
 
         <div className="animate-fade-in-up delay-3 rounded-md border border-border/20 bg-background/45 p-[16px] backdrop-blur-sm">
-          <p className="font-mono text-[11px] text-muted-foreground/40">CURRENT FOCUS</p>
+          <p className="font-mono text-[11px] text-muted-foreground">CURRENT FOCUS</p>
           <div className="mt-[14px] space-y-[10px]">
             {["工程笔记", "设计观察", "边缘计算"].map((item) => (
               <div key={item} className="flex min-h-[32px] items-center justify-between border-b border-border/12 last:border-b-0">
@@ -90,8 +90,8 @@ export function Hero({
         <div className="min-w-0 border-l border-border/35 pl-[16px] sm:pl-[20px]">
           <div className="mb-[20px] flex items-center gap-[12px]">
             <div className="min-w-0">
-              <p className="font-mono text-[11px] text-muted-foreground/45">{kicker}</p>
-              <p className="mt-[4px] text-[12px] text-muted-foreground/42">{subtitle}</p>
+              <p className="font-mono text-[11px] text-muted-foreground">{kicker}</p>
+              <p className="mt-[4px] text-[12px] text-muted-foreground">{subtitle}</p>
             </div>
           </div>
 
@@ -107,7 +107,7 @@ export function Hero({
               <a
                 key={`${item.label}-${item.href}`}
                 href={item.href}
-                className="inline-flex min-h-[44px] items-center rounded-md border border-border/18 bg-background/32 px-[12px] text-[13px] text-muted-foreground/72 transition-all duration-200 hover:-translate-y-[2px] hover:border-border/36 hover:bg-card/22 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]"
+                className="inline-flex min-h-[44px] items-center rounded-md border border-border/18 bg-background/32 px-[12px] text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-y-[2px] hover:border-border/36 hover:bg-card/22 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]"
               >
                 {item.label}
               </a>
@@ -116,14 +116,14 @@ export function Hero({
         </div>
 
         <div className="grid gap-[10px] rounded-md border border-border/20 bg-background/35 p-[14px] backdrop-blur-sm">
-          <p className="font-mono text-[11px] text-muted-foreground/42">CURRENT THREADS</p>
+          <p className="font-mono text-[11px] text-muted-foreground">CURRENT THREADS</p>
           {visibleTopics.map((item) => (
             <div key={item.title} className="rounded-md border border-border/14 bg-card/[0.10] px-[12px] py-[10px]">
               <div className="flex items-center justify-between gap-[12px]">
                 <span className="text-[13px] font-medium text-foreground/86">{item.title}</span>
                 <span className="h-[6px] w-[6px] rounded-full bg-foreground/42" />
               </div>
-              <p className="mt-[6px] text-[12px] leading-[1.6] text-muted-foreground/55">{item.desc}</p>
+              <p className="mt-[6px] text-[12px] leading-[1.6] text-muted-foreground">{item.desc}</p>
             </div>
           ))}
         </div>

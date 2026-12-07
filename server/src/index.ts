@@ -100,9 +100,9 @@ app.use("*", async (c, next) => {
 });
 
 // 注入存储实例到上下文（每次请求创建 — 在边缘环境中是无状态的）
-// /api/health 不依赖数据库与对象存储；/cdn/* 仅依赖对象存储，避免无谓触发数据库初始化
+// /api/health 与 /api/edge 不依赖数据库与对象存储；/cdn/* 仅依赖对象存储，避免无谓触发数据库初始化
 app.use("*", async (c, next) => {
-  if (c.req.path === "/api/health") {
+  if (c.req.path === "/api/health" || c.req.path === "/api/edge") {
     await next();
     return;
   }
@@ -666,6 +666,19 @@ app.post("/api/track", async (c) => {
 });
 
 /* ── 公开 API ──────────────────────────────── */
+
+// S1 边缘印记：返回本次请求命中的 Cloudflare 边缘节点（PoP IATA 代码），
+// 供前台页脚展示「Served from HKG · edge 23ms」。节点随访客位置变化，no-store。
+app.get("/api/edge", (c) => {
+  const cf = (c.req.raw as Request & { cf?: { colo?: string; country?: string; city?: string } }).cf;
+  c.header("Cache-Control", "no-store");
+  return c.json({
+    colo: typeof cf?.colo === "string" ? cf.colo : null,
+    country: typeof cf?.country === "string" ? cf.country : null,
+    city: typeof cf?.city === "string" ? cf.city : null,
+    ts: Date.now(),
+  });
+});
 
 // 获取文章列表（仅已发布）
 app.get("/api/posts", async (c) => {

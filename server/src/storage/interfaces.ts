@@ -45,6 +45,9 @@ export type PostSummary = {
   publishAt: string | null;
   seriesSlug: string | null;
   category: string;
+  /** 搜索命中摘要：正文首次命中前后约 140 字的单行文本。
+      仅全文搜索（D1 适配器）填充；正文未命中或其它适配器为 undefined，调用方回退 excerpt。 */
+  snippet?: string;
 };
 
 export type Tag = {
@@ -316,6 +319,9 @@ export interface IDatabase {
   }): Promise<ImportResult>;
 
   /* 搜索 */
+  /** 站内搜索。D1 适配器为全文搜索：title / excerpt / content / category / tags，
+      标题命中优先、其次摘要命中、再按时间倒序，并返回正文命中摘要 `snippet`。
+      Turso / PostgreSQL 适配器处于仅维护状态，保持 title / excerpt 搜索，不填充 snippet。 */
   searchPosts(query: string, limit?: number): Promise<PostSummary[]>;
 
   /* 阅读统计 */

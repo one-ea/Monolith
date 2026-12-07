@@ -126,13 +126,13 @@ export function AdminGate({
               </div>
               <div>
                 <p id="admin-gate-title" className="text-[13px] font-semibold text-foreground">后台安全验证</p>
-                <p className="text-[11px] text-muted-foreground/55">Monolith Admin Gate</p>
+                <p className="text-[11px] text-muted-foreground">Monolith Admin Gate</p>
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground/55 transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="关闭管理验证"
             >
               <X className="h-[15px] w-[15px]" />
@@ -141,7 +141,7 @@ export function AdminGate({
 
           <div className="p-[22px]">
             {checking ? (
-              <div className="flex min-h-[180px] flex-col items-center justify-center gap-[12px] text-center text-[13px] text-muted-foreground/65">
+              <div className="flex min-h-[180px] flex-col items-center justify-center gap-[12px] text-center text-[13px] text-muted-foreground">
                 <div className="h-[28px] w-[28px] rounded-full border-2 border-foreground/10 border-t-cyan-400 animate-spin" />
                 正在检查登录状态
               </div>
@@ -154,12 +154,12 @@ export function AdminGate({
                     </div>
                     <div>
                       <h2 className="text-[18px] font-semibold leading-tight tracking-[-0.01em] text-foreground">进入管理后台</h2>
-                      <p className="mt-[6px] text-[13px] leading-[1.7] text-muted-foreground/70">
+                      <p className="mt-[6px] text-[13px] leading-[1.7] text-muted-foreground">
                         输入本地或生产环境配置的管理密码，验证通过后进入内容控制台。
                       </p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-[6px] text-[10px] text-muted-foreground/50">
+                  <div className="grid grid-cols-3 gap-[6px] text-[10px] text-muted-foreground">
                     <span className="rounded-md border border-border/20 bg-background/25 px-[8px] py-[6px] text-center">内容</span>
                     <span className="rounded-md border border-border/20 bg-background/25 px-[8px] py-[6px] text-center">媒体</span>
                     <span className="rounded-md border border-border/20 bg-background/25 px-[8px] py-[6px] text-center">SEO</span>
@@ -191,7 +191,7 @@ export function AdminGate({
                   placeholder="输入密码"
                   autoComplete="current-password"
                   aria-label="管理员密码"
-                  className="h-[46px] w-full rounded-md border border-border/45 bg-background/55 px-[14px] pr-[48px] text-[15px] text-foreground outline-none transition-all placeholder:text-muted-foreground/35 focus:border-foreground/35 focus:ring-1 focus:ring-foreground/12"
+                  className="h-[46px] w-full rounded-md border border-border/45 bg-background/55 px-[14px] pr-[48px] text-[15px] text-foreground outline-none transition-all placeholder:text-muted-foreground focus:border-foreground/35 focus:ring-1 focus:ring-foreground/12"
                 />
 
                 {error && (
@@ -209,7 +209,7 @@ export function AdminGate({
                   {!loading && <ArrowRight className="h-[15px] w-[15px]" />}
                 </button>
 
-                <p className="mt-[14px] text-center text-[11px] text-muted-foreground/35">
+                <p className="mt-[14px] text-center text-[11px] text-muted-foreground">
                   ESC 关闭 · Ctrl Shift A 呼出
                 </p>
               </form>

@@ -67,7 +67,7 @@ export function AnalyticsAEConfigCard() {
     return (
       <div className="analytics-section">
         <div className="analytics-section__title"><Shield className="h-[14px] w-[14px]" />AE 采集配置</div>
-        <p className="px-[4px] py-[12px] text-[12px] text-muted-foreground/40">配置加载中...</p>
+        <p className="px-[4px] py-[12px] text-[12px] text-muted-foreground">配置加载中...</p>
       </div>
     );
   }
@@ -80,7 +80,7 @@ export function AnalyticsAEConfigCard() {
         <Shield className="h-[14px] w-[14px]" />
         AE 采集配置
         <span className="ml-auto flex items-center gap-[10px]">
-          {message && <span className="text-[11px] font-normal text-muted-foreground/60">{message}</span>}
+          {message && <span className="text-[11px] font-normal text-muted-foreground">{message}</span>}
           <button
             type="button"
             onClick={save}
@@ -121,19 +121,19 @@ export function AnalyticsAEConfigCard() {
       <div className="flex items-center justify-between rounded-md border border-border/14 bg-background/25 px-[12px] py-[10px]">
         <div>
           <div className="text-[12px] font-medium text-foreground/85">访客统计采集</div>
-          <div className="mt-[2px] text-[11px] text-muted-foreground/50">{tracking ? "开启状态，/api/track 正常上报 AE" : "已关闭，/api/track 静默返回 204"}</div>
+          <div className="mt-[2px] text-[11px] text-muted-foreground">{tracking ? "开启状态，/api/track 正常上报 AE" : "已关闭，/api/track 静默返回 204"}</div>
         </div>
         <button
           type="button"
           onClick={() => setTracking((prev) => !prev)}
-          className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground/80 hover:text-foreground"
+          className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
         >
           {tracking ? "关闭" : "开启"}
         </button>
       </div>
 
       <div className="mt-[12px]">
-        <label className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground/45">采集站点白名单</label>
+        <label className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground">采集站点白名单</label>
         <textarea
           value={whitelist}
           onChange={(e) => setWhitelist(e.target.value)}
@@ -141,7 +141,7 @@ export function AnalyticsAEConfigCard() {
           rows={3}
           className="settings-input min-h-[88px] resize-y py-[10px] font-mono text-[12px] leading-[1.6]"
         />
-        <p className="mt-[6px] text-[11px] leading-[1.55] text-muted-foreground/35">每行一个域名，主域自动匹配子域；留空时回退部署变量 ANALYTICS_WEBSITE_WHITELIST，两者皆空则放行所有站点。</p>
+        <p className="mt-[6px] text-[11px] leading-[1.55] text-muted-foreground">每行一个域名，主域自动匹配子域；留空时回退部署变量 ANALYTICS_WEBSITE_WHITELIST，两者皆空则放行所有站点。</p>
       </div>
     </div>
   );
@@ -184,7 +184,7 @@ function DualTrendChart({ data, maxValue }: { data: { date: string; count: numbe
   return (
     <div className="px-[16px] pt-[12px] pb-[8px]">
       {/* 图例 */}
-      <div className="flex items-center gap-[16px] mb-[8px] text-[11px] text-muted-foreground/60">
+      <div className="flex items-center gap-[16px] mb-[8px] text-[11px] text-muted-foreground">
         <span className="flex items-center gap-[6px]">
           <span className="inline-block w-[12px] h-[2px] rounded-full" style={{ background: "oklch(0.82 0 0)" }} />
           PV 总访问
@@ -367,7 +367,7 @@ function DurationBucketsChart({ buckets }: { buckets: { bucket: string; count: n
         const ratio = total > 0 ? ((r.count / total) * 100).toFixed(1) : "0.0";
         return (
           <div key={r.bucket} className="flex items-center gap-[12px] text-[12px]">
-            <span className="w-[60px] font-mono text-muted-foreground/60">{r.bucket}</span>
+            <span className="w-[60px] font-mono text-muted-foreground">{r.bucket}</span>
             <div className="flex-1 h-[10px] rounded-full bg-foreground/5 overflow-hidden">
               <div
                 className="h-full rounded-full"
@@ -378,8 +378,8 @@ function DurationBucketsChart({ buckets }: { buckets: { bucket: string; count: n
                 }}
               />
             </div>
-            <span className="w-[60px] text-right font-mono text-muted-foreground/70">{r.count}</span>
-            <span className="w-[44px] text-right font-mono text-muted-foreground/40">{ratio}%</span>
+            <span className="w-[60px] text-right font-mono text-muted-foreground">{r.count}</span>
+            <span className="w-[44px] text-right font-mono text-muted-foreground">{ratio}%</span>
           </div>
         );
       })}
@@ -415,17 +415,17 @@ function VisitorRatio({ types }: { types: { type: "new" | "returning"; count: nu
         />
       </div>
       <div className="flex items-center justify-between text-[12px]">
-        <span className="flex items-center gap-[6px] text-muted-foreground/70">
+        <span className="flex items-center gap-[6px] text-muted-foreground">
           <UserPlus className="h-[12px] w-[12px]" style={{ color: "oklch(0.78 0 0)" }} />
           新访客
           <span className="font-mono text-foreground/80">{newCount}</span>
-          <span className="font-mono text-muted-foreground/40">({newPct.toFixed(1)}%)</span>
+          <span className="font-mono text-muted-foreground">({newPct.toFixed(1)}%)</span>
         </span>
-        <span className="flex items-center gap-[6px] text-muted-foreground/70">
+        <span className="flex items-center gap-[6px] text-muted-foreground">
           <Repeat className="h-[12px] w-[12px]" style={{ color: "oklch(0.78 0.1 78)" }} />
           回访
           <span className="font-mono text-foreground/80">{retCount}</span>
-          <span className="font-mono text-muted-foreground/40">({retPct.toFixed(1)}%)</span>
+          <span className="font-mono text-muted-foreground">({retPct.toFixed(1)}%)</span>
         </span>
       </div>
     </div>
@@ -451,7 +451,7 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
         <h2 className="analytics-section__title">
           <Gauge className="h-[14px] w-[14px]" />
           Cloudflare 高级维度
-          <span className="ml-auto flex items-center gap-[4px] text-[11px] text-muted-foreground/50 font-normal">
+          <span className="ml-auto flex items-center gap-[4px] text-[11px] text-muted-foreground font-normal">
             <PeriodDeltaIcon className="h-[12px] w-[12px]" />
             {formatPercent(data.derived.period.changePercent)}
           </span>
@@ -480,12 +480,12 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
         <h2 className="analytics-section__title">
           <Users className="h-[14px] w-[14px]" />
           访问趋势 (PV / UV)
-          <span className="ml-auto text-[11px] text-muted-foreground/40 font-normal">
+          <span className="ml-auto text-[11px] text-muted-foreground font-normal">
             峰值 {maxDay}
           </span>
         </h2>
         {data.visitsByDay.length === 0 ? (
-          <div className="text-center text-muted-foreground/30 py-[40px] text-[12px]">暂无访问数据</div>
+          <div className="text-center text-muted-foreground py-[40px] text-[12px]">暂无访问数据</div>
         ) : (
           <DualTrendChart data={data.visitsByDay} maxValue={maxDay} />
         )}
@@ -497,12 +497,12 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
           <h2 className="analytics-section__title">
             <Activity className="h-[14px] w-[14px]" />
             新老访客占比
-            <span className="ml-auto text-[11px] text-muted-foreground/40 font-normal">
+            <span className="ml-auto text-[11px] text-muted-foreground font-normal">
               基于 24h 首访界限
             </span>
           </h2>
           {data.visitorTypes.every((t) => t.count === 0) ? (
-            <div className="text-center text-muted-foreground/30 py-[40px] text-[12px]">暂无访客数据</div>
+            <div className="text-center text-muted-foreground py-[40px] text-[12px]">暂无访客数据</div>
           ) : (
             <VisitorRatio types={data.visitorTypes} />
           )}
@@ -511,12 +511,12 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
           <h2 className="analytics-section__title">
             <Hourglass className="h-[14px] w-[14px]" />
             停留时长分布
-            <span className="ml-auto text-[11px] text-muted-foreground/40 font-normal">
+            <span className="ml-auto text-[11px] text-muted-foreground font-normal">
               不含 0 秒纯 PV
             </span>
           </h2>
           {data.durationBuckets.length === 0 ? (
-            <div className="text-center text-muted-foreground/30 py-[40px] text-[12px]">暂无停留数据</div>
+            <div className="text-center text-muted-foreground py-[40px] text-[12px]">暂无停留数据</div>
           ) : (
             <DurationBucketsChart buckets={data.durationBuckets} />
           )}
@@ -528,12 +528,12 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
         <h2 className="analytics-section__title">
           <CalendarClock className="h-[14px] w-[14px]" />
           访客时段热力图
-          <span className="ml-auto text-[11px] text-muted-foreground/40 font-normal">
+          <span className="ml-auto text-[11px] text-muted-foreground font-normal">
             UTC 时间 · 颜色越亮访问越多
           </span>
         </h2>
         {data.hourlyHeatmap.length === 0 ? (
-          <div className="text-center text-muted-foreground/30 py-[40px] text-[12px]">暂无时段数据</div>
+          <div className="text-center text-muted-foreground py-[40px] text-[12px]">暂无时段数据</div>
         ) : (
           <HeatmapChart data={data.hourlyHeatmap} />
         )}
