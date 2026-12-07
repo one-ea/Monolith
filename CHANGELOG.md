@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.9.0](https://github.com/one-ea/Monolith/compare/v2.8.0...v2.9.0) (2026-12-07)
+
+
+### ✨ Features
+
+* **access:** 访问控制、部署链路与依赖安全修复 ([#181](https://github.com/one-ea/Monolith/issues/181)) ([126afaa](https://github.com/one-ea/Monolith/commit/126afaa6ab7e5eb84de43023ea5830c122d94400))
+* **admin:** 图片/视频转存图床双入口（存量 + 外链） ([#195](https://github.com/one-ea/Monolith/issues/195)) ([6225fdf](https://github.com/one-ea/Monolith/commit/6225fdf7ecd56316a2462fde96afd118376d4c95))
+* **markdown:** PDF 嵌入语法渲染内联预览 ([#193](https://github.com/one-ea/Monolith/issues/193)) ([ecba863](https://github.com/one-ea/Monolith/commit/ecba8632fc25635b7dff830c44b83cc8f67241ce))
+* **storage:** 新增 imgbed 通用图床存储适配器 ([#194](https://github.com/one-ea/Monolith/issues/194)) ([26f53a0](https://github.com/one-ea/Monolith/commit/26f53a031b3d834eed9b19216ad5b616b580ed50))
+* 晋升 dev 集成批次（图床与转存、PDF 预览、D1/客户端性能、SEO 与测试修复）([#202](https://github.com/one-ea/Monolith/issues/202)) ([496fdd3](https://github.com/one-ea/Monolith/commit/496fdd35d28e869db6bf15eb07a2cae508756ba3))
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump security-pinned overrides to patched releases ([#200](https://github.com/one-ea/Monolith/issues/200)) ([99149a4](https://github.com/one-ea/Monolith/commit/99149a4704196f000c3607cd7f70a3148d698d46))
+* **deps:** update minimatch to patched release ([#187](https://github.com/one-ea/Monolith/issues/187)) ([7568957](https://github.com/one-ea/Monolith/commit/7568957bd3a5a779c255618e415f1909f27886ed))
+* **security:** compare the admin password in constant time ([#201](https://github.com/one-ea/Monolith/issues/201)) ([7f5b99b](https://github.com/one-ea/Monolith/commit/7f5b99b3859c444825f3231a3741a58f64d1aa2c))
+
 ## [2.8.0](https://github.com/one-ea/Monolith/compare/v2.7.0...v2.8.0) (2026-09-27)
 
 
