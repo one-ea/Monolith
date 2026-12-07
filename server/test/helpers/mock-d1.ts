@@ -1,0 +1,66 @@
+import { DatabaseSync } from "node:sqlite";
+
+/* 测试共用：以 node:sqlite 内存库伪装 D1 binding，跑真实的 D1 适配器 SQL。 */
+
+export function createBaselineSqlite(): DatabaseSync {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(`
+    CREATE TABLE posts (
+      id INTEGER PRIMARY KEY, slug TEXT, title TEXT, content TEXT, excerpt TEXT, cover_color TEXT,
+      published INTEGER, listed INTEGER, created_at TEXT, updated_at TEXT, view_count INTEGER DEFAULT 0,
+      pinned INTEGER DEFAULT 0, publish_at TEXT, series_slug TEXT, series_order INTEGER DEFAULT 0,
+      category TEXT DEFAULT '', cover_image TEXT DEFAULT '', card_width INTEGER DEFAULT 100, card_height INTEGER DEFAULT 220
+    );
+    CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT UNIQUE);
+    CREATE TABLE post_tags (post_id INTEGER, tag_id INTEGER, PRIMARY KEY (post_id, tag_id));
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE pages (id INTEGER PRIMARY KEY, slug TEXT, title TEXT, content TEXT, sort_order INTEGER, published INTEGER, show_in_nav INTEGER, created_at TEXT, updated_at TEXT);
+    CREATE TABLE comments (id INTEGER PRIMARY KEY, post_id INTEGER, author_name TEXT, author_email TEXT, content TEXT, approved INTEGER, parent_id INTEGER, is_admin INTEGER, created_at TEXT);
+    CREATE TABLE guestbook_messages (id INTEGER PRIMARY KEY, author_name TEXT, author_email TEXT, content TEXT, approved INTEGER, created_at TEXT);
+    CREATE TABLE friend_links (id INTEGER PRIMARY KEY, name TEXT, url TEXT, description TEXT, avatar_url TEXT, owner_name TEXT, owner_email TEXT, status TEXT, source TEXT, sort_order INTEGER, created_at TEXT, updated_at TEXT, reviewed_at TEXT);
+    CREATE TABLE post_versions (id INTEGER PRIMARY KEY, post_id INTEGER, title TEXT, content TEXT, excerpt TEXT, created_at TEXT);
+    CREATE TABLE reactions (id INTEGER PRIMARY KEY, post_slug TEXT, type TEXT, ip_hash TEXT, created_at TEXT);
+    CREATE TABLE visits (id INTEGER PRIMARY KEY, path TEXT, country TEXT, referer_domain TEXT, device_type TEXT, created_at TEXT);
+    CREATE TABLE content_locks (kind TEXT NOT NULL, name TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (kind, name));
+    CREATE TABLE unlock_attempts (key TEXT NOT NULL, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (key, window_start));
+    CREATE TABLE daily_views (date TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0);
+  `);
+  return sqlite;
+}
+
+export function createTrackingMockD1(sqlite: DatabaseSync = createBaselineSqlite()) {
+  const queries: string[] = [];
+
+  const d1 = {
+    prepare(query: string) {
+      return {
+        _query: query,
+        _params: [] as unknown[],
+        bind(...params: unknown[]) {
+          this._params = params;
+          return this;
+        },
+        async run() {
+          queries.push(this._query);
+          const stmt = sqlite.prepare(this._query);
+          const results = stmt.all(...(this._params as never[]));
+          return { results, success: true, meta: { changes: 0 } };
+        },
+        async all() {
+          queries.push(this._query);
+          const stmt = sqlite.prepare(this._query);
+          const results = stmt.all(...(this._params as never[]));
+          return { results, success: true, meta: { changes: 0 } };
+        },
+        async raw() {
+          queries.push(this._query);
+          const stmt = sqlite.prepare(this._query);
+          const rows = stmt.all(...(this._params as never[])) as Record<string, unknown>[];
+          return rows.map((row) => Object.values(row));
+        },
+      };
+    },
+  };
+
+  return { d1, queries, sqlite };
+}
