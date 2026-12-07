@@ -1,4 +1,4 @@
-import { Marked, type RendererObject, type Tokens } from "marked";
+import { Marked, Tokenizer, type RendererObject, type TokenizerObject, type Tokens } from "marked";
 
 /* ═══════════════════════════════════════════════════════════════════
    Bot 预渲染专用 Markdown → HTML 渲染器（Pages Functions 运行时，无 DOM）。
@@ -80,6 +80,20 @@ function extractPureLang(lang?: string): string {
   return firstToken.replace(/[^a-z0-9+#._-]/g, "");
 }
 
+/** 阻止 marked 进入 raw-block 状态。
+    默认 tag tokenizer 遇到未闭合的 <pre>/<code>/<kbd>/<script> 开标签会置位
+    `lexer.state.inRawBlock`，其后所有行内文本都不再预转义——标签本身虽被
+    renderer.html 丢弃，但随后的原文（如残缺的 `<img src=x onerror=…`）会原样
+    进入输出。调用原 tokenizer 后把状态复原，后续文本一律走 marked 自己的转义路径。 */
+const tokenizer: TokenizerObject = {
+  tag(src) {
+    const previous = this.lexer.state.inRawBlock;
+    const token = Tokenizer.prototype.tag.call(this, src);
+    this.lexer.state.inRawBlock = previous;
+    return token;
+  },
+};
+
 const renderer: RendererObject = {
   // raw HTML 直通通道：块级与行内 html token 一律丢弃
   html: () => "",
@@ -114,7 +128,7 @@ const renderer: RendererObject = {
 };
 
 const botMarked = new Marked({ gfm: true, breaks: false });
-botMarked.use({ renderer });
+botMarked.use({ renderer, tokenizer });
 
 /** 渲染管理员 Markdown 为可注入爬虫响应的净化 HTML 片段 */
 export function renderBotMarkdown(md: string): string {

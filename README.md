@@ -114,6 +114,7 @@ Monolith 是一个面向个人创作者的全栈博客系统：前端运行在 C
 ### 核心设计
 
 - **适配器模式** — `IDatabase` / `IObjectStorage` 统一接口，切换后端零侵入（2026-12 定位决议：Cloudflare D1 为唯一一等公民，Turso/PostgreSQL 进入仅维护状态——schema 与接口同步义务不变，新功能只在 D1 上开发与验证）
+- **图床模式（imgbed）边界** — 切换到 imgbed 前须先在「媒体资产」完成存量与外链转存：imgbed 不提供 `/cdn/:key` 读路径，未转存的旧 `/cdn/uploads/…` 引用会返回 404；对象存储备份与内部对象仅支持 R2 / S3。
 - **配置分层** — 行为配置进 D1 settings（控制台管理）；Workers secret 只放凭据与基础设施拓扑
 - **Pages Functions 反向代理** — 前端域名直连 `/api/*`，规避 CORS 复杂度
 - **Drizzle ORM** — 所有 SQL 参数化，Schema 一处定义、三端同步

@@ -214,9 +214,13 @@ async function prerenderPost(context: PrerenderContext, url: URL, slug: string):
   const apiRes = apiResult.value;
 
   if (!apiRes.ok) {
-    // 文章不存在或需要访问密码：不要把受保护内容渲染进 head/正文。
+    // 文章不存在：真实 404 + noindex，消除 Soft-404。
     if (apiRes.status === 404) return notFoundResponse(context);
-    return noIndexFallback(context);
+    // 需要访问密码（401）：不要把受保护内容渲染进 head/正文，并标记 noindex。
+    if (apiRes.status === 401) return noIndexFallback(context);
+    // 其余（429 / 5xx 等临时故障）：普通 SPA 回退，不带任何收录指令，
+    // 否则一次后端抖动就会让搜索引擎把公开文章移出索引。
+    return spaFallback(context);
   }
 
   const post = (await apiRes.json()) as {

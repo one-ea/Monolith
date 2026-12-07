@@ -38,13 +38,28 @@ describe("renderBotMarkdown 安全边界", () => {
   });
 
   it("含控制字符的 URL 整体拒绝（浏览器会剥离 tab/C0，绕过 scheme 判断）", () => {
-    const tabbed = renderBotMarkdown("[点我](java\tscript:alert(1))");
-    expect(tabbed).not.toContain("<a");
+    // 目标用 <…> 包裹，确保 marked 真的把它解析成链接；普通写法根本不会被解析，断言会空转
+    const safe = renderBotMarkdown("[安全](<https://example.com/a b>)");
+    expect(safe).toContain('<a href="https://example.com/a b"');
+
+    const tabbed = renderBotMarkdown("[点我](<java\tscript:alert(1)>)");
+    expect(tabbed).toContain("点我");
     expect(tabbed).not.toContain("href=");
 
-    const leading = renderBotMarkdown("[点我](\u0001javascript:alert(1))");
-    expect(leading).not.toContain("<a");
+    const leading = renderBotMarkdown("[点我](<\u0001javascript:alert(1)>)");
+    expect(leading).toContain("点我");
     expect(leading).not.toContain("href=");
+  });
+
+  it("未闭合的 raw-block 标签之后的文本仍然转义", () => {
+    const html = renderBotMarkdown('正文 <kbd>Ctrl 后续 <img src="x" onerror="alert(1)"');
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img");
+    expect(html).toContain("正文 Ctrl 后续");
+  });
+
+  it("已存在的 HTML 实体不会被二次转义", () => {
+    expect(renderBotMarkdown("a & b &amp; c")).toContain("a &amp; b &amp; c");
   });
 
   it("代码块 info string 无法突破 class 属性注入标签", () => {
