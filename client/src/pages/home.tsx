@@ -165,10 +165,10 @@ function TagCloud({ tags, maxCount }: { tags: [string, number][]; maxCount: numb
   const visible = expanded ? tags : tags.slice(0, TAG_VISIBLE);
   return (
     <div className="rounded-md border border-border/25 bg-background/25 p-[18px]">
-      <h3 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-medium tracking-normal text-muted-foreground/60">
+      <h3 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-medium tracking-normal text-muted-foreground">
         <Hash className="h-[12px] w-[12px]" />
         标签
-        <span className="ml-auto text-[10px] font-mono text-muted-foreground/25 normal-case tracking-normal">{tags.length}</span>
+        <span className="ml-auto text-[10px] font-mono text-muted-foreground normal-case tracking-normal">{tags.length}</span>
       </h3>
       <div className="flex flex-wrap gap-x-[6px] gap-y-[4px] leading-[1.9]">
         {visible.map(([tag, count]) => {
@@ -192,7 +192,7 @@ function TagCloud({ tags, maxCount }: { tags: [string, number][]; maxCount: numb
       {hasMore && !expanded && (
         <button
           onClick={() => setExpanded(true)}
-          className="mt-[8px] inline-flex min-h-[32px] items-center gap-[4px] rounded-md text-[11px] text-muted-foreground/40 transition-colors hover:text-muted-foreground/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="mt-[8px] inline-flex min-h-[32px] items-center gap-[4px] rounded-md text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           展开全部 <ChevronDown className="h-[12px] w-[12px]" />
         </button>
@@ -208,10 +208,10 @@ function CategoryList({ categories }: { categories: CategoryInfo[] }) {
 
   return (
     <div className="rounded-md border border-border/25 bg-background/25 p-[18px]">
-      <h3 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-medium tracking-normal text-muted-foreground/60">
+      <h3 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-medium tracking-normal text-muted-foreground">
         <FolderOpen className="h-[14px] w-[14px]" />
         分类
-        <span className="ml-auto text-[10px] font-mono text-muted-foreground/25">{categories.length}</span>
+        <span className="ml-auto text-[10px] font-mono text-muted-foreground">{categories.length}</span>
       </h3>
       <div className={`space-y-[4px] ${expanded && categories.length > 8 ? "max-h-[280px] overflow-y-auto pr-[4px]" : ""}`}>
         {visibleCategories.map((cat) => (
@@ -221,7 +221,7 @@ function CategoryList({ categories }: { categories: CategoryInfo[] }) {
             className="group flex min-h-[44px] items-center justify-between rounded-md px-[8px] py-[6px] transition-colors hover:bg-accent/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]"
           >
             <span className="min-w-0 truncate text-[12px] text-muted-foreground transition-colors group-hover:text-foreground">{cat.name}</span>
-            <span className="ml-[12px] shrink-0 rounded-[4px] bg-foreground/[0.04] px-[6px] py-[2px] text-[10px] font-mono text-muted-foreground/35">{cat.count}</span>
+            <span className="ml-[12px] shrink-0 rounded-[4px] bg-foreground/[0.04] px-[6px] py-[2px] text-[10px] font-mono text-muted-foreground">{cat.count}</span>
           </Link>
         ))}
       </div>
@@ -230,7 +230,7 @@ function CategoryList({ categories }: { categories: CategoryInfo[] }) {
           type="button"
           onClick={() => setExpanded((value) => !value)}
           aria-expanded={expanded}
-          className="mt-[10px] inline-flex min-h-[36px] w-full items-center justify-center gap-[4px] rounded-md border border-border/15 text-[11px] text-muted-foreground/50 transition-colors hover:bg-accent/35 hover:text-muted-foreground/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="mt-[10px] inline-flex min-h-[36px] w-full items-center justify-center gap-[4px] rounded-md border border-border/15 text-[11px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {expanded ? "收起分类" : `展开 ${categories.length - CATEGORY_VISIBLE} 个更多分类`}
           <ChevronDown className={`h-[12px] w-[12px] transition-transform ${expanded ? "rotate-180" : ""}`} />
@@ -255,7 +255,7 @@ function SparkLine({ data, width = 240, height = 48 }: { data: number[]; width?:
   const polyline = points.join(" ");
   const areaPath = `M${pad},${height - pad} ${points.map((p) => `L${p}`).join(" ")} L${pad + (data.length - 1) * step},${height - pad} Z`;
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full text-foreground/45" style={{ height }} aria-hidden="true">
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full text-foreground/75" style={{ height }} aria-hidden="true">
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
@@ -340,10 +340,10 @@ export function HomePage() {
           { label: "浏览", value: traffic?.totalViews?.toLocaleString() ?? "...", detail: "累计访问" },
         ].map((item) => (
           <div key={item.label} className="rounded-md border border-border/16 bg-background/24 px-[16px] py-[14px] transition-colors hover:border-border/32 hover:bg-card/[0.10]">
-            <p className="font-mono text-[11px] text-muted-foreground/42">{item.label}</p>
+            <p className="font-mono text-[11px] text-muted-foreground">{item.label}</p>
             <div className="mt-[8px] flex items-end justify-between gap-[12px]">
               <span className="font-heading text-[28px] font-semibold leading-none tracking-[-0.03em] text-foreground/90">{item.value}</span>
-              <span className="text-[12px] text-muted-foreground/45">{item.detail}</span>
+              <span className="text-[12px] text-muted-foreground">{item.detail}</span>
             </div>
           </div>
         ))}
@@ -354,7 +354,7 @@ export function HomePage() {
             href={`/posts/${latestPost.slug}`}
             className="group glass-surface mt-[28px] grid rounded-md border border-border/20 bg-card/[0.12] p-[18px] transition-all duration-300 hover:-translate-y-[2px] hover:border-border/45 hover:bg-card/[0.18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring md:grid-cols-[112px_minmax(0,1fr)_auto] md:items-center md:gap-[22px]"
           >
-            <div className="flex items-center gap-[8px] font-mono text-[11px] text-muted-foreground/46">
+            <div className="flex items-center gap-[8px] font-mono text-[11px] text-muted-foreground">
               <span className="h-[6px] w-[6px] rounded-full bg-foreground/42" />
               Latest
             </div>
@@ -362,9 +362,9 @@ export function HomePage() {
               <h2 className="mt-[6px] font-heading text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground md:mt-0 md:text-[26px]">
                 {latestPost.title}
               </h2>
-              <p className="mt-[8px] line-clamp-2 text-[14px] leading-[1.7] text-muted-foreground/72">{latestPost.excerpt}</p>
+              <p className="mt-[8px] line-clamp-2 text-[14px] leading-[1.7] text-muted-foreground">{latestPost.excerpt}</p>
             </div>
-            <span className="mt-[14px] inline-flex min-h-[36px] items-center gap-[6px] text-[13px] text-muted-foreground/55 transition-colors group-hover:text-foreground md:mt-0">
+            <span className="mt-[14px] inline-flex min-h-[36px] items-center gap-[6px] text-[13px] text-muted-foreground transition-colors group-hover:text-foreground md:mt-0">
               继续阅读 <ExternalLink className="h-[14px] w-[14px]" />
             </span>
           </Link>
@@ -375,11 +375,11 @@ export function HomePage() {
           <AnimateIn>
             <div id="latest-posts" className="mb-[24px] flex flex-col gap-[8px] border-l border-border/50 pl-[14px] sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground/60">Latest Posts</p>
+                <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Latest Posts</p>
                 <h2 className="mt-[4px] text-[24px] font-semibold tracking-[-0.02em] text-foreground">最新文章</h2>
               </div>
               {!loading && (
-                <span className="text-[13px] text-muted-foreground/60">{posts.length} 篇可读内容</span>
+                <span className="text-[13px] text-muted-foreground">{posts.length} 篇可读内容</span>
               )}
             </div>
           </AnimateIn>
@@ -404,7 +404,7 @@ export function HomePage() {
               ) : (
                 <div className="col-span-full rounded-md border border-dashed border-border/25 bg-background/20 px-[20px] py-[52px] text-center">
                   <p className="text-[15px] font-medium text-foreground/80">还没有发布文章</p>
-                  <p className="mx-auto mt-[8px] max-w-[360px] text-[13px] leading-[1.7] text-muted-foreground/60">
+                  <p className="mx-auto mt-[8px] max-w-[360px] text-[13px] leading-[1.7] text-muted-foreground">
                     本地数据库初始化后，最新文章会直接出现在这里。
                   </p>
                 </div>
@@ -432,7 +432,7 @@ export function HomePage() {
                   )}
                   <div>
                     <p className="text-[14px] font-semibold text-foreground">{authorName}</p>
-                    <p className="text-[12px] text-muted-foreground/60">{authorTitle}</p>
+                    <p className="text-[12px] text-muted-foreground">{authorTitle}</p>
                   </div>
                 </div>
                 <p className="text-[13px] leading-[1.7] text-muted-foreground">{authorBio}</p>
@@ -448,13 +448,13 @@ export function HomePage() {
                         rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
                         title={link.label}
                         aria-label={link.label}
-                        className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground/45 transition-colors duration-200 hover:bg-accent/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[32px] sm:w-[32px]"
+                        className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-accent/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[32px] sm:w-[32px]"
                       >
                         <link.icon className="h-[14px] w-[14px]" />
                       </a>
                     ))}
                     {posts.length > 0 && (
-                      <span className="ml-auto text-[11px] text-muted-foreground/30">{posts.length} 篇文章</span>
+                      <span className="ml-auto text-[11px] text-muted-foreground">{posts.length} 篇文章</span>
                     )}
                   </div>
                 )}
@@ -478,21 +478,21 @@ export function HomePage() {
             <AnimateIn animation="animate-fade-in" delay="delay-4">
               <div className="rounded-md border border-border/25 bg-background/25 p-[18px]">
                 <div className="flex items-center justify-between mb-[12px]">
-                  <h3 className="text-[13px] font-medium tracking-normal text-muted-foreground/60">访问趋势</h3>
-                  <span className="text-[10px] text-muted-foreground/20">14 日</span>
+                  <h3 className="text-[13px] font-medium tracking-normal text-muted-foreground">访问趋势</h3>
+                  <span className="text-[10px] text-muted-foreground">14 日</span>
                 </div>
                 {traffic?.chart && traffic.chart.some((d) => d.count > 0) ? (
                   <>
                     <div className="mb-[10px] flex items-baseline gap-[6px]">
                       <span className="text-[24px] font-bold leading-none tracking-tight text-foreground">{(traffic.totalViews).toLocaleString()}</span>
-                      <span className="text-[11px] text-muted-foreground/30">次访问</span>
+                      <span className="text-[11px] text-muted-foreground">次访问</span>
                     </div>
                     <SparkLine data={traffic.chart.map((d) => d.count)} />
                   </>
                 ) : (
                   <div className="flex items-center gap-[6px] py-[8px]">
                     <Eye className="h-[14px] w-[14px] text-muted-foreground/15" />
-                    <span className="text-[12px] text-muted-foreground/20">暂无访问数据</span>
+                    <span className="text-[12px] text-muted-foreground">暂无访问数据</span>
                   </div>
                 )}
               </div>
@@ -501,21 +501,21 @@ export function HomePage() {
             {/* ── 技术栈 ── */}
             <AnimateIn animation="animate-fade-in" delay="delay-5">
               <div className="rounded-md border border-border/25 bg-background/25 p-[18px]">
-                <h3 className="mb-[12px] text-[13px] font-medium tracking-normal text-muted-foreground/60">技术栈</h3>
+                <h3 className="mb-[12px] text-[13px] font-medium tracking-normal text-muted-foreground">技术栈</h3>
                 <div className="flex flex-col gap-[8px] text-[13px]">
-                  <div className="flex justify-between"><span className="text-muted-foreground/70">前端</span><span className="font-medium text-foreground">React 19</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">前端</span><span className="font-medium text-foreground">React 19</span></div>
                   <Separator className="bg-border/15" />
-                  <div className="flex justify-between"><span className="text-muted-foreground/70">构建</span><span className="font-medium text-foreground">Vite 8</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">构建</span><span className="font-medium text-foreground">Vite 8</span></div>
                   <Separator className="bg-border/15" />
-                  <div className="flex justify-between"><span className="text-muted-foreground/70">样式</span><span className="font-medium text-foreground">Tailwind v4</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">样式</span><span className="font-medium text-foreground">Tailwind v4</span></div>
                   <Separator className="bg-border/15" />
-                  <div className="flex justify-between"><span className="text-muted-foreground/70">后端</span><span className="font-medium text-foreground">Hono</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">后端</span><span className="font-medium text-foreground">Hono</span></div>
                   <Separator className="bg-border/15" />
-                  <div className="flex justify-between"><span className="text-muted-foreground/70">数据库</span><span className="font-medium text-foreground">Cloudflare D1</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">数据库</span><span className="font-medium text-foreground">Cloudflare D1</span></div>
                   <Separator className="bg-border/15" />
-                  <div className="flex justify-between"><span className="text-muted-foreground/70">存储</span><span className="font-medium text-foreground">Cloudflare R2</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">存储</span><span className="font-medium text-foreground">Cloudflare R2</span></div>
                   <Separator className="bg-border/15" />
-                  <div className="flex justify-between"><span className="text-muted-foreground/70">部署</span><span className="font-medium text-foreground">Workers + Pages</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">部署</span><span className="font-medium text-foreground">Workers + Pages</span></div>
                 </div>
               </div>
             </AnimateIn>

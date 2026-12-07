@@ -203,7 +203,7 @@ export function AdminMedia() {
       <div className="mb-[24px] flex items-center justify-between">
         <div>
           <h1 className="text-[24px] font-semibold tracking-[-0.02em]">媒体资产</h1>
-          <p className="mt-[3px] text-[13px] text-muted-foreground/40">
+          <p className="mt-[3px] text-[13px] text-muted-foreground">
             {media.length} 个文件 · 共 {formatSize(totalSize)}
           </p>
         </div>
@@ -226,10 +226,10 @@ export function AdminMedia() {
           </button>
           <input ref={fileInputRef} type="file" multiple accept="image/*" onChange={handleFileInput} className="hidden" />
           <div className="flex rounded-md border border-border/30 overflow-hidden">
-            <button onClick={() => setViewMode("grid")} className={`p-[8px] transition-colors ${viewMode === "grid" ? "bg-card/30 text-foreground" : "text-muted-foreground/40 hover:text-foreground"}`} title="网格视图">
+            <button onClick={() => setViewMode("grid")} className={`p-[8px] transition-colors ${viewMode === "grid" ? "bg-card/30 text-foreground" : "text-muted-foreground hover:text-foreground"}`} title="网格视图">
               <Grid className="h-[14px] w-[14px]" />
             </button>
-            <button onClick={() => setViewMode("list")} className={`p-[8px] transition-colors ${viewMode === "list" ? "bg-card/30 text-foreground" : "text-muted-foreground/40 hover:text-foreground"}`} title="列表视图">
+            <button onClick={() => setViewMode("list")} className={`p-[8px] transition-colors ${viewMode === "list" ? "bg-card/30 text-foreground" : "text-muted-foreground hover:text-foreground"}`} title="列表视图">
               <List className="h-[14px] w-[14px]" />
             </button>
           </div>
@@ -248,10 +248,10 @@ export function AdminMedia() {
         }`}
       >
         <Upload className={`mx-auto mb-[8px] h-[24px] w-[24px] ${dragOver ? "text-foreground/72" : "text-muted-foreground/20"}`} />
-        <p className="text-[13px] text-muted-foreground/40">
+        <p className="text-[13px] text-muted-foreground">
           {dragOver ? "松开以上传" : "拖拽文件到此处，或"}
           {!dragOver && (
-            <button onClick={() => fileInputRef.current?.click()} className="ml-[4px] text-foreground/60 hover:text-foreground underline underline-offset-2">
+            <button onClick={() => fileInputRef.current?.click()} className="ml-[4px] text-foreground/75 hover:text-foreground underline underline-offset-2">
               选择文件
             </button>
           )}
@@ -264,7 +264,7 @@ export function AdminMedia() {
           <p className="text-[13px] text-foreground flex items-center gap-[5px]">
             <ImageDown className="h-[13px] w-[13px] text-muted-foreground/50" />外链图片转本地
           </p>
-          <p className="text-[11px] text-muted-foreground/35 mt-[1px] ml-[18px]">扫描所有文章，将外链图片下载到对象存储并替换 URL</p>
+          <p className="text-[11px] text-muted-foreground mt-[1px] ml-[18px]">扫描所有文章，将外链图片下载到对象存储并替换 URL</p>
         </div>
         <button onClick={async () => {
           if (!confirm("确定扫描所有文章并转换外链图片？\n这可能需要较长时间。")) return;
@@ -293,12 +293,12 @@ export function AdminMedia() {
             <p className="text-[13px] text-foreground flex items-center gap-[5px]">
               <CloudUpload className="h-[13px] w-[13px] shrink-0 text-muted-foreground/50" />转存图床
             </p>
-            <p className="mt-[1px] ml-[18px] text-[11px] text-muted-foreground/35">
+            <p className="mt-[1px] ml-[18px] text-[11px] text-muted-foreground">
               本地存量与外链媒体转入图床（IMGBED_* 配置），正文引用改写为图床直链
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-[6px]">
-            <label className="flex h-[32px] cursor-pointer select-none items-center gap-[4px] rounded-md px-[6px] text-[11px] text-muted-foreground/70 transition-colors hover:text-foreground">
+            <label className="flex h-[32px] cursor-pointer select-none items-center gap-[4px] rounded-md px-[6px] text-[11px] text-muted-foreground transition-colors hover:text-foreground">
               <input
                 type="checkbox"
                 checked={transferTypes.image}
@@ -306,7 +306,7 @@ export function AdminMedia() {
                 className="rounded accent-foreground"
               />图片
             </label>
-            <label className="flex h-[32px] cursor-pointer select-none items-center gap-[4px] rounded-md px-[6px] text-[11px] text-muted-foreground/70 transition-colors hover:text-foreground">
+            <label className="flex h-[32px] cursor-pointer select-none items-center gap-[4px] rounded-md px-[6px] text-[11px] text-muted-foreground transition-colors hover:text-foreground">
               <input
                 type="checkbox"
                 checked={transferTypes.video}
@@ -342,10 +342,10 @@ export function AdminMedia() {
       {/* ─── 全选 ─── */}
       {media.length > 0 && (
         <div className="mb-[8px] flex items-center justify-between">
-          <button onClick={selectAll} className="text-[12px] text-muted-foreground/40 hover:text-foreground transition-colors">
+          <button onClick={selectAll} className="text-[12px] text-muted-foreground hover:text-foreground transition-colors">
             {selected.size === media.length ? "取消全选" : "全选"}
           </button>
-          <span className="text-[11px] text-muted-foreground/25">{media.length} 个文件</span>
+          <span className="text-[11px] text-muted-foreground">{media.length} 个文件</span>
         </div>
       )}
 
@@ -359,7 +359,7 @@ export function AdminMedia() {
       ) : media.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/25 py-[48px] text-center">
           <ImageIcon className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
-          <p className="text-[13px] text-muted-foreground/40">还没有上传任何文件</p>
+          <p className="text-[13px] text-muted-foreground">还没有上传任何文件</p>
         </div>
       ) : viewMode === "grid" ? (
         /* ─── 网格视图 ─── */
@@ -425,7 +425,7 @@ export function AdminMedia() {
               {/* 文件信息 */}
               <div className="px-[8px] py-[6px] bg-card/20">
                 <p className="text-[11px] text-foreground/70 truncate">{item.name}</p>
-                <p className="text-[10px] text-muted-foreground/30">{formatSize(item.size)}</p>
+                <p className="text-[10px] text-muted-foreground">{formatSize(item.size)}</p>
               </div>
             </div>
           ))}
@@ -462,33 +462,33 @@ export function AdminMedia() {
               {/* 文件信息 */}
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] text-foreground truncate">{item.name}</p>
-                <p className="text-[11px] text-muted-foreground/30">{formatSize(item.size)} · {formatSiteDate(item.uploaded, dateSettings)}</p>
+                <p className="text-[11px] text-muted-foreground">{formatSize(item.size)} · {formatSiteDate(item.uploaded, dateSettings)}</p>
               </div>
 
               {/* 操作 */}
               <div className="flex items-center gap-[1px] shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button
                   onClick={(e) => { e.stopPropagation(); setPreview(item); }}
-                  className="p-[7px] rounded-md text-muted-foreground/30 hover:text-foreground hover:bg-accent/15 transition-colors" title="预览"
+                  className="p-[7px] rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/15 transition-colors" title="预览"
                 >
                   <Eye className="h-[13px] w-[13px]" />
                 </button>
                 <button
                   onClick={(e) => { e.stopPropagation(); copyUrl(item.url); }}
-                  className="p-[7px] rounded-md text-muted-foreground/30 hover:text-foreground hover:bg-accent/15 transition-colors" title="复制链接"
+                  className="p-[7px] rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/15 transition-colors" title="复制链接"
                 >
                   {copied === item.url ? <Check className="h-[13px] w-[13px] text-green-400" /> : <Copy className="h-[13px] w-[13px]" />}
                 </button>
                 <button
                   onClick={(e) => { e.stopPropagation(); handleTransferSingle(item.key); }}
                   disabled={transferBusy}
-                  className="p-[7px] rounded-md text-muted-foreground/30 hover:text-foreground hover:bg-accent/15 transition-colors disabled:opacity-40" title="转存图床"
+                  className="p-[7px] rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/15 transition-colors disabled:opacity-40" title="转存图床"
                 >
                   <CloudUpload className="h-[13px] w-[13px]" />
                 </button>
                 <button
                   onClick={(e) => { e.stopPropagation(); handleDeleteSingle(item.key); }}
-                  className="p-[7px] rounded-md text-muted-foreground/30 hover:text-red-400 hover:bg-red-400/8 transition-colors" title="删除"
+                  className="p-[7px] rounded-md text-muted-foreground hover:text-red-400 hover:bg-red-400/8 transition-colors" title="删除"
                 >
                   <Trash2 className="h-[13px] w-[13px]" />
                 </button>
@@ -525,7 +525,7 @@ export function AdminMedia() {
             <div className="mt-[12px] flex items-center justify-between">
               <div>
                 <p className="text-[14px] text-foreground">{preview.name}</p>
-                <p className="text-[12px] text-muted-foreground/40">{formatSize(preview.size)} · {formatSiteDate(preview.uploaded, dateSettings)}</p>
+                <p className="text-[12px] text-muted-foreground">{formatSize(preview.size)} · {formatSiteDate(preview.uploaded, dateSettings)}</p>
               </div>
               <div className="flex gap-[4px]">
                 <button

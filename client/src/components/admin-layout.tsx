@@ -111,7 +111,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           <img src="/monolith-logo.svg" alt="" aria-hidden="true" className="h-[34px] w-[34px] object-contain" />
           <div>
             <span className="block font-heading text-[17px] font-semibold tracking-[-0.02em]">Monolith</span>
-            <span className="block text-[10px] text-muted-foreground/45">Operations Desk</span>
+            <span className="block text-[10px] text-muted-foreground">Operations Desk</span>
           </div>
         </Link>
         <label className="mt-[14px] flex min-h-[44px] items-center gap-[8px] rounded-md border border-border/25 bg-background/45 px-[12px] text-[13px] text-foreground shadow-[0_8px_24px_oklch(0_0_0_/_10%)] transition-colors focus-within:border-foreground/25 focus-within:bg-background/65 focus-within:ring-1 focus-within:ring-foreground/10">
@@ -121,13 +121,13 @@ export function AdminLayout({ children }: AdminLayoutProps) {
             value={navQuery}
             onChange={(event) => setNavQuery(event.target.value)}
             placeholder="搜索模块"
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground/65"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
           />
           {navQuery && (
             <button
               type="button"
               onClick={() => setNavQuery("")}
-              className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="清空模块搜索"
             >
               <X className="h-[13px] w-[13px]" />
@@ -139,7 +139,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       <nav className="flex-1 space-y-[18px] overflow-y-auto px-[12px] py-[16px]">
         {filteredNavGroups.map((group) => (
           <div key={group.title}>
-            <h3 className="mb-[6px] px-[12px] text-[10px] font-semibold tracking-normal text-muted-foreground/35">
+            <h3 className="mb-[6px] px-[12px] text-[10px] font-semibold tracking-normal text-muted-foreground">
               {group.title}
             </h3>
             <div className="space-y-[2px]">
@@ -158,7 +158,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                     className={`relative flex min-h-[40px] items-center gap-[10px] rounded-md px-[12px] py-[8px] text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-[36px] ${
                       isActive
                         ? "bg-foreground/92 text-background shadow-[0_10px_28px_oklch(0_0_0_/_18%)]"
-                        : "text-muted-foreground/55 hover:bg-muted/35 hover:text-foreground/85"
+                        : "text-muted-foreground hover:bg-muted/35 hover:text-foreground/85"
                     }`}
                   >
                     {isActive && <span className="absolute left-[4px] top-1/2 h-[18px] w-[2px] -translate-y-1/2 rounded-full bg-background/75" />}
@@ -171,7 +171,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           </div>
         ))}
         {filteredNavGroups.length === 0 && (
-          <div className="rounded-md border border-border/25 bg-background/35 px-[12px] py-[14px] text-[12px] leading-[1.6] text-muted-foreground/65">
+          <div className="rounded-md border border-border/25 bg-background/35 px-[12px] py-[14px] text-[12px] leading-[1.6] text-muted-foreground">
             没有匹配的模块
           </div>
         )}
@@ -215,14 +215,14 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground/55 transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="查看站点"
             >
               <ExternalLink className="w-[16px] h-[16px]" />
             </a>
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground/55 transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="打开导航菜单"
               aria-expanded={mobileMenuOpen}
               aria-controls="admin-mobile-navigation"
@@ -235,7 +235,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         <div className="hidden h-[56px] items-center justify-between border-b border-border/20 bg-background/72 px-[24px] backdrop-blur-xl md:flex">
           <div className="flex items-center gap-[8px]">
             <span className="font-heading text-[13px] font-medium text-foreground/90">Monolith 运营后台</span>
-            <span className="text-[12px] text-muted-foreground/25">/</span>
+            <span className="text-[12px] text-muted-foreground">/</span>
             <span className="font-heading text-[13px] font-semibold text-foreground/75">{currentTitle}</span>
           </div>
           <div className="flex items-center gap-[8px]">
@@ -243,7 +243,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-[36px] items-center gap-[6px] rounded-md border border-border/25 bg-background/45 px-[10px] text-[12px] text-muted-foreground/70 transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex h-[36px] items-center gap-[6px] rounded-md border border-border/25 bg-background/45 px-[10px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <ExternalLink className="h-[13px] w-[13px]" />
               查看站点

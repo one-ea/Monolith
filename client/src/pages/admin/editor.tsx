@@ -670,7 +670,7 @@ export function AdminEditor() {
     return (
       <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col items-center justify-center gap-[12px] px-[20px] py-[80px] text-center">
         <p className="text-[18px] font-medium text-foreground/80">文章加载失败</p>
-        <p className="max-w-[520px] text-[13px] leading-[1.7] text-muted-foreground/60">{postLoadError}</p>
+        <p className="max-w-[520px] text-[13px] leading-[1.7] text-muted-foreground">{postLoadError}</p>
         <div className="flex gap-[10px]">
           <button type="button" onClick={() => setLocation("/admin")} className="inline-flex min-h-[40px] items-center rounded-md border border-border/25 px-[14px] text-[13px] text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground">返回后台</button>
           <button type="button" onClick={() => window.location.reload()} className="inline-flex min-h-[40px] items-center rounded-md bg-foreground px-[14px] text-[13px] font-medium text-background transition-opacity hover:opacity-90">重试</button>
@@ -692,21 +692,21 @@ export function AdminEditor() {
           <button
             type="button"
             onClick={() => setLocation("/admin")}
-            className="inline-flex min-h-[36px] items-center gap-[6px] rounded-md border border-border/20 bg-card/10 px-[10px] text-[12px] text-muted-foreground/85 transition-colors hover:bg-card/20 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-[36px] items-center gap-[6px] rounded-md border border-border/20 bg-card/10 px-[10px] text-[12px] text-muted-foreground transition-colors hover:bg-card/20 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ArrowLeft className="h-[12px] w-[12px]" />返回
           </button>
           <div className="min-w-0">
-            <p className="font-mono text-[11px] text-muted-foreground/42">{isEdit ? "EDITING" : "NEW DRAFT"}</p>
+            <p className="font-mono text-[11px] text-muted-foreground">{isEdit ? "EDITING" : "NEW DRAFT"}</p>
             <h1 className="truncate font-heading text-[17px] font-semibold tracking-[-0.02em] text-foreground/90">
               {form.title || "未命名文章"}
             </h1>
           </div>
-          <span className="rounded-md border border-border/15 bg-background/35 px-[8px] py-[4px] font-mono text-[11px] text-muted-foreground/70">{wordCount} 字</span>
+          <span className="rounded-md border border-border/15 bg-background/35 px-[8px] py-[4px] font-mono text-[11px] text-muted-foreground">{wordCount} 字</span>
           {lastSaved && (
             <>
-              <span className="hidden text-[12px] text-muted-foreground/30 sm:inline">/</span>
-              <span className="text-[11px] text-muted-foreground/62">上次保存 {lastSaved}</span>
+              <span className="hidden text-[12px] text-muted-foreground sm:inline">/</span>
+              <span className="text-[11px] text-muted-foreground">上次保存 {lastSaved}</span>
             </>
           )}
         </div>
@@ -718,10 +718,10 @@ export function AdminEditor() {
               {message.type === "success" ? "✓" : "✕"} {message.text}
             </span>
           )}
-          <button onClick={() => setZenMode(!zenMode)} title="专注模式" className="h-[36px] px-[10px] rounded-md text-muted-foreground/85 transition-colors hover:bg-accent/20 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <button onClick={() => setZenMode(!zenMode)} title="专注模式" className="h-[36px] px-[10px] rounded-md text-muted-foreground transition-colors hover:bg-accent/20 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {zenMode ? <Minimize2 className="h-[14px] w-[14px]" /> : <Maximize2 className="h-[14px] w-[14px]" />}
           </button>
-          <label className="flex min-h-[36px] cursor-pointer select-none items-center gap-[6px] rounded-md px-[8px] text-[12px] text-muted-foreground/80 transition-colors hover:bg-accent/16 hover:text-foreground">
+          <label className="flex min-h-[36px] cursor-pointer select-none items-center gap-[6px] rounded-md px-[8px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/16 hover:text-foreground">
             <input type="checkbox" checked={form.published} onChange={(e) => updateField("published", e.target.checked)} className="rounded accent-foreground" />
             发布
           </label>
@@ -732,11 +732,11 @@ export function AdminEditor() {
           {isEdit && (
             <>
               <div className="h-[14px] w-[1px] bg-border/20 mx-[2px]"></div>
-              <button onClick={() => setShowVersions(true)} title="历史版本" className="relative h-[36px] px-[10px] rounded-md text-muted-foreground/85 transition-colors hover:bg-accent/20 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <button onClick={() => setShowVersions(true)} title="历史版本" className="relative h-[36px] px-[10px] rounded-md text-muted-foreground transition-colors hover:bg-accent/20 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 <History className="h-[14px] w-[14px]" />
                 {versions.length > 0 && <span className="absolute right-[6px] top-[6px] h-[4px] w-[4px] rounded-full bg-foreground/70"></span>}
               </button>
-              <label title="保存时生成一份文章内容的历史快照" className="mr-[4px] flex min-h-[36px] cursor-pointer select-none items-center gap-[4px] rounded-md px-[8px] text-[12px] text-muted-foreground/80 transition-colors hover:bg-accent/16 hover:text-foreground">
+              <label title="保存时生成一份文章内容的历史快照" className="mr-[4px] flex min-h-[36px] cursor-pointer select-none items-center gap-[4px] rounded-md px-[8px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/16 hover:text-foreground">
                 <input type="checkbox" checked={saveVersion} onChange={(e) => setSaveVersion(e.target.checked)} className="rounded accent-foreground" />
                 建快照
               </label>
@@ -766,7 +766,7 @@ export function AdminEditor() {
                 } catch { showMsg("外链转本地失败", "error"); }
               }}
               title="将文章中的外链图片下载到本地存储"
-              className="inline-flex h-[36px] items-center gap-[4px] rounded-md px-[10px] text-[12px] text-muted-foreground/80 transition-colors hover:bg-accent/15 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex h-[36px] items-center gap-[4px] rounded-md px-[10px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/15 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <ImageDown className="h-[12px] w-[12px]" />外链转本地
             </button>
@@ -775,7 +775,7 @@ export function AdminEditor() {
             <Popover open={transferPopoverOpen} onOpenChange={(open) => { if (!editorTransferring) setTransferPopoverOpen(open); }}>
               <PopoverTrigger
                 title="将文章媒体转存到图床"
-                className="inline-flex h-[36px] items-center gap-[4px] rounded-md px-[10px] text-[12px] text-muted-foreground/80 transition-colors hover:bg-accent/15 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex h-[36px] items-center gap-[4px] rounded-md px-[10px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/15 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <CloudUpload className="h-[12px] w-[12px]" />转存图床
               </PopoverTrigger>
@@ -831,7 +831,7 @@ export function AdminEditor() {
         <div className="mb-[10px] shrink-0 overflow-hidden rounded-md border border-border/20 bg-background/28 transition-all">
           <button
             onClick={() => setMetaCollapsed(!metaCollapsed)}
-            className="flex min-h-[40px] w-full items-center justify-between px-[16px] py-[8px] text-[11px] text-muted-foreground/85 transition-colors hover:bg-accent/12 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+            className="flex min-h-[40px] w-full items-center justify-between px-[16px] py-[8px] text-[11px] text-muted-foreground transition-colors hover:bg-accent/12 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
           >
             <span className="font-mono uppercase tracking-normal">
               {form.title || "文章元信息"}
@@ -843,33 +843,33 @@ export function AdminEditor() {
             <div className="border-t border-border/12 px-[16px] pb-[16px] pt-[12px]">
               <div className="grid grid-cols-1 gap-[8px] sm:grid-cols-3 lg:grid-cols-5">
                 <div>
-                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground/68">Slug {autoSlug && <span className="text-muted-foreground/45">（自动）</span>}</label>
+                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">Slug {autoSlug && <span className="text-muted-foreground">（自动）</span>}</label>
                   <input
                     value={form.slug}
                     onChange={(e) => { updateField("slug", e.target.value); setAutoSlug(false); }}
                     placeholder="my-article" disabled={isEdit}
-                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] font-mono text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground/25 disabled:opacity-40"
+                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] font-mono text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25 disabled:opacity-40"
                   />
                 </div>
                 <div>
-                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground/68">标签</label>
+                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">标签</label>
                   <input
                     value={form.tags} onChange={(e) => updateField("tags", e.target.value)}
                     placeholder="Next.js, 前端"
-                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground/25"
+                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25"
                   />
                 </div>
                 <div>
-                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground/68">定时发布</label>
+                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">定时发布</label>
                   <input
                     type="datetime-local"
                     value={form.publishAt}
                     onChange={(e) => updateField("publishAt", e.target.value)}
-                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground/25 dark:[color-scheme:dark]"
+                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25 dark:[color-scheme:dark]"
                   />
                 </div>
                 <div>
-                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground/68">封面色</label>
+                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">封面色</label>
                   <div className="flex h-[34px] items-center gap-[4px]">
                     {colorPresets.map((preset) => (
                       <button key={preset.value} onClick={() => updateField("coverColor", preset.value)} title={preset.label}
@@ -881,13 +881,13 @@ export function AdminEditor() {
                   </div>
                 </div>
                 <div className="sm:col-span-2 lg:col-span-3">
-                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground/68">封面图（可选 · 留空则取正文首图）</label>
+                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">封面图（可选 · 留空则取正文首图）</label>
                   <div className="flex items-center gap-[8px]">
                     <input
                       value={form.coverImage}
                       onChange={(e) => updateField("coverImage", e.target.value)}
                       placeholder="https://... 或上传后自动填充"
-                      className="h-[34px] flex-1 rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground/25"
+                      className="h-[34px] flex-1 rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25"
                     />
                     <label className="inline-flex h-[34px] cursor-pointer items-center gap-[4px] rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground">
                       <Upload className="h-[12px] w-[12px]" />
@@ -921,25 +921,25 @@ export function AdminEditor() {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground/68">系列 Slug</label>
+                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">系列 Slug</label>
                   <input
                     value={form.seriesSlug}
                     onChange={(e) => updateField("seriesSlug", e.target.value)}
                     placeholder="如 react-tutorial"
-                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] font-mono text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground/25"
+                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] font-mono text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25"
                   />
                 </div>
                 <div>
-                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground/68">分类</label>
+                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">分类</label>
                   <input
                     value={form.category}
                     onChange={(e) => updateField("category", e.target.value)}
                     placeholder="如 前端、后端、DevOps"
-                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground/25"
+                    className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25"
                   />
                 </div>
                 <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground/68">访问密码</label>
+                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">访问密码</label>
                   {hasPassword && !passwordChange && !removePassword ? (
                     <div className="flex h-[34px] items-center gap-[8px]">
                       <span className="inline-flex items-center gap-[4px] rounded-[4px] border border-border/20 bg-card/30 px-[6px] py-[3px] text-[11px] text-foreground/70">
@@ -957,7 +957,7 @@ export function AdminEditor() {
                         disabled={removePassword}
                         placeholder={removePassword ? "保存后移除密码" : hasPassword ? "输入新密码（留空保持不变）" : "留空则不设密码"}
                         autoComplete="new-password"
-                        className="h-[34px] min-w-0 flex-1 rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground/25 disabled:opacity-50"
+                        className="h-[34px] min-w-0 flex-1 rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25 disabled:opacity-50"
                       />
                       {(passwordChange || removePassword) && (
                         <button type="button" onClick={() => { setPasswordChange(false); setPasswordValue(""); setRemovePassword(false); }} className="shrink-0 text-[11px] text-muted-foreground hover:text-foreground">取消</button>
@@ -965,7 +965,7 @@ export function AdminEditor() {
                     </div>
                   )}
                   {removePassword && <p className="mt-[4px] text-[10px] text-destructive/80">保存后将移除访问密码</p>}
-                  {hasPassword && !passwordChange && !removePassword && <p className="mt-[4px] text-[10px] text-muted-foreground/45">读者需要密码才能打开这篇文章</p>}
+                  {hasPassword && !passwordChange && !removePassword && <p className="mt-[4px] text-[10px] text-muted-foreground">读者需要密码才能打开这篇文章</p>}
                   {inheritedLocks.length > 0 && (
                     <p className="mt-[4px] text-[10px] leading-[1.5] text-amber-700/80 dark:text-amber-400/80">
                       另受 {inheritedLocks.map((lock) => `${lock.kind === "tag" ? "标签" : lock.kind === "category" ? "分类" : lock.kind === "series" ? "系列" : "文章"}「${lock.key}」`).join("、")} 锁保护；此处只管理单篇密码。
@@ -980,12 +980,12 @@ export function AdminEditor() {
                         <SlidersHorizontal className="h-[13px] w-[13px] text-muted-foreground/70" />
                         SEO / GEO 检查
                       </span>
-                      <span className="font-mono text-[10px] text-muted-foreground/55">
+                      <span className="font-mono text-[10px] text-muted-foreground">
                         SEO {auditChecks.seoReport.totalScore} · GEO {auditChecks.geoScore}（Monolith 自定义健康度）
                       </span>
                     </div>
                     {auditChecks.seoFailed.length === 0 && auditChecks.geoFailed.length === 0 ? (
-                      <p className="rounded-md border border-border/14 bg-background/25 px-[10px] py-[10px] text-[11px] text-muted-foreground/55">
+                      <p className="rounded-md border border-border/14 bg-background/25 px-[10px] py-[10px] text-[11px] text-muted-foreground">
                         当前草稿的 SEO 与 GEO 检查全部通过；Markdown 输出（/posts/slug.md）与 JSON-LD @graph 将随发布自动生效。
                       </p>
                     ) : (
@@ -993,7 +993,7 @@ export function AdminEditor() {
                         {auditChecks.seoFailed.map((check) => (
                           <span
                             key={`seo-${check.id}`}
-                            className="inline-flex items-center gap-[4px] rounded-md bg-card/35 px-[6px] py-[3px] text-[10px] text-muted-foreground/75"
+                            className="inline-flex items-center gap-[4px] rounded-md bg-card/35 px-[6px] py-[3px] text-[10px] text-muted-foreground"
                             title={check.detail}
                           >
                             <AuditStatusIcon status={check.status} />
@@ -1003,7 +1003,7 @@ export function AdminEditor() {
                         {auditChecks.geoFailed.map((finding) => (
                           <span
                             key={`geo-${finding.id}`}
-                            className="inline-flex items-center gap-[4px] rounded-md bg-card/35 px-[6px] py-[3px] text-[10px] text-muted-foreground/75"
+                            className="inline-flex items-center gap-[4px] rounded-md bg-card/35 px-[6px] py-[3px] text-[10px] text-muted-foreground"
                             title={finding.recommendation ? `${finding.detail} → ${finding.recommendation}` : finding.detail}
                           >
                             <AuditStatusIcon status={finding.status} />
@@ -1020,12 +1020,12 @@ export function AdminEditor() {
                     <div className="min-w-0 space-y-[12px]">
                       <div className="flex flex-col gap-[8px] md:flex-row md:items-center md:justify-between">
                         <div className="flex items-center gap-[8px]">
-                          <span className="flex h-[28px] w-[28px] items-center justify-center rounded-md bg-foreground/[0.06] text-muted-foreground/78">
+                          <span className="flex h-[28px] w-[28px] items-center justify-center rounded-md bg-foreground/[0.06] text-muted-foreground">
                             <SlidersHorizontal className="h-[14px] w-[14px]" />
                           </span>
                           <div>
                             <p className="text-[12px] font-medium text-foreground/82">展示块</p>
-                            <p className="mt-[2px] font-mono text-[10px] text-muted-foreground/45">
+                            <p className="mt-[2px] font-mono text-[10px] text-muted-foreground">
                               {cardDensity} / {form.cardHeight}px · {cardImageModeLabel}
                             </p>
                           </div>
@@ -1036,7 +1036,7 @@ export function AdminEditor() {
                             updateField("cardWidth", 100);
                             updateField("cardHeight", 220);
                           }}
-                          className="inline-flex h-[32px] w-fit items-center gap-[6px] rounded-md border border-border/20 px-[10px] text-[11px] text-muted-foreground/72 transition-colors hover:bg-accent/16 hover:text-foreground"
+                          className="inline-flex h-[32px] w-fit items-center gap-[6px] rounded-md border border-border/20 px-[10px] text-[11px] text-muted-foreground transition-colors hover:bg-accent/16 hover:text-foreground"
                         >
                           <RotateCcw className="h-[12px] w-[12px]" />
                           重置
@@ -1057,7 +1057,7 @@ export function AdminEditor() {
                               className={`rounded-md border px-[10px] py-[8px] text-left transition-colors ${
                                 active
                                   ? "border-foreground/32 bg-foreground/[0.07] text-foreground"
-                                  : "border-border/18 bg-background/24 text-muted-foreground/70 hover:border-border/32 hover:bg-card/18 hover:text-foreground/82"
+                                  : "border-border/18 bg-background/24 text-muted-foreground hover:border-border/32 hover:bg-card/18 hover:text-foreground/82"
                               }`}
                             >
                               <span className="block text-[12px] font-medium">{preset.label}</span>
@@ -1069,15 +1069,15 @@ export function AdminEditor() {
 
                       <div className="grid gap-[8px] md:grid-cols-3">
                         <div className="rounded-md border border-border/14 bg-background/18 px-[10px] py-[8px]">
-                          <span className="block text-[10px] uppercase tracking-normal text-muted-foreground/55">列表密度</span>
+                          <span className="block text-[10px] uppercase tracking-normal text-muted-foreground">列表密度</span>
                           <span className="mt-[4px] block text-[12px] font-medium text-foreground/78">{cardDensity}</span>
                         </div>
                         <div className="rounded-md border border-border/14 bg-background/18 px-[10px] py-[8px]">
-                          <span className="block text-[10px] uppercase tracking-normal text-muted-foreground/55">自动图位</span>
+                          <span className="block text-[10px] uppercase tracking-normal text-muted-foreground">自动图位</span>
                           <span className="mt-[4px] block text-[12px] font-medium text-foreground/78">{cardImageModeLabel}</span>
                         </div>
                         <div className="rounded-md border border-border/14 bg-background/18 px-[10px] py-[8px]">
-                          <span className="block text-[10px] uppercase tracking-normal text-muted-foreground/55">封面状态</span>
+                          <span className="block text-[10px] uppercase tracking-normal text-muted-foreground">封面状态</span>
                           <span className="mt-[4px] block text-[12px] font-medium text-foreground/78">{hasCardCover ? "已设置" : "未设置"}</span>
                         </div>
                       </div>
@@ -1085,7 +1085,7 @@ export function AdminEditor() {
                       <div className="grid gap-[12px] md:grid-cols-2">
                         <div className="rounded-md border border-border/14 bg-background/20 p-[10px]">
                           <div className="mb-[8px] flex items-center justify-between gap-[8px]">
-                            <label htmlFor="card-width-number" className="text-[10px] uppercase tracking-normal text-muted-foreground/68">布局权重</label>
+                            <label htmlFor="card-width-number" className="text-[10px] uppercase tracking-normal text-muted-foreground">布局权重</label>
                             <div className="flex items-center gap-[6px]">
                               <input
                                 id="card-width-number"
@@ -1096,7 +1096,7 @@ export function AdminEditor() {
                                 onChange={(e) => updateField("cardWidth", clampCardWidth(Number(e.target.value)))}
                                 className="h-[30px] w-[64px] rounded-md border border-border/25 bg-background/28 px-[8px] text-right font-mono text-[11px] text-foreground outline-none focus:border-foreground/25"
                               />
-                              <span className="font-mono text-[10px] text-muted-foreground/42">%</span>
+                              <span className="font-mono text-[10px] text-muted-foreground">%</span>
                             </div>
                           </div>
                           <input
@@ -1108,7 +1108,7 @@ export function AdminEditor() {
                             onChange={(e) => updateField("cardWidth", Number(e.target.value))}
                             className="w-full accent-foreground"
                           />
-                          <div className="mt-[6px] flex justify-between font-mono text-[9px] text-muted-foreground/35">
+                          <div className="mt-[6px] flex justify-between font-mono text-[9px] text-muted-foreground">
                             <span>42</span>
                             <span>100</span>
                           </div>
@@ -1116,7 +1116,7 @@ export function AdminEditor() {
 
                         <div className="rounded-md border border-border/14 bg-background/20 p-[10px]">
                           <div className="mb-[8px] flex items-center justify-between gap-[8px]">
-                            <label htmlFor="card-height-number" className="text-[10px] uppercase tracking-normal text-muted-foreground/68">固定高度</label>
+                            <label htmlFor="card-height-number" className="text-[10px] uppercase tracking-normal text-muted-foreground">固定高度</label>
                             <div className="flex items-center gap-[6px]">
                               <input
                                 id="card-height-number"
@@ -1127,7 +1127,7 @@ export function AdminEditor() {
                                 onChange={(e) => updateField("cardHeight", clampCardHeight(Number(e.target.value)))}
                                 className="h-[30px] w-[72px] rounded-md border border-border/25 bg-background/28 px-[8px] text-right font-mono text-[11px] text-foreground outline-none focus:border-foreground/25"
                               />
-                              <span className="font-mono text-[10px] text-muted-foreground/42">px</span>
+                              <span className="font-mono text-[10px] text-muted-foreground">px</span>
                             </div>
                           </div>
                           <input
@@ -1139,7 +1139,7 @@ export function AdminEditor() {
                             onChange={(e) => updateField("cardHeight", Number(e.target.value))}
                             className="w-full accent-foreground"
                           />
-                          <div className="mt-[6px] flex justify-between font-mono text-[9px] text-muted-foreground/35">
+                          <div className="mt-[6px] flex justify-between font-mono text-[9px] text-muted-foreground">
                             <span>156</span>
                             <span>420</span>
                           </div>
@@ -1149,8 +1149,8 @@ export function AdminEditor() {
 
                     <div className="rounded-md border border-border/16 bg-background/24 p-[12px]">
                       <div className="mb-[10px] flex items-center justify-between gap-[8px]">
-                        <span className="text-[10px] uppercase tracking-normal text-muted-foreground/60">实时预览</span>
-                        <span className="rounded-md bg-foreground/[0.06] px-[8px] py-[4px] font-mono text-[10px] text-muted-foreground/72">
+                        <span className="text-[10px] uppercase tracking-normal text-muted-foreground">实时预览</span>
+                        <span className="rounded-md bg-foreground/[0.06] px-[8px] py-[4px] font-mono text-[10px] text-muted-foreground">
                           {cardImageModeLabel}
                         </span>
                       </div>
@@ -1185,9 +1185,9 @@ export function AdminEditor() {
                           </div>
                         </div>
                         <div className="absolute bottom-[12px] left-[12px] right-[12px] flex items-center justify-between gap-[8px] rounded-md border border-border/12 bg-background/70 px-[10px] py-[8px] backdrop-blur">
-                          <span className="font-mono text-[10px] text-muted-foreground/58">{cardDensity}</span>
-                          <span className="font-mono text-[10px] text-muted-foreground/58">{form.cardHeight}px</span>
-                          <span className="font-mono text-[10px] text-muted-foreground/58">{cardImageModeLabel}</span>
+                          <span className="font-mono text-[10px] text-muted-foreground">{cardDensity}</span>
+                          <span className="font-mono text-[10px] text-muted-foreground">{form.cardHeight}px</span>
+                          <span className="font-mono text-[10px] text-muted-foreground">{cardImageModeLabel}</span>
                         </div>
                       </div>
                     </div>
@@ -1197,12 +1197,12 @@ export function AdminEditor() {
               <input
                 value={form.title} onChange={(e) => updateField("title", e.target.value)}
                 placeholder="文章标题"
-                className="mt-[14px] w-full border-none bg-transparent font-heading text-[24px] font-semibold tracking-[-0.03em] text-foreground outline-none placeholder:text-muted-foreground/45"
+                className="mt-[14px] w-full border-none bg-transparent font-heading text-[24px] font-semibold tracking-[-0.03em] text-foreground outline-none placeholder:text-muted-foreground"
               />
               <textarea
                 value={form.excerpt} onChange={(e) => updateField("excerpt", e.target.value)}
                 placeholder="文章摘要（可选，用于列表展示）" rows={1}
-                className="mt-[6px] w-full resize-none bg-transparent text-[13px] leading-[1.7] text-muted-foreground/85 outline-none placeholder:text-muted-foreground/50"
+                className="mt-[6px] w-full resize-none bg-transparent text-[13px] leading-[1.7] text-muted-foreground outline-none placeholder:text-muted-foreground"
               />
             </div>
           )}
@@ -1221,7 +1221,7 @@ export function AdminEditor() {
                 const Icon = item.icon;
                 return (
                   <button key={item.label} onClick={item.action} title={`${item.label}${item.shortcut ? ` (${item.shortcut})` : ""}`}
-                    className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-[4px] text-muted-foreground/85 transition-colors hover:bg-accent/20 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-[4px] text-muted-foreground transition-colors hover:bg-accent/20 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <Icon className="h-[14px] w-[14px]" />
                   </button>
@@ -1231,7 +1231,7 @@ export function AdminEditor() {
             <div className="flex items-center gap-[2px]">
               <input type="file" ref={fileInputRef} accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) handleImageUpload(e.target.files[0]); }} />
               <button onClick={() => fileInputRef.current?.click()} disabled={uploading}
-                className="inline-flex h-[28px] items-center gap-[4px] rounded-[4px] px-[8px] text-[10px] text-muted-foreground/85 transition-colors hover:bg-accent/20 hover:text-foreground disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex h-[28px] items-center gap-[4px] rounded-[4px] px-[8px] text-[10px] text-muted-foreground transition-colors hover:bg-accent/20 hover:text-foreground disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {uploading ? <Upload className="h-[10px] w-[10px] animate-pulse" /> : <Image className="h-[10px] w-[10px]" />}
                 {uploading ? "上传中" : "插图"}
@@ -1240,7 +1240,7 @@ export function AdminEditor() {
               <button
                 onClick={() => setShowPreview(!showPreview)}
                 title={showPreview ? "关闭预览" : "打开预览"}
-                className={`inline-flex h-[28px] items-center gap-[4px] rounded-[4px] px-[8px] text-[10px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${showPreview ? "bg-foreground/[0.07] text-foreground/78 hover:bg-foreground/[0.10]" : "text-muted-foreground/60 hover:bg-accent/20 hover:text-foreground"}`}
+                className={`inline-flex h-[28px] items-center gap-[4px] rounded-[4px] px-[8px] text-[10px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${showPreview ? "bg-foreground/[0.07] text-foreground/78 hover:bg-foreground/[0.10]" : "text-muted-foreground hover:bg-accent/20 hover:text-foreground"}`}
               >
                 {showPreview ? <Eye className="h-[10px] w-[10px]" /> : <EyeOff className="h-[10px] w-[10px]" />}
                 {showPreview ? "预览" : "预览"}
@@ -1329,7 +1329,7 @@ export function AdminEditor() {
         {showPreview && (
           <div className="flex flex-col min-h-0 border-l border-border/15">
             <div className="flex items-center justify-between px-[12px] py-[4px] border-b border-border/15 bg-card/10 shrink-0">
-              <span className="font-mono text-[10px] uppercase tracking-normal text-muted-foreground/72">预览</span>
+              <span className="font-mono text-[10px] uppercase tracking-normal text-muted-foreground">预览</span>
               <div className="flex items-center gap-[2px]">
                 <button
                   onClick={() => setSyncScroll(!syncScroll)}
@@ -1337,7 +1337,7 @@ export function AdminEditor() {
                   className={`inline-flex h-[28px] items-center gap-[4px] rounded-[4px] px-[8px] text-[10px] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                     syncScroll
                       ? "bg-foreground/[0.07] text-foreground/75 hover:bg-foreground/[0.10]"
-                      : "text-muted-foreground/35 hover:bg-accent/10 hover:text-muted-foreground/60"
+                      : "text-muted-foreground hover:bg-accent/10 hover:text-muted-foreground"
                   }`}
                 >
                   <ArrowDownUp className="h-[12px] w-[12px]" />
@@ -1363,14 +1363,14 @@ export function AdminEditor() {
               <h3 className="flex items-center gap-[8px] text-[16px] font-semibold">
                 <History className="h-[16px] w-[16px] text-foreground/72" /> 文章历史版本 ({versions.length})
               </h3>
-              <button disabled={restoring} onClick={() => setShowVersions(false)} className="rounded-md text-muted-foreground/60 transition-colors hover:text-foreground disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <button disabled={restoring} onClick={() => setShowVersions(false)} className="rounded-md text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 <X className="h-[18px] w-[18px]" />
               </button>
             </div>
             
             <div className="p-[20px] flex-1 overflow-y-auto min-h-0 space-y-[10px]">
               {versions.length === 0 ? (
-                <div className="text-center py-[40px] text-muted-foreground/60 text-[13px]">
+                <div className="text-center py-[40px] text-muted-foreground text-[13px]">
                   暂无历史版本快照。<br/>请在保存文章前勾选「建快照」。
                 </div>
               ) : (
@@ -1378,7 +1378,7 @@ export function AdminEditor() {
                   <div key={v.id} className="group flex items-center justify-between rounded-md border border-border/15 bg-card/5 p-[14px] transition-all hover:border-border/35 hover:bg-foreground/[0.035]">
                     <div>
                       <div className="text-[14px] font-medium text-foreground/90 mb-[4px]">{formatSiteDate(v.createdAt, dateSettings)}</div>
-                      <div className="text-[12px] text-muted-foreground/50">
+                      <div className="text-[12px] text-muted-foreground">
                         {v.content.length} 字符
                         {i === 0 && <span className="ml-[8px] text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-[6px] py-[2px] rounded-[4px]">最新快照</span>}
                       </div>

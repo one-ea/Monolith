@@ -88,10 +88,10 @@ function ScoreRing({ score, size = 136, stroke = 10, label }: { score: number; s
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className={`font-heading text-[28px] font-bold leading-none tracking-[-0.03em] ${textColor}`}>{score}</span>
-          <span className="mt-[2px] text-[10px] font-medium text-muted-foreground/50">/ 100</span>
+          <span className="mt-[2px] text-[10px] font-medium text-muted-foreground">/ 100</span>
         </div>
       </div>
-      <span className="text-[12px] font-medium text-muted-foreground/70">{label}</span>
+      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
     </div>
   );
 }
@@ -143,7 +143,7 @@ function SettingsField({ label, value, onChange, placeholder, multiline, mono, h
 }) {
   return (
     <label className="block">
-      <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground/45">{label}</span>
+      <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground">{label}</span>
       {multiline ? (
         <textarea
           value={value}
@@ -160,7 +160,7 @@ function SettingsField({ label, value, onChange, placeholder, multiline, mono, h
           className={`settings-input h-[40px] ${mono ? "font-mono text-[12px]" : ""}`}
         />
       )}
-      {hint ? <span className="mt-[6px] block text-[11px] leading-[1.5] text-muted-foreground/40">{hint}</span> : null}
+      {hint ? <span className="mt-[6px] block text-[11px] leading-[1.5] text-muted-foreground">{hint}</span> : null}
     </label>
   );
 }
@@ -180,7 +180,7 @@ function ActionQueue({ reports, onSelect }: { reports: PostSeoReport[]; onSelect
         <h2 className="text-[13px] font-semibold">本轮可执行事项</h2>
       </div>
       {actions.length === 0 ? (
-        <div className="rounded-md border border-border/14 bg-background/25 px-[12px] py-[18px] text-[12px] text-muted-foreground/55">
+        <div className="rounded-md border border-border/14 bg-background/25 px-[12px] py-[18px] text-[12px] text-muted-foreground">
           暂无高优先级修复项。
         </div>
       ) : (
@@ -196,7 +196,7 @@ function ActionQueue({ reports, onSelect }: { reports: PostSeoReport[]; onSelect
                 <span className="truncate text-[12px] font-medium text-foreground/85">{report.title}</span>
                 <span className={`rounded-md border px-[6px] py-[2px] font-mono text-[10px] ${scoreTone(report.totalScore)}`}>{report.totalScore}</span>
               </div>
-              <div className="flex items-center gap-[6px] text-[11px] text-muted-foreground/60">
+              <div className="flex items-center gap-[6px] text-[11px] text-muted-foreground">
                 <StatusIcon status={check.status} />
                 <span>{check.label}</span>
                 <span className="truncate">{check.detail}</span>
@@ -472,7 +472,7 @@ export function AdminSeo() {
             <Sparkles className="h-[20px] w-[20px] text-foreground/72" />
             搜索优化
           </h1>
-          <p className="mt-[4px] text-[12px] text-muted-foreground/60">
+          <p className="mt-[4px] text-[12px] text-muted-foreground">
             站点搜索健康度、全局 Meta、文章摘要、标签和分享图都可在这里直接修正。
           </p>
         </div>
@@ -499,7 +499,7 @@ export function AdminSeo() {
           <XCircle className="mt-[2px] h-[14px] w-[14px] shrink-0 text-red-400" />
           <div className="min-w-0 flex-1">
             <div className="text-[12px] font-medium text-red-400">数据加载失败</div>
-            <div className="mt-[2px] break-all text-[11px] text-muted-foreground/70">{error}</div>
+            <div className="mt-[2px] break-all text-[11px] text-muted-foreground">{error}</div>
           </div>
         </div>
       ) : null}
@@ -519,8 +519,8 @@ export function AdminSeo() {
 
             <div className="mt-[18px] border-t border-border/12 pt-[14px]">
               <div className="mb-[8px] flex items-center justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-normal text-muted-foreground/50">已发布文章评分分布</span>
-                <span className="text-[11px] text-muted-foreground/60">{overview.publishedPosts} 篇 · 草稿 {overview.draftPosts} 篇</span>
+                <span className="text-[11px] font-medium uppercase tracking-normal text-muted-foreground">已发布文章评分分布</span>
+                <span className="text-[11px] text-muted-foreground">{overview.publishedPosts} 篇 · 草稿 {overview.draftPosts} 篇</span>
               </div>
               <div className="flex h-[10px] overflow-hidden rounded-full bg-card/20">
                 {([
@@ -540,7 +540,7 @@ export function AdminSeo() {
             <div className="grid grid-cols-1 items-center gap-[16px] md:grid-cols-[180px_minmax(0,1fr)]">
               <div className="flex flex-col items-center gap-[6px]">
                 <ScoreRing score={geoOverview.summary.score} size={150} stroke={12} label="GEO 健康度" />
-                <span className="max-w-[170px] text-center text-[10px] leading-[1.5] text-muted-foreground/45">Monolith 自定义健康度，非搜索引擎官方评分</span>
+                <span className="max-w-[170px] text-center text-[10px] leading-[1.5] text-muted-foreground">Monolith 自定义健康度，非搜索引擎官方评分</span>
               </div>
               <div className="grid grid-cols-2 gap-[12px] lg:grid-cols-4">
                 {geoOverview.summary.dimensions.map((dimension) => (
@@ -557,13 +557,13 @@ export function AdminSeo() {
 
             <div className="mt-[18px] border-t border-border/12 pt-[14px]">
               <div className="mb-[8px] flex items-center justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-normal text-muted-foreground/50">GEO 待修事项</span>
-                <span className="text-[11px] text-muted-foreground/60">
+                <span className="text-[11px] font-medium uppercase tracking-normal text-muted-foreground">GEO 待修事项</span>
+                <span className="text-[11px] text-muted-foreground">
                   {geoOverview.summary.total.pass + geoOverview.summary.total.warn + geoOverview.summary.total.fail} 项检查 · {geoOverview.reports.length} 篇已发布
                 </span>
               </div>
               {geoActionItems.length === 0 ? (
-                <div className="rounded-md border border-border/14 bg-background/25 px-[12px] py-[14px] text-[12px] text-muted-foreground/55">已发布文章的 GEO 检查全部通过。</div>
+                <div className="rounded-md border border-border/14 bg-background/25 px-[12px] py-[14px] text-[12px] text-muted-foreground">已发布文章的 GEO 检查全部通过。</div>
               ) : (
                 <div className="grid gap-[8px] sm:grid-cols-2">
                   {geoActionItems.map(({ report, finding }) => (
@@ -577,9 +577,9 @@ export function AdminSeo() {
                       <span className="mt-[2px] shrink-0"><StatusIcon status={finding.status} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[12px] font-medium text-foreground/85">{finding.title}</span>
-                        <span className="mt-[2px] block truncate text-[11px] text-muted-foreground/60">{report.title} · {finding.detail}</span>
+                        <span className="mt-[2px] block truncate text-[11px] text-muted-foreground">{report.title} · {finding.detail}</span>
                       </span>
-                      <span className="shrink-0 rounded-md bg-card/30 px-[5px] py-[1px] text-[10px] text-muted-foreground/70">{GEO_DIMENSION_LABELS[finding.dimension] || finding.dimension}</span>
+                      <span className="shrink-0 rounded-md bg-card/30 px-[5px] py-[1px] text-[10px] text-muted-foreground">{GEO_DIMENSION_LABELS[finding.dimension] || finding.dimension}</span>
                     </button>
                   ))}
                 </div>
@@ -599,7 +599,7 @@ export function AdminSeo() {
                     <StatusIcon status={check.status} />
                     <div className="min-w-0 flex-1">
                       <div className="text-[12px] font-medium leading-tight">{check.label}</div>
-                      <div className="mt-[2px] truncate text-[10px] text-muted-foreground/60">{check.detail}</div>
+                      <div className="mt-[2px] truncate text-[10px] text-muted-foreground">{check.detail}</div>
                     </div>
                   </div>
                 ))}
@@ -613,7 +613,7 @@ export function AdminSeo() {
                     <StatusIcon status={signal.ok ? "pass" : "fail"} />
                     <div className="min-w-0 flex-1">
                       <div className="text-[12px] font-medium leading-tight">{label}</div>
-                      <div className="mt-[2px] truncate text-[10px] text-muted-foreground/60">{signal.ok ? okDetail : `不可用：${signal.error}`}</div>
+                      <div className="mt-[2px] truncate text-[10px] text-muted-foreground">{signal.ok ? okDetail : `不可用：${signal.error}`}</div>
                     </div>
                   </div>
                 ))}
@@ -640,7 +640,7 @@ export function AdminSeo() {
                       key={key}
                       type="button"
                       onClick={() => setTab(key)}
-                      className={`min-h-[32px] px-[10px] font-medium transition-colors ${tab === key ? "bg-foreground text-background" : "bg-transparent text-muted-foreground/70 hover:bg-card/20"}`}
+                      className={`min-h-[32px] px-[10px] font-medium transition-colors ${tab === key ? "bg-foreground text-background" : "bg-transparent text-muted-foreground hover:bg-card/20"}`}
                     >
                       {label}
                     </button>
@@ -658,12 +658,12 @@ export function AdminSeo() {
               </div>
             </div>
             {filteredReports.length === 0 ? (
-              <div className="py-[40px] text-center text-[12px] text-muted-foreground/50">没有符合条件的文章</div>
+              <div className="py-[40px] text-center text-[12px] text-muted-foreground">没有符合条件的文章</div>
             ) : (
               <div className="max-h-[520px] overflow-y-auto overscroll-contain scrollbar-thin">
                 <table className="w-full text-[12px]">
                   <thead className="sticky top-0 z-10 bg-card/80 backdrop-blur-sm">
-                    <tr className="text-[10px] uppercase tracking-normal text-muted-foreground/50">
+                    <tr className="text-[10px] uppercase tracking-normal text-muted-foreground">
                       <th className="w-[64px] px-[12px] py-[8px] text-left font-medium">分</th>
                       <th className="px-[12px] py-[8px] text-left font-medium">标题</th>
                       <th className="w-[120px] px-[12px] py-[8px] text-left font-medium">通过</th>
@@ -686,24 +686,24 @@ export function AdminSeo() {
                             {failed.length > 0 ? (
                               <div className="mt-[5px] flex flex-wrap gap-[4px]">
                                 {failed.slice(0, 4).map((check) => (
-                                  <span key={check.id} className="inline-flex items-center gap-[3px] rounded-md bg-card/30 px-[5px] py-[1px] text-[10px] text-muted-foreground/70" title={check.detail}>
+                                  <span key={check.id} className="inline-flex items-center gap-[3px] rounded-md bg-card/30 px-[5px] py-[1px] text-[10px] text-muted-foreground" title={check.detail}>
                                     <StatusIcon status={check.status} />{check.label}
                                   </span>
                                 ))}
-                                {failed.length > 4 ? <span className="text-[10px] text-muted-foreground/50">+{failed.length - 4}</span> : null}
+                                {failed.length > 4 ? <span className="text-[10px] text-muted-foreground">+{failed.length - 4}</span> : null}
                               </div>
                             ) : null}
                           </td>
-                          <td className="px-[12px] py-[10px] tabular-nums text-muted-foreground/70">{report.passedCount} / {report.totalCount}</td>
+                          <td className="px-[12px] py-[10px] tabular-nums text-muted-foreground">{report.passedCount} / {report.totalCount}</td>
                           <td className="px-[12px] py-[10px]">
                             <div className="flex items-center gap-[8px]">
-                              <button type="button" onClick={() => selectPost(report.slug)} className="text-muted-foreground/60 transition-colors hover:text-foreground" title="快速修复">
+                              <button type="button" onClick={() => selectPost(report.slug)} className="text-muted-foreground transition-colors hover:text-foreground" title="快速修复">
                                 <Wand2 className="h-[13px] w-[13px]" />
                               </button>
-                              <Link href={`/admin/editor/${report.slug}`} className="text-muted-foreground/60 transition-colors hover:text-foreground" title="完整编辑">
+                              <Link href={`/admin/editor/${report.slug}`} className="text-muted-foreground transition-colors hover:text-foreground" title="完整编辑">
                                 <Edit className="h-[13px] w-[13px]" />
                               </Link>
-                              <a href={`/posts/${report.slug}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground/60 transition-colors hover:text-foreground" title="访问">
+                              <a href={`/posts/${report.slug}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground transition-colors hover:text-foreground" title="访问">
                                 <ExternalLink className="h-[13px] w-[13px]" />
                               </a>
                             </div>
@@ -722,7 +722,7 @@ export function AdminSeo() {
               <h2 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-semibold">
                 <Sparkles className="h-[14px] w-[14px] text-muted-foreground/60" />
                 关键词密度云
-                <span className="ml-[4px] text-[10px] font-normal text-muted-foreground/50">基于已发布文章 title + tags + 首段</span>
+                <span className="ml-[4px] text-[10px] font-normal text-muted-foreground">基于已发布文章 title + tags + 首段</span>
               </h2>
               <div className="flex flex-wrap items-baseline gap-x-[10px] gap-y-[4px]">
                 {overview.topKeywords.map((keyword) => {
@@ -747,7 +747,7 @@ export function AdminSeo() {
                   <Globe className="h-[14px] w-[14px] text-muted-foreground/60" />
                   全站 SEO 设置
                 </h2>
-                <p className="mt-[3px] text-[11px] text-muted-foreground/50">直接写入站点配置，影响首页 SEO、分享卡片和 RSS。</p>
+                <p className="mt-[3px] text-[11px] text-muted-foreground">直接写入站点配置，影响首页 SEO、分享卡片和 RSS。</p>
               </div>
               <button
                 type="button"
@@ -766,12 +766,12 @@ export function AdminSeo() {
               <div className="flex items-center justify-between rounded-md border border-border/14 bg-background/25 px-[12px] py-[10px]">
                 <div>
                   <div className="text-[12px] font-medium text-foreground/85">RSS Feed</div>
-                  <div className="mt-[2px] text-[11px] text-muted-foreground/50">{settings.rss_enabled === "false" ? "隐藏订阅入口" : "公开 /rss.xml"}</div>
+                  <div className="mt-[2px] text-[11px] text-muted-foreground">{settings.rss_enabled === "false" ? "隐藏订阅入口" : "公开 /rss.xml"}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSettings((prev) => ({ ...prev, rss_enabled: prev.rss_enabled === "false" ? "true" : "false" }))}
-                  className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground/80 hover:text-foreground"
+                  className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
                 >
                   {settings.rss_enabled === "false" ? "开启" : "关闭"}
                 </button>
@@ -779,12 +779,12 @@ export function AdminSeo() {
               <div className="flex items-center justify-between rounded-md border border-border/14 bg-background/25 px-[12px] py-[10px]">
                 <div>
                   <div className="text-[12px] font-medium text-foreground/85">robots 默认屏蔽</div>
-                  <div className="mt-[2px] text-[11px] text-muted-foreground/50">{settings.robots_default_block === "false" ? "未屏蔽后台路径" : "Disallow: /admin 与 /api/admin"}</div>
+                  <div className="mt-[2px] text-[11px] text-muted-foreground">{settings.robots_default_block === "false" ? "未屏蔽后台路径" : "Disallow: /admin 与 /api/admin"}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSettings((prev) => ({ ...prev, robots_default_block: prev.robots_default_block === "false" ? "true" : "false" }))}
-                  className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground/80 hover:text-foreground"
+                  className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
                 >
                   {settings.robots_default_block === "false" ? "开启" : "关闭"}
                 </button>
@@ -792,12 +792,12 @@ export function AdminSeo() {
               <div className="flex items-center justify-between rounded-md border border-border/14 bg-background/25 px-[12px] py-[10px]">
                 <div>
                   <div className="text-[12px] font-medium text-foreground/85">sitemap 收录归档页</div>
-                  <div className="mt-[2px] text-[11px] text-muted-foreground/50">{settings.sitemap_include_archive === "false" ? "已从 /sitemap.xml 移除" : "包含 /archive 条目"}</div>
+                  <div className="mt-[2px] text-[11px] text-muted-foreground">{settings.sitemap_include_archive === "false" ? "已从 /sitemap.xml 移除" : "包含 /archive 条目"}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSettings((prev) => ({ ...prev, sitemap_include_archive: prev.sitemap_include_archive === "false" ? "true" : "false" }))}
-                  className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground/80 hover:text-foreground"
+                  className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
                 >
                   {settings.sitemap_include_archive === "false" ? "开启" : "关闭"}
                 </button>
@@ -830,7 +830,7 @@ export function AdminSeo() {
                   <Wand2 className="h-[14px] w-[14px] text-muted-foreground/60" />
                   单篇快速修复
                 </h2>
-                <p className="mt-[3px] text-[11px] text-muted-foreground/50">{selectedPost ? selectedPost.slug : "从队列中选择一篇文章"}</p>
+                <p className="mt-[3px] text-[11px] text-muted-foreground">{selectedPost ? selectedPost.slug : "从队列中选择一篇文章"}</p>
               </div>
               {selectedReport ? <span className={`rounded-md border px-[7px] py-[3px] font-mono text-[11px] ${scoreTone(selectedReport.totalScore)}`}>{selectedReport.totalScore}</span> : null}
             </div>
@@ -843,10 +843,10 @@ export function AdminSeo() {
                 <SettingsField label="封面 / OG 图" value={draft.coverImage} onChange={(value) => setDraft((prev) => prev ? { ...prev, coverImage: value } : prev)} mono />
                 {selectedReport?.checks.some((check) => check.status !== "pass") ? (
                   <div className="rounded-md border border-border/14 bg-background/25 p-[10px]">
-                    <div className="mb-[6px] text-[11px] font-medium text-muted-foreground/60">当前未通过项</div>
+                    <div className="mb-[6px] text-[11px] font-medium text-muted-foreground">当前未通过项</div>
                     <div className="flex flex-wrap gap-[5px]">
                       {selectedReport.checks.filter((check) => check.status !== "pass").map((check) => (
-                        <span key={check.id} className="inline-flex items-center gap-[4px] rounded-md bg-card/35 px-[6px] py-[3px] text-[10px] text-muted-foreground/75" title={check.detail}>
+                        <span key={check.id} className="inline-flex items-center gap-[4px] rounded-md bg-card/35 px-[6px] py-[3px] text-[10px] text-muted-foreground" title={check.detail}>
                           <StatusIcon status={check.status} />
                           {check.label}
                         </span>
@@ -856,12 +856,12 @@ export function AdminSeo() {
                 ) : null}
                 {selectedGeoReport && selectedGeoReport.findings.some((finding) => finding.status !== "pass") ? (
                   <div className="rounded-md border border-border/14 bg-background/25 p-[10px]">
-                    <div className="mb-[6px] text-[11px] font-medium text-muted-foreground/60">GEO 待改进（当前 {selectedGeoReport.score} 分）</div>
+                    <div className="mb-[6px] text-[11px] font-medium text-muted-foreground">GEO 待改进（当前 {selectedGeoReport.score} 分）</div>
                     <div className="flex flex-wrap gap-[5px]">
                       {selectedGeoReport.findings.filter((finding) => finding.status !== "pass").map((finding) => (
                         <span
                           key={finding.id}
-                          className="inline-flex items-center gap-[4px] rounded-md bg-card/35 px-[6px] py-[3px] text-[10px] text-muted-foreground/75"
+                          className="inline-flex items-center gap-[4px] rounded-md bg-card/35 px-[6px] py-[3px] text-[10px] text-muted-foreground"
                           title={finding.recommendation ? `${finding.detail} → ${finding.recommendation}` : finding.detail}
                         >
                           <StatusIcon status={finding.status} />
@@ -883,7 +883,7 @@ export function AdminSeo() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-md border border-border/14 bg-background/25 px-[12px] py-[24px] text-center text-[12px] text-muted-foreground/55">
+              <div className="rounded-md border border-border/14 bg-background/25 px-[12px] py-[24px] text-center text-[12px] text-muted-foreground">
                 选择一篇文章后即可直接修标题、摘要、标签和分享图。
               </div>
             )}
@@ -896,19 +896,19 @@ export function AdminSeo() {
                 Sitemap.xml
                 {sitemapPreview ? <span className="text-[10px] font-normal text-muted-foreground/50">{sitemapPreview.urls.length} URLs</span> : null}
               </h2>
-              <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="text-muted-foreground/60 hover:text-foreground" title="新窗口打开">
+              <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="新窗口打开">
                 <ExternalLink className="h-[12px] w-[12px]" />
               </a>
             </div>
             <div className="max-h-[180px] space-y-[2px] overflow-y-auto overscroll-contain p-[10px] scrollbar-thin">
               {sitemapPreview?.urls.length ? (
                 sitemapPreview.urls.slice(0, 40).map((url) => (
-                  <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-[11px] text-muted-foreground/70 hover:text-foreground/78">
+                  <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-[11px] text-muted-foreground hover:text-foreground/78">
                     {url}
                   </a>
                 ))
               ) : (
-                <div className="py-[12px] text-center text-[11px] text-muted-foreground/50">未抓取到 URL</div>
+                <div className="py-[12px] text-center text-[11px] text-muted-foreground">未抓取到 URL</div>
               )}
             </div>
           </section>
@@ -919,11 +919,11 @@ export function AdminSeo() {
                 <Image className="h-[12px] w-[12px] text-muted-foreground/60" />
                 Robots.txt
               </h2>
-              <a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="text-muted-foreground/60 hover:text-foreground" title="新窗口打开">
+              <a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="新窗口打开">
                 <ExternalLink className="h-[12px] w-[12px]" />
               </a>
             </div>
-            <pre className="max-h-[180px] overflow-y-auto overscroll-contain p-[10px] font-mono text-[11px] leading-[1.6] text-muted-foreground/80 scrollbar-thin whitespace-pre-wrap">
+            <pre className="max-h-[180px] overflow-y-auto overscroll-contain p-[10px] font-mono text-[11px] leading-[1.6] text-muted-foreground scrollbar-thin whitespace-pre-wrap">
               {robotsPreview || "未拉取到 robots.txt"}
             </pre>
           </section>

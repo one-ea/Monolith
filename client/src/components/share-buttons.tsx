@@ -52,7 +52,7 @@ export function ShareButtons({ title, url, className = "" }: ShareButtonsProps) 
 
   return (
     <div className={`flex items-center gap-[12px] ${className}`}>
-      <span className="text-[12px] font-medium text-muted-foreground/50 uppercase tracking-widest hidden sm:inline-block">Share</span>
+      <span className="text-[12px] font-medium text-muted-foreground uppercase tracking-widest hidden sm:inline-block">Share</span>
       <div className="flex items-center gap-[8px]">
         <a
           href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(shareUrl)}`}

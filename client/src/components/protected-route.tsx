@@ -29,7 +29,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 items-center justify-center min-h-[60vh]">
         <div className="flex flex-col items-center gap-[12px]">
           <div className="h-[32px] w-[32px] rounded-full border-2 border-foreground/10 border-t-cyan-400 animate-spin" />
-          <p className="text-[13px] text-muted-foreground/40">验证身份中...</p>
+          <p className="text-[13px] text-muted-foreground">验证身份中...</p>
         </div>
       </div>
     );

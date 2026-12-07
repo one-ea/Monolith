@@ -105,7 +105,7 @@ export function AdminPages() {
     return title.toLowerCase().replace(/[\s]+/g, "-").replace(/[^\w-]/g, "").slice(0, 50) || "new-page";
   };
 
-  const inputClass = "h-[34px] w-full rounded-md border border-border/25 bg-background/20 px-[12px] text-[13px] text-foreground placeholder:text-muted-foreground/20 outline-none focus:border-foreground/15 transition-colors";
+  const inputClass = "h-[34px] w-full rounded-md border border-border/25 bg-background/20 px-[12px] text-[13px] text-foreground placeholder:text-muted-foreground outline-none focus:border-foreground/15 transition-colors";
 
   return (
     <div className="mx-auto w-full max-w-[800px] py-[32px]">
@@ -113,7 +113,7 @@ export function AdminPages() {
       <div className="mb-[24px] flex items-center justify-between">
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.02em]">页面管理</h1>
-          <p className="text-[12px] text-muted-foreground/35 mt-[2px]">管理"关于"、"友链"等自定义页面</p>
+          <p className="text-[12px] text-muted-foreground mt-[2px]">管理"关于"、"友链"等自定义页面</p>
         </div>
         <div className="flex items-center gap-[8px]">
           {message.text && (
@@ -139,7 +139,7 @@ export function AdminPages() {
         {/* 左侧：页面列表 */}
         <div className="rounded-lg border border-border/25 overflow-hidden h-fit">
           <div className="px-[14px] py-[10px] border-b border-border/15 bg-card/10">
-            <h3 className="text-[11px] font-medium text-muted-foreground/40 uppercase tracking-wider">
+            <h3 className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
               <FileText className="inline h-[11px] w-[11px] mr-[4px]" />所有页面 ({pagesList.length})
             </h3>
           </div>
@@ -148,7 +148,7 @@ export function AdminPages() {
           ) : pagesList.length === 0 ? (
             <div className="py-[32px] text-center">
               <FileText className="mx-auto mb-[8px] h-[18px] w-[18px] text-muted-foreground/15" />
-              <p className="text-[11px] text-muted-foreground/25">还没有自定义页面</p>
+              <p className="text-[11px] text-muted-foreground">还没有自定义页面</p>
             </div>
           ) : (
             pagesList.map((page) => (
@@ -161,17 +161,17 @@ export function AdminPages() {
                   <div className="flex items-center gap-[6px]">
                     <span className="text-[13px] font-medium text-foreground truncate">{page.title}</span>
                     {!page.published && <Badge variant="outline" className="h-[14px] px-[4px] text-[8px] text-amber-400/60 border-amber-400/20">草稿</Badge>}
-                    {page.showInNav && <Badge variant="outline" className="h-[14px] px-[4px] text-[8px] text-foreground/60 border-foreground/18">导航</Badge>}
+                    {page.showInNav && <Badge variant="outline" className="h-[14px] px-[4px] text-[8px] text-foreground/75 border-foreground/18">导航</Badge>}
                   </div>
-                  <span className="text-[10px] text-muted-foreground/25 font-mono">/{page.slug}</span>
+                  <span className="text-[10px] text-muted-foreground font-mono">/{page.slug}</span>
                 </div>
                 <div className="flex items-center gap-[1px] shrink-0">
                   <a href={`/page/${page.slug}`} target="_blank" onClick={(e) => e.stopPropagation()}
-                    className="p-[4px] rounded text-muted-foreground/20 hover:text-foreground transition-colors">
+                    className="p-[4px] rounded text-muted-foreground hover:text-foreground transition-colors">
                     <Eye className="h-[11px] w-[11px]" />
                   </a>
                   <button onClick={(e) => { e.stopPropagation(); deletePage(page.slug, page.title); }}
-                    className="p-[4px] rounded text-muted-foreground/20 hover:text-red-400 transition-colors">
+                    className="p-[4px] rounded text-muted-foreground hover:text-red-400 transition-colors">
                     <Trash2 className="h-[11px] w-[11px]" />
                   </button>
                 </div>
@@ -194,7 +194,7 @@ export function AdminPages() {
             <div className="p-[16px] space-y-[12px]">
               {/* 标题 */}
               <div>
-                <label className="mb-[2px] block text-[10px] text-muted-foreground/30 uppercase tracking-wider">页面标题</label>
+                <label className="mb-[2px] block text-[10px] text-muted-foreground uppercase tracking-wider">页面标题</label>
                 <input
                   value={editing.title}
                   onChange={(e) => {
@@ -206,9 +206,9 @@ export function AdminPages() {
               </div>
               {/* Slug */}
               <div>
-                <label className="mb-[2px] block text-[10px] text-muted-foreground/30 uppercase tracking-wider">URL Slug</label>
+                <label className="mb-[2px] block text-[10px] text-muted-foreground uppercase tracking-wider">URL Slug</label>
                 <div className="flex items-center gap-[8px]">
-                  <span className="text-[12px] text-muted-foreground/25 shrink-0">/page/</span>
+                  <span className="text-[12px] text-muted-foreground shrink-0">/page/</span>
                   <input
                     value={editing.slug}
                     onChange={(e) => setEditing((p) => p ? { ...p, slug: e.target.value } : p)}
@@ -218,19 +218,19 @@ export function AdminPages() {
               </div>
               {/* 内容（Markdown） */}
               <div>
-                <label className="mb-[2px] block text-[10px] text-muted-foreground/30 uppercase tracking-wider">页面内容（Markdown）</label>
+                <label className="mb-[2px] block text-[10px] text-muted-foreground uppercase tracking-wider">页面内容（Markdown）</label>
                 <textarea
                   value={editing.content}
                   onChange={(e) => setEditing((p) => p ? { ...p, content: e.target.value } : p)}
                   placeholder="使用 Markdown 编写页面内容..."
                   rows={14}
-                  className="w-full rounded-md border border-border/25 bg-background/20 px-[12px] py-[10px] text-[13px] text-foreground font-mono leading-[1.7] placeholder:text-muted-foreground/20 outline-none focus:border-foreground/15 transition-colors resize-y"
+                  className="w-full rounded-md border border-border/25 bg-background/20 px-[12px] py-[10px] text-[13px] text-foreground font-mono leading-[1.7] placeholder:text-muted-foreground outline-none focus:border-foreground/15 transition-colors resize-y"
                 />
               </div>
               {/* 选项 */}
               <div className="grid grid-cols-3 gap-[10px]">
                 <div>
-                  <label className="mb-[2px] block text-[10px] text-muted-foreground/30 uppercase tracking-wider">排序</label>
+                  <label className="mb-[2px] block text-[10px] text-muted-foreground uppercase tracking-wider">排序</label>
                   <input
                     type="number" value={editing.sortOrder}
                     onChange={(e) => setEditing((p) => p ? { ...p, sortOrder: parseInt(e.target.value) || 0 } : p)}
@@ -242,8 +242,8 @@ export function AdminPages() {
                   className={`rounded-md border px-[10px] py-[6px] text-left transition-all ${editing.published ? "border-emerald-400/20 bg-emerald-500/5" : "border-border/25 bg-background/10"}`}
                 >
                   <div className="flex items-center gap-[5px]">
-                    {editing.published ? <Eye className="h-[11px] w-[11px] text-emerald-400/70" /> : <EyeOff className="h-[11px] w-[11px] text-muted-foreground/30" />}
-                    <span className="text-[11px] text-muted-foreground/60">{editing.published ? "已发布" : "草稿"}</span>
+                    {editing.published ? <Eye className="h-[11px] w-[11px] text-emerald-400/70" /> : <EyeOff className="h-[11px] w-[11px] text-muted-foreground" />}
+                    <span className="text-[11px] text-muted-foreground">{editing.published ? "已发布" : "草稿"}</span>
                   </div>
                 </button>
                 <button
@@ -252,7 +252,7 @@ export function AdminPages() {
                 >
                   <div className="flex items-center gap-[5px]">
                     <Navigation className={`h-[11px] w-[11px] ${editing.showInNav ? "text-foreground/70" : "text-muted-foreground/30"}`} />
-                    <span className="text-[11px] text-muted-foreground/60">{editing.showInNav ? "显示导航" : "隐藏导航"}</span>
+                    <span className="text-[11px] text-muted-foreground">{editing.showInNav ? "显示导航" : "隐藏导航"}</span>
                   </div>
                 </button>
               </div>
@@ -261,7 +261,7 @@ export function AdminPages() {
         ) : (
           <div className="rounded-lg border border-dashed border-border/20 flex flex-col items-center justify-center py-[60px]">
             <Edit className="h-[20px] w-[20px] text-muted-foreground/15 mb-[10px]" />
-            <p className="text-[12px] text-muted-foreground/25">选择一个页面编辑，或创建新页面</p>
+            <p className="text-[12px] text-muted-foreground">选择一个页面编辑，或创建新页面</p>
           </div>
         )}
       </div>
