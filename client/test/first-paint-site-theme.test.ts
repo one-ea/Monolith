@@ -22,7 +22,7 @@ it("supplies the saved site theme to the bootstrap script before React starts", 
     },
     localStorage: { removeItem() {} },
   };
-  for (const script of (await response.text()).matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+  for (const script of (await response.text()).matchAll(/<script>([\s\S]*?)<\/script>/gi)) {
     runInNewContext(script[1], scope);
   }
   expect(next.mock.calls[0][0]?.headers.has("If-None-Match")).toBe(false);
