@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode } from "@/lib/site-theme";
+import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode, readInitialSiteTheme } from "@/lib/theme/theme";
 
 export type SiteDatePrecision = "date" | "datetime" | "datetime_seconds";
 
@@ -124,7 +124,11 @@ function normalizeDatePrecision(value: string): SiteDatePrecision {
 }
 
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<PublicSiteSettings>(() => loadCachedSiteSettings());
+  const [settings, setSettings] = useState<PublicSiteSettings>(() => {
+    const cached = loadCachedSiteSettings();
+    const initial = readInitialSiteTheme();
+    return initial ? { ...cached, site_theme_mode: initial.mode, site_theme_design: initial.design } : cached;
+  });
   const [ready, setReady] = useState(false);
 
   useEffect(() => {

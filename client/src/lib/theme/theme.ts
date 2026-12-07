@@ -50,6 +50,15 @@ export interface SiteThemeState {
   design: Theme;
 }
 
+export function readInitialSiteTheme(): SiteThemeState | null {
+  const site = (window as Window & { __MONOLITH_SITE_THEME__?: SiteThemeState }).__MONOLITH_SITE_THEME__;
+  if (site && (site.mode === "light" || site.mode === "dark" || site.mode === "system")
+    && THEMES.includes(site.design)) {
+    return site;
+  }
+  return readThemeCookie();
+}
+
 /** 将 明暗 × 设计语言 应用到 DOM + theme-color，并同步首屏缓存 cookie */
 export function applySiteTheme(mode: SiteThemeMode, design: Theme = DEFAULT_THEME): void {
   const effective = effectiveThemeMode(mode);
