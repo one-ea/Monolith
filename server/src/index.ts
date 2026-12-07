@@ -878,8 +878,10 @@ app.get("/api/posts/:slug", async (c) => {
   const rawUa = c.req.header("User-Agent") || "";
   const ua = rawUa.toLowerCase();
   const isPrerender = c.req.header("X-Monolith-Prerender") === "1" || ua.includes("monolith-prerender");
+  // 具名爬虫标识而非裸 `bot` 子串：避免把 CUBOT 之类设备名误判为爬虫，
+  // 漏记真实读者的浏览量；覆盖主流搜索引擎与 SEO 爬虫
   const isBot = isPrerender
-    || /bot|crawl|spider|slurp|googleother|google-extended|bingpreview|facebookexternalhit|twitterbot|slackbot|telegrambot|whatsapp|discordbot/i.test(rawUa);
+    || /googlebot|bingbot|duckduckbot|yandexbot|baidubot|sogou|exabot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|applebot|linkedinbot|crawler|crawl|spider|slurp|googleother|google-extended|bingpreview|facebookexternalhit|twitterbot|slackbot|telegrambot|whatsapp|discordbot/i.test(rawUa);
 
   if (!isBot) {
     // 异步递增浏览量 + 记录日访问量——不阻塞响应

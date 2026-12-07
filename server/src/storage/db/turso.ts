@@ -23,8 +23,10 @@ export class TursoAdapter implements IDatabase {
    * 同 URL 底层连接复用：中间件每请求都会 new 一个适配器，
    * 共享连接避免句柄泄漏（Windows 上未关闭会锁死 db 文件），
    * 远程 Turso 也因此获得连接池化收益。
+   * 引用计数：最后一个持有者 close() 时才真正关闭底层连接，
+   * 共享者的进行中查询不会被中途断开。
    */
-  private static clientCache = new Map<string, Client>();
+  private static clientCache = new Map<string, { client: Client; refs: number }>();
   private static closedClients = new WeakSet<Client>();
 
   private db: DrizzleLibSQL;
@@ -34,27 +36,50 @@ export class TursoAdapter implements IDatabase {
 
   constructor(url: string, authToken?: string) {
     this.cacheKey = `${url}|${authToken ?? ""}`;
-    let client = TursoAdapter.clientCache.get(this.cacheKey);
-    if (!client) {
-      client = createClient({
-        url,
-        authToken: authToken || undefined,
-      });
-      TursoAdapter.clientCache.set(this.cacheKey, client);
+    let entry = TursoAdapter.clientCache.get(this.cacheKey);
+    if (!entry) {
+      entry = {
+        client: createClient({
+          url,
+          authToken: authToken || undefined,
+        }),
+        refs: 0,
+      };
+      TursoAdapter.clientCache.set(this.cacheKey, entry);
     }
-    this.client = client;
+    entry.refs += 1;
+    this.client = entry.client;
     this.db = drizzle(this.client);
   }
 
-  /** 显式关闭底层连接（幂等）；清理临时库文件前必须调用 */
+  /** 释放本适配器的引用；最后一个持有者关闭底层连接（幂等） */
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    const entry = TursoAdapter.clientCache.get(this.cacheKey);
+    if (!entry || entry.client !== this.client) return;
+    entry.refs -= 1;
+    if (entry.refs > 0) return;
     TursoAdapter.clientCache.delete(this.cacheKey);
     if (!TursoAdapter.closedClients.has(this.client)) {
       TursoAdapter.closedClients.add(this.client);
       this.client.close();
     }
+  }
+
+  /**
+   * 测试收尾专用：无视引用计数强制关闭并清空全部缓存连接。
+   * 仅在测试文件级 afterAll 调用（此时不再有进行中的请求），
+   * 避免测试进程内句柄随用例数累积。
+   */
+  static closeAllForTests(): void {
+    for (const { client } of TursoAdapter.clientCache.values()) {
+      if (!TursoAdapter.closedClients.has(client)) {
+        TursoAdapter.closedClients.add(client);
+        client.close();
+      }
+    }
+    TursoAdapter.clientCache.clear();
   }
 
   /* ── 内部辅助 ─────────────────── */

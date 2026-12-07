@@ -39,3 +39,17 @@ export async function removeTempDir(path: string): Promise<void> {
   }
   pendingSweeps.push(path);
 }
+
+/**
+ * 测试文件级收尾：最后清扫一次仍滞留的临时目录，并对无法删除的
+ * 路径显式告警——残留不再是静默行为。配合 afterAll 使用。
+ */
+export async function flushPendingTempDirs(): Promise<void> {
+  await sweepPending();
+  if (pendingSweeps.length > 0) {
+    console.warn(
+      `[test-cleanup] ${pendingSweeps.length} 个临时目录仍被句柄持有，留给系统临时目录生命周期处理：\n  ${pendingSweeps.join("\n  ")}`,
+    );
+    pendingSweeps.length = 0;
+  }
+}

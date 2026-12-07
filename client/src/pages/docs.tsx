@@ -117,7 +117,8 @@ export function DocsPage() {
       setHtmlContent("");
       return;
     }
-    setHeadings(extractHeadings(post.content));
+    const nextHeadings = extractHeadings(post.content);
+    setHeadings(nextHeadings);
     setHtmlContent(renderMarkdown(post.content));
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 
@@ -128,7 +129,11 @@ export function DocsPage() {
     let cancelled = false;
     void renderMarkdownAsync(post.content)
       .then((mathHtml) => {
-        if (!cancelled) setHtmlContent(mathHtml);
+        if (cancelled) return;
+        // innerHTML 替换会生成新的标题节点；headings 必须换成新数组引用，
+        // TableOfContents 的 [headings] effect 才会重新绑定观察器
+        setHeadings([...nextHeadings]);
+        setHtmlContent(mathHtml);
       })
       .catch(() => {});
 

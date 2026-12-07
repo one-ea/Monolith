@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { afterAll, test } from "vitest";
 import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
 import { mkdtemp } from "node:fs/promises";
@@ -9,7 +9,13 @@ import { TursoAdapter } from "../src/storage/db/turso.ts";
 import { createDatabase } from "../src/storage/factory.ts";
 import { toCommentReplyErrorResponse } from "../src/comment-reply-errors.ts";
 import { parsePublicCommentInput } from "../src/public-comment-input.ts";
-import { removeTempDir } from "./test-utils.ts";
+import { removeTempDir, flushPendingTempDirs } from "./test-utils.ts";
+
+afterAll(async () => {
+  // 文件级收尾：释放全部缓存连接并清扫滞留的临时目录
+  TursoAdapter.closeAllForTests();
+  await flushPendingTempDirs();
+});
 
 test("Turso allows arbitrary-depth approved admin replies", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-comment-replies-"));
@@ -108,13 +114,16 @@ test("deleting a comment cascades through every descendant", async () => {
 test("the existing Turso factory lifecycle provisions the reply column", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-comment-schema-"));
   const databaseUrl = `file:${join(directory, "factory.db")}`;
+  let client: ReturnType<typeof createClient> | undefined;
   try {
     await createDatabase({ DB_PROVIDER: "turso", TURSO_URL: databaseUrl });
-    const client = createClient({ url: databaseUrl });
+    client = createClient({ url: databaseUrl });
     const result = await client.execute("PRAGMA table_info(comments)");
 
     assert.ok(result.rows.some((row) => row.name === "parent_id"));
   } finally {
+    // 独立创建的 client 不在 TursoAdapter 缓存内，必须自行关闭
+    client?.close();
     await removeTempDir(directory);
   }
 });

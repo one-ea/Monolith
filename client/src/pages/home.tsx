@@ -180,7 +180,7 @@ function TagCloud({ tags, maxCount }: { tags: [string, number][]; maxCount: numb
             <Link
               key={tag}
               href={`/archive?tag=${encodeURIComponent(tag)}`}
-              className="whitespace-nowrap rounded-sm transition-colors duration-200 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex items-center whitespace-nowrap rounded-sm px-[6px] leading-[36px] transition-colors duration-200 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               style={{ fontSize: `${size}px`, color: `color-mix(in oklch, var(--foreground) ${weight}%, var(--muted-foreground))` }}
               title={`${tag}（${count} 篇）`}
             >

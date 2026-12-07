@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { fetchAdminPost, createPost, updatePost, uploadImage, localizePostImages, fetchPostVersions, restorePostVersion, transferLocalToImgbed, transferExternalToImgbed, type LockInfo, type PostVersion } from "@/lib/api";
 import { CARD_GRID_SIZE_LABEL, CARD_IMAGE_MODE_LABEL, clampCardHeight, clampCardWidth, getArticleCardImageMode, getCardGridSize } from "@/lib/card-layout";
-import { renderMarkdown, renderMarkdownAsync, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
+import { renderMarkdown, hasMathFormula, isKatexLoaded, ensureKatexLoaded } from "@/lib/markdown";
 import { analyzePost } from "@/lib/seo-analyzer";
 import { buildPageDocument, runAudit, summarizeAudit, type SiteContext } from "@monolith/seo-core";
 import { Save, Eye, EyeOff, Upload, Image, ChevronDown, ChevronUp, Bold, Italic, Heading2, Heading3, Link2, Code, Quote, List, ListOrdered, Minus, Maximize2, Minimize2, Table, CheckSquare, FileCode, ImageDown, CloudUpload, History, Check, X, ArrowDownUp, PanelRightClose, PanelRight, ArrowLeft, RotateCcw, SlidersHorizontal, CheckCircle2, AlertTriangle, XCircle, LockKeyhole } from "lucide-react";
@@ -163,9 +163,12 @@ export function AdminEditor() {
     setPreviewHtml(renderMarkdown(form.content));
     if (!hasMathFormula(form.content) || isKatexLoaded()) return;
     let cancelled = false;
-    void renderMarkdownAsync(form.content)
-      .then((mathHtml) => {
-        if (!cancelled) setPreviewHtml(mathHtml);
+    // 模块加载完成后先检查是否已过期，避免为被取消的编辑做全量渲染；
+    // KaTeX 加载期间连续编辑时只有最新一次内容真正渲染
+    void ensureKatexLoaded()
+      .then(() => {
+        if (cancelled) return;
+        setPreviewHtml(renderMarkdown(form.content));
       })
       .catch(() => {});
     return () => {

@@ -1,4 +1,4 @@
-import { afterEach, test, vi } from "vitest";
+import { afterAll, afterEach, test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,7 +6,13 @@ import { join } from "node:path";
 import { sign } from "hono/jwt";
 import { app } from "../src/index.ts";
 import { TursoAdapter } from "../src/storage/db/turso.ts";
-import { removeTempDir } from "./test-utils.ts";
+import { removeTempDir, flushPendingTempDirs } from "./test-utils.ts";
+
+afterAll(async () => {
+  // 文件级收尾：释放全部缓存连接并清扫滞留的临时目录
+  TursoAdapter.closeAllForTests();
+  await flushPendingTempDirs();
+});
 
 type ResendCall = { to: string[]; subject: string };
 
@@ -71,6 +77,9 @@ async function createHarness(): Promise<Harness> {
 
 async function disposeHarness(harness: Harness): Promise<void> {
   vi.unstubAllGlobals();
+  // 引用计数语义：只释放本 harness 的引用，共享连接留给
+  // 文件级 closeAllForTests 收尾，进行中的分离写入不受影响
+  harness.adapter.close();
   await removeTempDir(harness.directory);
 }
 

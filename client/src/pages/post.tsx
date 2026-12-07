@@ -146,6 +146,9 @@ export function PostPage() {
           headings: nextHeadings,
           htmlContent: mathHtml,
         });
+        // innerHTML 替换会生成新的标题节点；headings 必须换成新数组引用，
+        // TableOfContents 的 [headings] effect 才会重新绑定观察器
+        setHeadings([...nextHeadings]);
         setHtmlContent(mathHtml);
       })
       .catch(() => {});
