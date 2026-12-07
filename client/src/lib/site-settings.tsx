@@ -64,7 +64,7 @@ const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   custom_snippets: "",
   site_timezone: "Asia/Shanghai",
   date_precision: "date",
-  site_theme_mode: "dark",
+  site_theme_mode: "system",
   site_theme_design: "classic",
 };
 

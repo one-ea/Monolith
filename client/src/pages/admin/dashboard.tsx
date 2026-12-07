@@ -141,7 +141,7 @@ export function AdminDashboard() {
     const totalAll = checks.reduce((sum, check) => sum + check.total, 0);
     const score = totalAll > 0 ? Math.round((totalOk / totalAll) * 100) : 0;
     const tone = score >= 90
-      ? { label: "优秀", text: "text-foreground", dot: "bg-foreground/75", bar: "bg-foreground/60" }
+      ? { label: "优秀", text: "text-foreground", dot: "bg-foreground/75", bar: "bg-foreground/80" }
       : score >= 70
         ? { label: "需关注", text: "text-foreground/75", dot: "bg-amber-400/70", bar: "bg-amber-400/75" }
         : { label: "待修复", text: "text-foreground/75", dot: "bg-red-400/70", bar: "bg-red-400/75" };

@@ -93,7 +93,7 @@ const defaultSettings: Settings = {
   date_precision: "date",
   turnstile_enabled: "false",
   turnstile_sitekey: "",
-  site_theme_mode: "dark",
+  site_theme_mode: "system",
   site_theme_design: "classic",
   custom_snippets: "",
   site_origin: "",

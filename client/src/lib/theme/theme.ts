@@ -32,8 +32,9 @@ export function normalizeTheme(value: unknown): Theme {
   return value === "apple" ? "apple" : value === "pixel" ? "pixel" : "classic";
 }
 
+/** 缺省与 index.html 首屏脚本一致：跟随系统（system），已保存的 dark/light 原样保留 */
 export function normalizeSiteThemeMode(value: unknown): SiteThemeMode {
-  return value === "light" || value === "system" ? value : "dark";
+  return value === "light" || value === "dark" ? value : "system";
 }
 
 /** 根据 mode 获取实际生效的明暗模式 */
@@ -72,7 +73,7 @@ export function getTheme(): Theme {
 
 /** 任务书 §21 API：setTheme("classic" | "apple" | "pixel")，保留当前明暗，无需刷新 */
 export function setTheme(theme: Theme): void {
-  const current = readThemeCookie() ?? { mode: "dark", design: DEFAULT_THEME };
+  const current = readThemeCookie() ?? { mode: "system", design: DEFAULT_THEME };
   applySiteTheme(current.mode, theme);
 }
 
