@@ -27,7 +27,14 @@ export const pgPosts = pgTable("posts", {
   seriesSlug: text("series_slug"),
   seriesOrder: integer("series_order").notNull().default(0),
   category: text("category").default(""),
-});
+}, (table) => ({
+  publishedPinnedCreatedIdx: index("pg_posts_published_pinned_created_idx").on(
+    table.published,
+    table.listed,
+    table.pinned,
+    table.createdAt,
+  ),
+}));
 
 /* ── 标签表 ────────────────────────────────── */
 export const pgTags = pgTable("tags", {
@@ -190,6 +197,7 @@ export const pgVisits = pgTable(
   },
   (table) => ({
     pathIdx: index("pg_visits_path_idx").on(table.path),
+    createdAtIdx: index("pg_visits_created_at_idx").on(table.createdAt),
   })
 );
 
@@ -203,4 +211,6 @@ export const pgPostVersions = pgTable("post_versions", {
   content: text("content").notNull(),
   excerpt: text("excerpt").default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => ({
+  postCreatedIdx: index("pg_post_versions_post_created_idx").on(table.postId, table.createdAt),
+}));

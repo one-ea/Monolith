@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPageDocument, toAbsoluteUrl } from "./document";
+import { buildPageDocument, normalizeIsoDate, toAbsoluteUrl } from "./document";
 import type { SiteContext } from "./types";
 
 const site: SiteContext = {
@@ -49,5 +49,23 @@ describe("buildPageDocument", () => {
     expect(doc.site.origin).toBe("https://example.com");
     expect(doc.url).toBe("https://example.com/");
     expect(doc.description).toBeNull();
+  });
+
+  it("将 SQLite UTC 时间归一为 ISO 8601 字符串，已有 ISO 与空值保持语义", () => {
+    expect(normalizeIsoDate("2026-12-02 10:37:01")).toBe("2026-12-02T10:37:01Z");
+    expect(normalizeIsoDate("2026-12-02 10:37:01.123")).toBe("2026-12-02T10:37:01.123Z");
+    expect(normalizeIsoDate("2026-12-02T10:37:01Z")).toBe("2026-12-02T10:37:01Z");
+    expect(normalizeIsoDate("  ")).toBeNull();
+    expect(normalizeIsoDate(null)).toBeNull();
+
+    const doc = buildPageDocument({
+      path: "/posts/utc",
+      title: "UTC",
+      publishedAt: "2026-12-02 10:37:01",
+      modifiedAt: "2026-12-02 11:00:00",
+      site,
+    });
+    expect(doc.publishedAt).toBe("2026-12-02T10:37:01Z");
+    expect(doc.modifiedAt).toBe("2026-12-02T11:00:00Z");
   });
 });

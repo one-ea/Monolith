@@ -7,7 +7,7 @@ import { SeoHead } from "@/components/seo-head";
 import { TableOfContents, ReadingProgressBar } from "@/components/toc";
 import { fetchPost, fetchSeriesPosts, LockedPostError, ApiError, type LockInfo, type Post, type SeriesPost } from "@/lib/api";
 import { UnlockGate } from "@/components/unlock-gate";
-import { extractHeadings, renderMarkdown, type TocHeading } from "@/lib/markdown";
+import { extractHeadings, renderMarkdown, renderMarkdownAsync, hasMathFormula, isKatexLoaded, type TocHeading } from "@/lib/markdown";
 import { formatSiteDate } from "@/lib/date-format";
 import { useSiteSettings } from "@/lib/site-settings";
 
@@ -117,9 +117,29 @@ export function DocsPage() {
       setHtmlContent("");
       return;
     }
-    setHeadings(extractHeadings(post.content));
+    const nextHeadings = extractHeadings(post.content);
+    setHeadings(nextHeadings);
     setHtmlContent(renderMarkdown(post.content));
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+
+    if (!hasMathFormula(post.content) || isKatexLoaded()) {
+      return;
+    }
+
+    let cancelled = false;
+    void renderMarkdownAsync(post.content)
+      .then((mathHtml) => {
+        if (cancelled) return;
+        // innerHTML 替换会生成新的标题节点；headings 必须换成新数组引用，
+        // TableOfContents 的 [headings] effect 才会重新绑定观察器
+        setHeadings([...nextHeadings]);
+        setHtmlContent(mathHtml);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [post]);
 
   const currentIndex = useMemo(

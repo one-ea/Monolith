@@ -3,17 +3,48 @@ import { Badge } from "@/components/ui/badge";
 import type { PostMeta } from "@/lib/api";
 import { clampCardHeight, clampCardWidth, getArticleCardGridClass, getArticleCardImageMode } from "@/lib/card-layout";
 import { ArrowRight, CalendarDays, FolderOpen, Pin } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useCallback, useSyncExternalStore, type CSSProperties } from "react";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
 import { tagHueClass } from "@/lib/tag-color";
 
-export function ArticleCard({ post }: { post: PostMeta }) {
+function useMediaQuery(query: string | null): boolean {
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      if (!query || typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return () => {};
+      }
+      const mql = window.matchMedia(query);
+      mql.addEventListener("change", onStoreChange);
+      return () => mql.removeEventListener("change", onStoreChange);
+    },
+    [query],
+  );
+
+  const getSnapshot = useCallback(() => {
+    if (!query) return true;
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+    return window.matchMedia(query).matches;
+  }, [query]);
+
+  return useSyncExternalStore(subscribe, getSnapshot, () => !query);
+}
+
+export function ArticleCard({ post, priority = false }: { post: PostMeta; priority?: boolean }) {
   const { dateSettings } = useSiteSettings();
+  const imgLoading = priority ? "eager" : "lazy";
+  const imgFetchPriority = priority ? "high" : undefined;
   const width = clampCardWidth(post.cardWidth);
   const height = clampCardHeight(post.cardHeight);
   const cover = post.coverImage?.trim() || "";
   const imageMode = getArticleCardImageMode(width, height, Boolean(cover));
+  const responsiveCoverQuery =
+    imageMode === "side"
+      ? "(min-width: 48rem)"
+      : imageMode === "thumbnail"
+        ? "(min-width: 40rem)"
+        : null;
+  const showResponsiveCover = useMediaQuery(responsiveCoverQuery);
   const isBackground = imageMode === "background";
   const compact = height < 190;
   const style = {
@@ -72,7 +103,7 @@ export function ArticleCard({ post }: { post: PostMeta }) {
       >
         {imageMode === "background" && (
           <>
-            <img src={cover} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-40 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]" />
+            <img src={cover} alt="" loading={imgLoading} fetchPriority={imgFetchPriority} decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-40 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]" />
             <div className="absolute inset-0 bg-gradient-to-br from-background/92 via-background/74 to-background/44" />
             <div className="relative flex min-h-0 w-full flex-col p-[16px] sm:p-[18px] lg:p-[20px]">{body}</div>
           </>
@@ -81,14 +112,16 @@ export function ArticleCard({ post }: { post: PostMeta }) {
           <div className="grid min-h-0 w-full md:grid-cols-[minmax(0,1fr)_34%]">
             <div className="flex min-w-0 flex-col p-[16px] sm:p-[18px] lg:p-[20px]">{body}</div>
             <div className="hidden border-l border-border/16 md:block">
-              <img src={cover} alt={post.title} loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]" />
+              {showResponsiveCover && (
+                <img src={cover} alt={post.title} loading={imgLoading} fetchPriority={imgFetchPriority} decoding="async" className="h-full w-full object-cover opacity-80 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]" />
+              )}
             </div>
           </div>
         )}
         {imageMode === "top" && (
           <div className="flex min-h-0 w-full flex-col">
             <div className="h-[132px] overflow-hidden border-b border-border/16">
-              <img src={cover} alt={post.title} loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]" />
+              <img src={cover} alt={post.title} loading={imgLoading} fetchPriority={imgFetchPriority} decoding="async" className="h-full w-full object-cover opacity-80 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col p-[16px] sm:p-[18px] lg:p-[20px]">{body}</div>
           </div>
@@ -97,7 +130,9 @@ export function ArticleCard({ post }: { post: PostMeta }) {
           <div className="flex min-h-0 w-full gap-[14px] p-[16px] sm:p-[18px] lg:p-[20px]">
             <div className="flex min-w-0 flex-1 flex-col">{body}</div>
             <div className="hidden h-[76px] w-[116px] shrink-0 overflow-hidden rounded-md border border-border/16 sm:block">
-              <img src={cover} alt={post.title} loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]" />
+              {showResponsiveCover && (
+                <img src={cover} alt={post.title} loading={imgLoading} fetchPriority={imgFetchPriority} decoding="async" className="h-full w-full object-cover opacity-80 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]" />
+              )}
             </div>
           </div>
         )}

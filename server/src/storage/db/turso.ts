@@ -5,7 +5,7 @@
    ────────────────────────────────────────────── */
 
 import { drizzle } from "drizzle-orm/libsql";
-import { createClient } from "@libsql/client";
+import { createClient, type Client } from "@libsql/client";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
 import { posts, tags, postTags, pages, comments, guestbookMessages, friendLinks, reactions, visits, postVersions, contentLocks, unlockAttempts } from "../../db/schema";
 import type {
@@ -19,14 +19,67 @@ import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 type DrizzleLibSQL = ReturnType<typeof drizzle>;
 
 export class TursoAdapter implements IDatabase {
+  /**
+   * 同 URL 底层连接复用：中间件每请求都会 new 一个适配器，
+   * 共享连接避免句柄泄漏（Windows 上未关闭会锁死 db 文件），
+   * 远程 Turso 也因此获得连接池化收益。
+   * 引用计数：最后一个持有者 close() 时才真正关闭底层连接，
+   * 共享者的进行中查询不会被中途断开。
+   */
+  private static clientCache = new Map<string, { client: Client; refs: number }>();
+  private static closedClients = new WeakSet<Client>();
+
   private db: DrizzleLibSQL;
+  private client: Client;
+  private readonly cacheKey: string;
+  private closed = false;
 
   constructor(url: string, authToken?: string) {
-    const client = createClient({
-      url,
-      authToken: authToken || undefined,
-    });
-    this.db = drizzle(client);
+    this.cacheKey = `${url}|${authToken ?? ""}`;
+    let entry = TursoAdapter.clientCache.get(this.cacheKey);
+    if (!entry) {
+      entry = {
+        client: createClient({
+          url,
+          authToken: authToken || undefined,
+        }),
+        refs: 0,
+      };
+      TursoAdapter.clientCache.set(this.cacheKey, entry);
+    }
+    entry.refs += 1;
+    this.client = entry.client;
+    this.db = drizzle(this.client);
+  }
+
+  /** 释放本适配器的引用；最后一个持有者关闭底层连接（幂等） */
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    const entry = TursoAdapter.clientCache.get(this.cacheKey);
+    if (!entry || entry.client !== this.client) return;
+    entry.refs -= 1;
+    if (entry.refs > 0) return;
+    TursoAdapter.clientCache.delete(this.cacheKey);
+    if (!TursoAdapter.closedClients.has(this.client)) {
+      TursoAdapter.closedClients.add(this.client);
+      this.client.close();
+    }
+  }
+
+  /**
+   * 测试收尾专用：无视引用计数强制关闭并清空全部缓存连接。
+   * 仅在测试文件级 afterAll 调用（此时不再有进行中的请求），
+   * 避免测试进程内句柄随用例数累积。
+   */
+  static closeAllForTests(): void {
+    for (const { client } of TursoAdapter.clientCache.values()) {
+      if (!TursoAdapter.closedClients.has(client)) {
+        TursoAdapter.closedClients.add(client);
+        client.close();
+      }
+    }
+    TursoAdapter.clientCache.clear();
   }
 
   /* ── 内部辅助 ─────────────────── */
@@ -190,6 +243,11 @@ export class TursoAdapter implements IDatabase {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`);
     await this.db.run(sql`CREATE INDEX IF NOT EXISTS visits_path_idx ON visits(path)`);
+    await Promise.all([
+      this.db.run(sql`CREATE INDEX IF NOT EXISTS posts_published_pinned_created_idx ON posts(published, listed, pinned, created_at)`),
+      this.db.run(sql`CREATE INDEX IF NOT EXISTS post_versions_post_created_idx ON post_versions(post_id, created_at)`),
+      this.db.run(sql`CREATE INDEX IF NOT EXISTS visits_created_at_idx ON visits(created_at)`),
+    ]);
   }
 
   private async ensurePinnedColumn(): Promise<void> {
@@ -964,24 +1022,24 @@ export class TursoAdapter implements IDatabase {
       .orderBy(desc(posts.createdAt))
       .limit(limit);
 
-    return Promise.all(
-      rows.map(async (post) => ({
-        id: post.id,
-        slug: post.slug,
-        title: post.title,
-        excerpt: post.excerpt || "",
-        coverColor: post.coverColor || "",
-        coverImage: post.coverImage || "",
-        cardWidth: normalizeCardWidth(post.cardWidth),
-        cardHeight: normalizeCardHeight(post.cardHeight),
-        createdAt: post.createdAt,
-        tags: await this.getPostTags(post.id),
-        pinned: post.pinned,
-        publishAt: post.publishAt,
-        seriesSlug: post.seriesSlug || null,
-        category: post.category || "",
-      }))
-    );
+    const tagMap = await this.getPostTagsMap(rows.map((post) => post.id));
+
+    return rows.map((post) => ({
+      id: post.id,
+      slug: post.slug,
+      title: post.title,
+      excerpt: post.excerpt || "",
+      coverColor: post.coverColor || "",
+      coverImage: post.coverImage || "",
+      cardWidth: normalizeCardWidth(post.cardWidth),
+      cardHeight: normalizeCardHeight(post.cardHeight),
+      createdAt: post.createdAt,
+      tags: tagMap.get(post.id) || [],
+      pinned: post.pinned,
+      publishAt: post.publishAt,
+      seriesSlug: post.seriesSlug || null,
+      category: post.category || "",
+    }));
   }
 
   /* ── 阅读统计 ───────────────────── */
@@ -1023,7 +1081,25 @@ export class TursoAdapter implements IDatabase {
 
   /* ── RSS 专用 ─────────────────── */
 
-  async getRecentPublishedPosts(limit: number) {
+  async getRecentPublishedPosts(limit: number, options?: { includeContent?: boolean }) {
+    const includeContent = options?.includeContent ?? true;
+    if (!includeContent) {
+      const rows = await this.db
+        .select({
+          slug: posts.slug,
+          title: posts.title,
+          excerpt: posts.excerpt,
+          createdAt: posts.createdAt,
+          updatedAt: posts.updatedAt,
+        })
+        .from(posts)
+        .where(this.publicPostFilter())
+        .orderBy(desc(posts.createdAt))
+        .limit(limit);
+
+      return rows.map((r) => ({ ...r, excerpt: r.excerpt || "", content: "" }));
+    }
+
     const rows = await this.db
       .select({
         slug: posts.slug,

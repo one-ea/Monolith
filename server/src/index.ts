@@ -100,9 +100,16 @@ app.use("*", async (c, next) => {
 });
 
 // 注入存储实例到上下文（每次请求创建 — 在边缘环境中是无状态的）
+// /api/health 不依赖数据库与对象存储；/cdn/* 仅依赖对象存储，避免无谓触发数据库初始化
 app.use("*", async (c, next) => {
-  c.set("db", await createDatabase(c.env as unknown as Record<string, unknown>));
+  if (c.req.path === "/api/health") {
+    await next();
+    return;
+  }
   c.set("storage", createObjectStorage(c.env as unknown as Record<string, unknown>));
+  if (!c.req.path.startsWith("/cdn/")) {
+    c.set("db", await createDatabase(c.env as unknown as Record<string, unknown>));
+  }
   await next();
 });
 
@@ -868,40 +875,48 @@ app.get("/api/posts/:slug", async (c) => {
     c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
   }
 
-  // 异步递增浏览量 + 记录日访问量——不阻塞响应
-  try {
-    const viewPromise = db.incrementViewCount(slug);
-    const dailyPromise = db.recordDailyView();
+  const rawUa = c.req.header("User-Agent") || "";
+  const ua = rawUa.toLowerCase();
+  const isPrerender = c.req.header("X-Monolith-Prerender") === "1" || ua.includes("monolith-prerender");
+  // 具名爬虫标识而非裸 `bot` 子串：避免把 CUBOT 之类设备名误判为爬虫，
+  // 漏记真实读者的浏览量；覆盖主流搜索引擎与 SEO 爬虫
+  const isBot = isPrerender
+    || /googlebot|bingbot|duckduckbot|yandexbot|baidubot|sogou|exabot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|applebot|linkedinbot|crawler|crawl|spider|slurp|googleother|google-extended|bingpreview|facebookexternalhit|twitterbot|slackbot|telegrambot|whatsapp|discordbot/i.test(rawUa);
 
-    // 采集访客信息
-    const country = c.req.header("CF-IPCountry") || "XX";
-    const referer = c.req.header("Referer") || "";
-    let refererDomain = "";
-    try { if (referer) refererDomain = new URL(referer).hostname; } catch { /* */ }
-    const ua = (c.req.header("User-Agent") || "").toLowerCase();
-    const deviceType = /bot|crawl|spider|slurp/i.test(ua) ? "bot"
-      : /mobile|android|iphone/i.test(ua) ? "mobile"
-      : /tablet|ipad/i.test(ua) ? "tablet" : "desktop";
-    const visitPromise = db.recordVisit({ path: `/posts/${slug}`, country, refererDomain, deviceType });
+  if (!isBot) {
+    // 异步递增浏览量 + 记录日访问量——不阻塞响应
+    try {
+      const viewPromise = db.incrementViewCount(slug);
+      const dailyPromise = db.recordDailyView();
 
-    // CF 专属：同步双写 Analytics Engine（Workers 环境零成本）
-    writeAnalyticsPoint(
-      { website: "default", path: `/posts/${slug}`, referer },
-      { ae: c.env.AE, userAgent: c.req.header("User-Agent"), country },
-    );
+      // 采集访客信息
+      const country = c.req.header("CF-IPCountry") || "XX";
+      const referer = c.req.header("Referer") || "";
+      let refererDomain = "";
+      try { if (referer) refererDomain = new URL(referer).hostname; } catch { /* */ }
+      const deviceType = /mobile|android|iphone/i.test(ua) ? "mobile"
+        : /tablet|ipad/i.test(ua) ? "tablet" : "desktop";
+      const visitPromise = db.recordVisit({ path: `/posts/${slug}`, country, refererDomain, deviceType });
 
-    // 边缘环境中使用 waitUntil 确保异步任务完成
-    if (c.executionCtx?.waitUntil) {
-      c.executionCtx.waitUntil(viewPromise);
-      c.executionCtx.waitUntil(dailyPromise);
-      c.executionCtx.waitUntil(visitPromise);
-    } else {
-      viewPromise.catch(() => {});
-      dailyPromise.catch(() => {});
-      visitPromise.catch(() => {});
+      // CF 专属：同步双写 Analytics Engine（Workers 环境零成本）
+      writeAnalyticsPoint(
+        { website: "default", path: `/posts/${slug}`, referer },
+        { ae: c.env.AE, userAgent: rawUa, country },
+      );
+
+      // 边缘环境中使用 waitUntil 确保异步任务完成
+      if (c.executionCtx?.waitUntil) {
+        c.executionCtx.waitUntil(viewPromise);
+        c.executionCtx.waitUntil(dailyPromise);
+        c.executionCtx.waitUntil(visitPromise);
+      } else {
+        viewPromise.catch(() => {});
+        dailyPromise.catch(() => {});
+        visitPromise.catch(() => {});
+      }
+    } catch {
+      /* 浏览量统计失败不影响文章返回 */
     }
-  } catch {
-    /* 浏览量统计失败不影响文章返回 */
   }
 
   return c.json(post);
@@ -1448,35 +1463,48 @@ app.get("/api/stats/traffic", async (c) => {
   });
 });
 
+const parseUtcDate = (raw?: string | null): Date => {
+  if (!raw) return new Date(NaN);
+  const trimmed = raw.trim();
+  const normalized =
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(trimmed)
+    || /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+$/.test(trimmed)
+      ? `${trimmed.replace(" ", "T")}Z`
+      : trimmed;
+  return new Date(normalized);
+};
+
 // RSS 2.0 XML feed
 app.get("/rss.xml", async (c) => {
   const db = c.get("db");
 
-  // 检查 RSS 是否开启
-  const rssEnabled = await db.getSetting("rss_enabled");
-  if (rssEnabled === "false") return c.text("RSS 未开启", 404);
-
-  // 读取站点信息
+  // 读取站点信息（一次查 settings 即可同时判断 rss_enabled）
   const settings = await db.getSettings();
+  if (settings.rss_enabled === "false") return c.text("RSS 未开启", 404);
+
   const siteTitle = settings.site_title || "Monolith";
   const siteDesc = settings.site_description || "";
   // Prefer public origin: /rss.xml is reverse-proxied via Pages Functions, so
   // request origin may be *.workers.dev. Keep consistent with sitemap/robots.
   const siteUrl = pickSiteOrigin(settings, c.env, c.req.url);
 
-  // 获取最新 20 篇文章
-  const allPosts = await db.getRecentPublishedPosts(20);
+  // 获取最新 20 篇文章（RSS 仅需摘要与元数据，不读取正文大字段）
+  const allPosts = await db.getRecentPublishedPosts(20, { includeContent: false });
 
   const escXml = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-  const items = allPosts.map((p) => `    <item>
+  const items = allPosts.map((p) => {
+    const pubDate = parseUtcDate(p.createdAt);
+    const pubDateStr = Number.isNaN(pubDate.getTime()) ? new Date().toUTCString() : pubDate.toUTCString();
+    return `    <item>
       <title>${escXml(p.title)}</title>
       <link>${siteUrl}/posts/${p.slug}</link>
       <guid isPermaLink="true">${siteUrl}/posts/${p.slug}</guid>
       <description>${escXml(p.excerpt || "")}</description>
-      <pubDate>${new Date(p.createdAt).toUTCString()}</pubDate>
-    </item>`).join("\n");
+      <pubDate>${pubDateStr}</pubDate>
+    </item>`;
+  }).join("\n");
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -1502,8 +1530,10 @@ app.get("/sitemap.xml", async (c) => {
   const settings = await db.getSettings();
   const siteUrl = pickSiteOrigin(settings, c.env, c.req.url);
 
-  const allPosts = await db.getRecentPublishedPosts(1000);
-  const allPages = await db.getPublishedPages();
+  const [allPosts, allPages] = await Promise.all([
+    db.getRecentPublishedPosts(1000, { includeContent: false }),
+    db.getPublishedPages(),
+  ]);
 
   const escXml = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1511,10 +1541,21 @@ app.get("/sitemap.xml", async (c) => {
   const urls: string[] = [];
   const seenLocs = new Set<string>([`${siteUrl}/`]);
 
+  let homeLastMod = "";
+  let latestMs = -1;
+  for (const post of allPosts) {
+    const parsed = parseUtcDate(post.updatedAt || post.createdAt);
+    const ms = parsed.getTime();
+    if (!Number.isNaN(ms) && ms > latestMs) {
+      latestMs = ms;
+      homeLastMod = parsed.toISOString().split("T")[0];
+    }
+  }
+
   // 首页
   urls.push(`  <url>
     <loc>${escXml(siteUrl)}/</loc>
-    <changefreq>daily</changefreq>
+    ${homeLastMod ? `<lastmod>${homeLastMod}</lastmod>\n    ` : ""}<changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>`);
 
@@ -1528,11 +1569,23 @@ app.get("/sitemap.xml", async (c) => {
     seenLocs.add(`${siteUrl}/archive`);
   }
 
+  // 内置公开导航页
+  for (const builtInPath of ["/about", "/friends", "/guestbook"]) {
+    const builtInLoc = `${siteUrl}${builtInPath}`;
+    if (seenLocs.has(builtInLoc)) continue;
+    seenLocs.add(builtInLoc);
+    urls.push(`  <url>
+    <loc>${escXml(builtInLoc)}</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>`);
+  }
+
   // 文章
   for (const post of allPosts) {
     urls.push(`  <url>
     <loc>${escXml(siteUrl)}/posts/${escXml(post.slug)}</loc>
-    ${(() => { const d = new Date(post.updatedAt || post.createdAt); return `<lastmod>${Number.isNaN(d.getTime()) ? new Date().toISOString().split("T")[0] : d.toISOString().split("T")[0]}</lastmod>`; })()}
+    ${(() => { const d = parseUtcDate(post.updatedAt || post.createdAt); return `<lastmod>${Number.isNaN(d.getTime()) ? new Date().toISOString().split("T")[0] : d.toISOString().split("T")[0]}</lastmod>`; })()}
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>`);
@@ -3001,11 +3054,10 @@ app.get("/cdn/:key{.+}", async (c) => {
   const headers = new Headers();
   object.writeHeaders(headers);
 
-  // 图片：长缓存 + Vary 允许 CF 边缘按格式缓存
+  // 图片：长缓存（Worker 原样回传 R2 字节，不加 Vary: Accept 避免碎片化边缘缓存）
   const isImage = /\.(jpe?g|png|gif|webp|svg|avif|bmp)$/i.test(key);
   if (isImage) {
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    headers.set("Vary", "Accept");
   }
 
   return new Response(object.body, { headers });

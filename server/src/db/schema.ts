@@ -26,7 +26,14 @@ export const posts = sqliteTable("posts", {
   seriesSlug: text("series_slug"),
   seriesOrder: integer("series_order").notNull().default(0),
   category: text("category").default(""),
-});
+}, (table) => ({
+  publishedPinnedCreatedIdx: index("posts_published_pinned_created_idx").on(
+    table.published,
+    table.listed,
+    table.pinned,
+    table.createdAt,
+  ),
+}));
 
 /* ── 标签表 ────────────────────────────────── */
 export const tags = sqliteTable("tags", {
@@ -204,6 +211,7 @@ export const visits = sqliteTable(
   },
   (table) => ({
     pathIdx: index("visits_path_idx").on(table.path),
+    createdAtIdx: index("visits_created_at_idx").on(table.createdAt),
   })
 );
 
@@ -219,4 +227,6 @@ export const postVersions = sqliteTable("post_versions", {
   createdAt: text("created_at")
     .notNull()
     .default(sql`(datetime('now'))`),
-});
+}, (table) => ({
+  postCreatedIdx: index("post_versions_post_created_idx").on(table.postId, table.createdAt),
+}));
