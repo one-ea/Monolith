@@ -131,7 +131,19 @@ const botMarked = new Marked({ gfm: true, breaks: false });
 botMarked.use({ renderer, tokenizer });
 
 /** 渲染管理员 Markdown 为可注入爬虫响应的净化 HTML 片段 */
-export function renderBotMarkdown(md: string): string {
+export function renderBotMarkdown(md: string, postUrl?: string): string {
   if (!md) return "";
-  return botMarked.parse(md, { async: false });
+  return botMarked.parse(md, {
+    async: false,
+    walkTokens: postUrl ? (token) => {
+      if (token.type !== "link" && token.type !== "image") return;
+      const { href } = token;
+      if (typeof href !== "string" || !isSafeBotUrl(href)) return;
+      try {
+        token.href = new URL(href.trim(), postUrl).href;
+      } catch {
+        token.href = "";
+      }
+    } : undefined,
+  });
 }
