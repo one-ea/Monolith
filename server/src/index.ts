@@ -667,6 +667,19 @@ app.post("/api/track", async (c) => {
 
 /* ── 公开 API ──────────────────────────────── */
 
+// S1 边缘印记：返回本次请求命中的 Cloudflare 边缘节点（PoP IATA 代码），
+// 供前台页脚展示「Served from HKG · edge 23ms」。节点随访客位置变化，no-store。
+app.get("/api/edge", (c) => {
+  const cf = (c.req.raw as Request & { cf?: { colo?: string; country?: string; city?: string } }).cf;
+  c.header("Cache-Control", "no-store");
+  return c.json({
+    colo: typeof cf?.colo === "string" ? cf.colo : null,
+    country: typeof cf?.country === "string" ? cf.country : null,
+    city: typeof cf?.city === "string" ? cf.city : null,
+    ts: Date.now(),
+  });
+});
+
 // 获取文章列表（仅已发布）
 app.get("/api/posts", async (c) => {
   const db = c.get("db");

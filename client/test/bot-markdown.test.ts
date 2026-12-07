@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { renderBotMarkdown } from "../functions/_markdown";
+
+/* Bot 渲染器安全与行为基线：raw HTML 直通关闭、scheme 白名单、锚点与客户端一致 */
+
+describe("renderBotMarkdown 安全边界", () => {
+  it("丢弃块级与行内 raw HTML（脚本注入面归零）", () => {
+    const html = renderBotMarkdown('<script>alert("x")</script>\n\nHello <img src=x onerror=alert(1)> world');
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("onerror");
+    expect(html).not.toContain("<img");
+  });
+
+  it("行内标签丢弃后其内部文本保留", () => {
+    const html = renderBotMarkdown("按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 唤起搜索");
+    expect(html).not.toContain("<kbd");
+    expect(html).toContain("Ctrl");
+    expect(html).toContain("唤起搜索");
+  });
+
+  it("javascript: 链接降级为纯文本", () => {
+    const html = renderBotMarkdown("[点我](javascript:alert(1))");
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("<a");
+    expect(html).toContain("点我");
+  });
+
+  it("data: 图片降级为 alt 文本", () => {
+    const html = renderBotMarkdown("![封面](data:text/html;base64,PHNjcmlwdD4=)");
+    expect(html).not.toContain("data:");
+    expect(html).toContain("封面");
+  });
+
+  it("安全链接与图片正常输出", () => {
+    const html = renderBotMarkdown("[归档](/archive) ![logo](https://example.com/a.png)");
+    expect(html).toContain('<a href="/archive"');
+    expect(html).toContain('<img src="https://example.com/a.png" alt="logo"');
+  });
+
+  it("代码块内容转义且带 language 类", () => {
+    const html = renderBotMarkdown('```ts{1,3-5} title="app.ts"\nconst a = "<script>";\n```');
+    expect(html).toContain('class="language-ts"');
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).not.toContain("title=");
+  });
+});
+
+describe("renderBotMarkdown 渲染行为", () => {
+  it("标题锚点 id 与客户端 slugify 一致（中文保留）", () => {
+    const html = renderBotMarkdown("## 从零到七十星：Monolith 博客系统\n");
+    // 与 client/src/lib/markdown.ts 的 slugify 行为对齐
+    expect(html).toContain('id="从零到七十星monolith-博客系统"');
+    expect(html).toContain("<h2");
+  });
+
+  it("GFM 表格与列表走 marked 默认渲染", () => {
+    const html = renderBotMarkdown("| a | b |\n| --- | --- |\n| 1 | 2 |\n\n- one\n- two\n");
+    expect(html).toContain("<table>");
+    expect(html).toContain("<li>one</li>");
+  });
+
+  it("空输入返回空串", () => {
+    expect(renderBotMarkdown("")).toBe("");
+  });
+});
