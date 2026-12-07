@@ -64,7 +64,7 @@ Monolith 是一个面向个人创作者的全栈博客系统：前端运行在 C
 
 ### ⚡ 性能架构
 - **边缘原生** — Hono + Cloudflare Workers，无冷启动，全球 < 50ms
-- **存储适配** — 数据库 D1（一等公民，新功能仅保证此路径）/ Turso、PostgreSQL（冻结新功能，仅维护）；对象存储 R2 / S3 兼容 / imgbed 图床
+- **存储适配** — 数据库 D1（一等公民，新功能只在此路径开发与验证）/ Turso、PostgreSQL（仅维护：接口与 schema 变更仍保持同步，不再承接新功能）；对象存储 R2 / S3 兼容 / imgbed 图床
 - **轻量交付** — Pages 上传 2.2MB / 97 个文件（旧格式字体经 `.assetsignore` 裁剪），PWA 离线可用
 - **访客分析** — 内置 D1 轻量统计；Cloudflare 部署额外解锁 Analytics Engine 增强仪表板（UV/停留时长/浏览器/系统/分辨率/语言）
 
@@ -113,7 +113,7 @@ Monolith 是一个面向个人创作者的全栈博客系统：前端运行在 C
 
 ### 核心设计
 
-- **适配器模式** — `IDatabase` / `IObjectStorage` 统一接口，切换后端零侵入（2026-12 定位决议：Cloudflare D1 为唯一一等公民，Turso/PostgreSQL 进入仅维护状态）
+- **适配器模式** — `IDatabase` / `IObjectStorage` 统一接口，切换后端零侵入（2026-12 定位决议：Cloudflare D1 为唯一一等公民，Turso/PostgreSQL 进入仅维护状态——schema 与接口同步义务不变，新功能只在 D1 上开发与验证）
 - **配置分层** — 行为配置进 D1 settings（控制台管理）；Workers secret 只放凭据与基础设施拓扑
 - **Pages Functions 反向代理** — 前端域名直连 `/api/*`，规避 CORS 复杂度
 - **Drizzle ORM** — 所有 SQL 参数化，Schema 一处定义、三端同步

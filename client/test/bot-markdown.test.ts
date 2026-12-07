@@ -37,6 +37,23 @@ describe("renderBotMarkdown 安全边界", () => {
     expect(html).toContain('<img src="https://example.com/a.png" alt="logo"');
   });
 
+  it("含控制字符的 URL 整体拒绝（浏览器会剥离 tab/C0，绕过 scheme 判断）", () => {
+    const tabbed = renderBotMarkdown("[点我](java\tscript:alert(1))");
+    expect(tabbed).not.toContain("<a");
+    expect(tabbed).not.toContain("href=");
+
+    const leading = renderBotMarkdown("[点我](\u0001javascript:alert(1))");
+    expect(leading).not.toContain("<a");
+    expect(leading).not.toContain("href=");
+  });
+
+  it("代码块 info string 无法突破 class 属性注入标签", () => {
+    const html = renderBotMarkdown('```x"><img src=x onerror=alert(1)>\nconst a = 1;\n```');
+    expect(html).not.toContain("onerror");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("<pre><code");
+  });
+
   it("代码块内容转义且带 language 类", () => {
     const html = renderBotMarkdown('```ts{1,3-5} title="app.ts"\nconst a = "<script>";\n```');
     expect(html).toContain('class="language-ts"');

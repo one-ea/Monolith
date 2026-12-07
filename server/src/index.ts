@@ -100,9 +100,9 @@ app.use("*", async (c, next) => {
 });
 
 // 注入存储实例到上下文（每次请求创建 — 在边缘环境中是无状态的）
-// /api/health 不依赖数据库与对象存储；/cdn/* 仅依赖对象存储，避免无谓触发数据库初始化
+// /api/health 与 /api/edge 不依赖数据库与对象存储；/cdn/* 仅依赖对象存储，避免无谓触发数据库初始化
 app.use("*", async (c, next) => {
-  if (c.req.path === "/api/health") {
+  if (c.req.path === "/api/health" || c.req.path === "/api/edge") {
     await next();
     return;
   }

@@ -120,6 +120,9 @@ const markdownProxy: PagesFunction<Env> = async (context) => {
 
 const BACKEND_FETCH_HEADERS = { "User-Agent": "Monolith-Prerender/1.0", "X-Monolith-Prerender": "1" };
 
+// 首页索引的链接发现上限；归档页不设上限（否则超过上限的文章对不执行 JS 的爬虫不可发现）
+const HOME_INDEX_LIMIT = 200;
+
 function botHtmlResponse(html: string): Response {
   return new Response(html, {
     status: 200,
@@ -133,11 +136,20 @@ function botHtmlResponse(html: string): Response {
   });
 }
 
+/** 回退 SPA 并声明 Vary: User-Agent。
+    预渲染路径上的每一个回退都必须经过这里：同一 URL 存在 SPA / 预渲染两种响应，
+    缺少 Vary 的回退会让边缘缓存把其中一种混发给另一类 UA。 */
+async function spaFallback(context: PrerenderContext): Promise<Response> {
+  const spaRes = await context.next();
+  const varied = new Response(spaRes.body, spaRes);
+  appendVary(varied.headers, "User-Agent");
+  return varied;
+}
+
 /** 404 页返回真实 404 + noindex 消除 Soft-404 */
 async function notFoundResponse(context: PrerenderContext): Promise<Response> {
-  const fallback = await context.next();
+  const fallback = await spaFallback(context);
   const outHeaders = new Headers(fallback.headers);
-  appendVary(outHeaders, "User-Agent");
   outHeaders.set("X-Robots-Tag", "noindex, nofollow");
   outHeaders.set("Cache-Control", "no-store");
   return new Response(fallback.body, {
@@ -145,6 +157,14 @@ async function notFoundResponse(context: PrerenderContext): Promise<Response> {
     statusText: "Not Found",
     headers: outHeaders,
   });
+}
+
+/** 受保护内容（401 等）：回退 SPA 并标记 noindex */
+async function noIndexFallback(context: PrerenderContext): Promise<Response> {
+  const fallback = await spaFallback(context);
+  const outHeaders = new Headers(fallback.headers);
+  outHeaders.set("X-Robots-Tag", "noindex, nofollow");
+  return new Response(fallback.body, { status: fallback.status, statusText: fallback.statusText, headers: outHeaders });
 }
 
 async function fetchIndexHtml(context: PrerenderContext): Promise<string> {
@@ -179,27 +199,24 @@ function buildSiteContext(url: URL, settings: PublicSeoSettings): SiteContext {
 }
 
 function renderHeadInto(html: string, head: string): string {
-  return html.replace("</head>", `    ${head}\n  </head>`);
+  return html.replace("</head>", () => `    ${head}\n  </head>`);
 }
 
 /** /posts/:slug — 完整文章正文 + 文章级 head */
 async function prerenderPost(context: PrerenderContext, url: URL, slug: string): Promise<Response> {
-  const [apiResult, settingsResult] = await Promise.allSettled([
+  // 独立 IO 并发：文章、公开设置、静态 index.html 互不依赖
+  const [apiResult, settingsResult, indexHtmlResult] = await Promise.allSettled([
     fetchBackend(context.env, url, `/api/posts/${slug}`, { headers: BACKEND_FETCH_HEADERS }),
     fetchBackend(context.env, url, "/api/settings/public", { headers: BACKEND_FETCH_HEADERS }),
+    fetchIndexHtml(context),
   ]);
-  if (apiResult.status === "rejected") return context.next();
+  if (apiResult.status === "rejected" || indexHtmlResult.status === "rejected") return spaFallback(context);
   const apiRes = apiResult.value;
 
   if (!apiRes.ok) {
     // 文章不存在或需要访问密码：不要把受保护内容渲染进 head/正文。
     if (apiRes.status === 404) return notFoundResponse(context);
-    // 401 等状态：回退 SPA 并标记 noindex
-    const fallback = await context.next();
-    const outHeaders = new Headers(fallback.headers);
-    appendVary(outHeaders, "User-Agent");
-    outHeaders.set("X-Robots-Tag", "noindex, nofollow");
-    return new Response(fallback.body, { status: fallback.status, statusText: fallback.statusText, headers: outHeaders });
+    return noIndexFallback(context);
   }
 
   const post = (await apiRes.json()) as {
@@ -250,23 +267,24 @@ async function prerenderPost(context: PrerenderContext, url: URL, slug: string):
     meta: metaParts.length > 0 ? escapeHtml(metaParts.join(" · ")) : undefined,
   });
 
-  let html = stripDefaultSeoTags(await fetchIndexHtml(context));
+  let html = stripDefaultSeoTags(indexHtmlResult.value);
   html = renderHeadInto(html, `${renderSeoHead(renderDoc)}\n    ${renderJsonLdScript(renderDoc)}`);
   const injected = injectRootHtml(html, body);
-  if (!injected) return context.next();
+  if (!injected) return spaFallback(context);
   return botHtmlResponse(injected);
 }
 
 /** /page/:slug — 独立页正文 + page 级 head */
 async function prerenderPage(context: PrerenderContext, url: URL, slug: string): Promise<Response> {
-  const [apiResult, settings] = await Promise.all([
+  // 独立 IO 并发：页面内容、公开设置、静态 index.html 互不依赖
+  const [apiRes, settings, indexHtml] = await Promise.all([
     fetchBackend(context.env, url, `/api/pages/${slug}`, { headers: BACKEND_FETCH_HEADERS }),
     fetchPublicSettings(context.env, url),
+    fetchIndexHtml(context),
   ]);
-  const apiRes = apiResult;
   if (!apiRes.ok) {
     if (apiRes.status === 404) return notFoundResponse(context);
-    return context.next();
+    return spaFallback(context);
   }
 
   const page = (await apiRes.json()) as {
@@ -300,26 +318,31 @@ async function prerenderPage(context: PrerenderContext, url: URL, slug: string):
     meta: date ? escapeHtml(date) : undefined,
   });
 
-  let html = stripDefaultSeoTags(await fetchIndexHtml(context));
+  let html = stripDefaultSeoTags(indexHtml);
   html = renderHeadInto(html, `${renderSeoHead(doc)}\n    ${renderJsonLdScript(doc)}`);
   const injected = injectRootHtml(html, body);
-  if (!injected) return context.next();
+  if (!injected) return spaFallback(context);
   return botHtmlResponse(injected);
 }
 
 /** / 与 /archive — 索引型正文：站内文章链接的发现入口 */
 async function prerenderIndex(context: PrerenderContext, url: URL, pathname: string): Promise<Response> {
   const isArchive = pathname === "/archive";
-  const postsRes = await fetchBackend(context.env, url, "/api/posts", { headers: BACKEND_FETCH_HEADERS });
-  if (!postsRes.ok) return context.next();
+  // 独立 IO 并发：文章列表、归档页所需的公开设置、静态 index.html 互不依赖
+  const [postsRes, settings, indexHtml] = await Promise.all([
+    fetchBackend(context.env, url, "/api/posts", { headers: BACKEND_FETCH_HEADERS }),
+    isArchive ? fetchPublicSettings(context.env, url) : Promise.resolve({} as PublicSeoSettings),
+    fetchIndexHtml(context),
+  ]);
+  if (!postsRes.ok) return spaFallback(context);
   const posts = (await postsRes.json()) as PrerenderPostItem[];
-  if (!Array.isArray(posts)) return context.next();
+  if (!Array.isArray(posts)) return spaFallback(context);
 
-  const body = buildPostIndexBody(isArchive ? "归档" : "最新文章", posts);
+  // 归档页列出全部文章：它是超过首页上限后唯一的站内发现入口
+  const body = buildPostIndexBody(isArchive ? "归档" : "最新文章", posts, isArchive ? posts.length : HOME_INDEX_LIMIT);
 
-  let html = await fetchIndexHtml(context);
+  let html = indexHtml;
   if (isArchive) {
-    const settings = await fetchPublicSettings(context.env, url);
     const siteTitle = settings.site_title?.trim() || "Monolith";
     const doc = buildPageDocument({
       path: "/archive",
@@ -338,7 +361,7 @@ async function prerenderIndex(context: PrerenderContext, url: URL, pathname: str
   // 首页保留静态默认 head（含站点级 og 标签），只注入正文
 
   const injected = injectRootHtml(html, body);
-  if (!injected) return context.next();
+  if (!injected) return spaFallback(context);
   return botHtmlResponse(injected);
 }
 
@@ -356,19 +379,15 @@ const prerender: PagesFunction<Env> = async (context) => {
     return context.next();
   }
 
-  // 检测 User-Agent 是否为爬虫
+  // 普通访客 → 直接返回 SPA；Vary: User-Agent 避免边缘把 SPA/预渲染混用缓存
   const ua = request.headers.get("user-agent") || "";
   if (!BOT_UA_REGEX.test(ua)) {
-    // 普通用户 → 直接返回 SPA，并声明 Vary: User-Agent 避免边缘把 SPA/预渲染混用缓存
-    const spaRes = await context.next();
-    const varied = new Response(spaRes.body, spaRes);
-    appendVary(varied.headers, "User-Agent");
-    return varied;
+    return spaFallback(context);
   }
 
   // 爬虫请求 → 从后端获取数据并渲染完整 head + 正文
   if (!hasBackend(context.env)) {
-    return context.next();
+    return spaFallback(context);
   }
 
   try {
@@ -377,7 +396,7 @@ const prerender: PagesFunction<Env> = async (context) => {
     return await prerenderIndex(context, url, pathname);
   } catch {
     // 后端请求失败，回退到 SPA
-    return context.next();
+    return spaFallback(context);
   }
 };
 

@@ -17,11 +17,12 @@ export function stripDefaultSeoTags(html: string): string {
 
 const ROOT_DIV_RE = /<div id="root"[^>]*><\/div>/;
 
-/** 把预渲染正文注入 index.html 的 #root 容器；找不到容器时返回 null（调用方回退 SPA） */
+/** 把预渲染正文注入 index.html 的 #root 容器；找不到容器时返回 null（调用方回退 SPA）。
+    两层 replace 都用回调形式：正文里的 `$$x$$`、`$&` 等若走字符串替换会被当成替换模式吃掉 */
 export function injectRootHtml(html: string, rootHtml: string): string | null {
   if (!ROOT_DIV_RE.test(html)) return null;
   return html.replace(ROOT_DIV_RE, (match: string) =>
-    match.replace(/<\/div>$/, `${rootHtml}</div>`),
+    match.replace(/<\/div>$/, () => `${rootHtml}</div>`),
   );
 }
 

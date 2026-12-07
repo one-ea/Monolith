@@ -45,25 +45,39 @@ function slugifyHeading(text: string): string {
     .replace(/^-|-$/g, "");
 }
 
+/** URL 含 C0 控制字符或 DEL 时拒绝：浏览器解析 URL 时会静默剥离这些字符，
+    `java\tscript:` 之类会被还原成 javascript: scheme，必须在 scheme 判断前拦截。
+    用字符码而非 \x00-\x1F 正则，避免触发 no-control-regex 规则。 */
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /** 链接与图片 scheme 白名单：http(s)/mailto 显式放行，无 scheme 的相对路径与锚点放行，其余拒绝 */
 function isSafeBotUrl(href: string): boolean {
   const value = href.trim();
-  if (!value) return false;
+  if (!value || hasControlChars(value)) return false;
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) {
     return /^(https?|mailto):/i.test(value);
   }
   return true;
 }
 
-/** 从 lang 标识提取纯语言名：去掉行高亮 `{1,3-5}` 与 `title=…` 元信息（与客户端解析一致） */
+/** 从 lang 标识提取纯语言名：去掉行高亮 `{1,3-5}` 与 `title=…` 元信息（与客户端解析一致），
+    再收敛到 `[a-z0-9+#._-]`：info string 来自作者原文，直接拼进 class 属性会留下注入面 */
 function extractPureLang(lang?: string): string {
   if (!lang) return "";
-  return lang
+  const firstToken = lang
     .replace(/\{[\d,\s-]+\}/, "")
     .replace(/title=["'][^"']+["']/, "")
     .replace(/title=[\w./-]+/, "")
     .trim()
-    .toLowerCase();
+    .toLowerCase()
+    .split(/\s+/)[0] || "";
+  return firstToken.replace(/[^a-z0-9+#._-]/g, "");
 }
 
 const renderer: RendererObject = {
@@ -95,7 +109,7 @@ const renderer: RendererObject = {
   code({ text, lang, escaped }: Tokens.Code) {
     const body = escaped ? text : escapeHtml(text);
     const pureLang = extractPureLang(lang);
-    return `<pre><code${pureLang ? ` class="language-${pureLang}"` : ""}>${body}</code></pre>`;
+    return `<pre><code${pureLang ? ` class="language-${escapeHtml(pureLang)}"` : ""}>${body}</code></pre>`;
   },
 };
 

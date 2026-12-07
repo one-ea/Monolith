@@ -46,6 +46,11 @@ describe("injectRootHtml", () => {
   it("找不到 #root 容器时返回 null（调用方回退 SPA）", () => {
     expect(injectRootHtml("<html><body>no marker</body></html>", "<p>x</p>")).toBeNull();
   });
+
+  it("正文里的 `$` 替换模式字符原样保留（公式 $$x$$、$& 不被吞掉）", () => {
+    const out = injectRootHtml(INDEX_HTML, "<p>公式 $$E=mc^2$$ 与 $& $1 原样</p>");
+    expect(out).toContain("<p>公式 $$E=mc^2$$ 与 $& $1 原样</p></div>");
+  });
 });
 
 describe("buildPostIndexBody", () => {
