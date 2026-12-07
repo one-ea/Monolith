@@ -19,9 +19,7 @@
     { "type": "test", "section": "🧪 Tests", "hidden": true }
   ],
   "packages": {
-    ".": {
-      "package-name": "monolith",
-      "extra-files": [
+    ".": {      "extra-files": [
         {
           "type": "json",
           "path": "client/package.json",
