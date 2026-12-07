@@ -62,7 +62,7 @@ export function UnlockGate({ slug, seriesSlug, locks, onUnlocked, title = "受�
           </span>
           <div>
             <h1 className="font-heading text-[20px] font-semibold tracking-[-0.02em] text-foreground sm:text-[24px]">{title}</h1>
-            <p className="mt-[2px] text-[12px] text-muted-foreground/55">
+            <p className="mt-[2px] text-[12px] text-muted-foreground">
               {remaining > 1 ? `这篇文章需要 ${remaining} 个密码` : "这篇文章需要密码才能阅读"}
             </p>
           </div>
@@ -79,7 +79,7 @@ export function UnlockGate({ slug, seriesSlug, locks, onUnlocked, title = "受�
             autoComplete="current-password"
             autoFocus
             disabled={submitting}
-            className="h-[40px] min-w-0 flex-1 rounded-md border border-border/25 bg-background/40 px-[12px] text-[14px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground/25 disabled:opacity-50"
+            className="h-[40px] min-w-0 flex-1 rounded-md border border-border/25 bg-background/40 px-[12px] text-[14px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25 disabled:opacity-50"
           />
           <button
             type="submit"
@@ -97,7 +97,7 @@ export function UnlockGate({ slug, seriesSlug, locks, onUnlocked, title = "受�
           </p>
         )}
 
-        <p className="mt-[16px] text-[11px] leading-[1.6] text-muted-foreground/40">
+        <p className="mt-[16px] text-[11px] leading-[1.6] text-muted-foreground">
           密码只发送到本站后端验证，不会写入 URL 或本地存储。
         </p>
       </div>

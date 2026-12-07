@@ -1,10 +1,13 @@
 import { buildPageDocument, parseImageSize, renderJsonLdScript, renderSeoHead, resolveOgImage, stripMarkdown, type ImageSize, type SiteContext } from "@monolith/seo-core";
 import { fetchBackend, hasBackend, type ApiEnv } from "./_shared";
+import { buildArticleBody, buildPostIndexBody, injectRootHtml, stripDefaultSeoTags, type PrerenderPostItem } from "./_prerender";
+import { escapeHtml } from "./_markdown";
 
 // Cloudflare Pages Function — 爬虫预渲染中间件
-// 拦截社交平台/搜索引擎爬虫，返回带完整 SEO head 的文章 HTML；
-// head 内容由 @monolith/seo-core 统一生成（与 SPA 的 SeoHead 同一数据源）
-// 普通用户请求不受影响，直接返回 SPA
+// 拦截社交平台/搜索引擎/AI 抓取器，返回带完整 SEO head 与真实正文的 HTML；
+// head 由 @monolith/seo-core 统一生成（与 SPA 的 SeoHead 同一数据源），
+// 正文由 _prerender 纯函数构建并注入 #root（_markdown 提供无 DOM 的净化渲染）。
+// 普通用户请求不受影响，直接返回 SPA（React 挂载时自然替换预渲染内容）。
 
 const BOT_UA_REGEX =
   /bot|crawl|spider|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Discordbot|Embedly|Quora Link Preview|Showyoubot|outbrain|pinterest|vkShare|W3C_Validator|baiduspider|yandex|sogou|360Spider|MicroMessenger|QQ\/|Weibo|DingTalk|Feishu|Lark|Bytespider|Applebot|BingPreview|GPTBot|OAI-SearchBot|ClaudeBot|PerplexityBot|Google-Extended/i;
@@ -21,6 +24,8 @@ interface PublicSeoSettings {
   author_name?: string;
   author_avatar?: string;
 }
+
+type PrerenderContext = Parameters<PagesFunction<Env>>[0];
 
 const appendVary = (headers: Headers, token: string) => {
   const existing = headers.get("Vary");
@@ -44,15 +49,6 @@ const withHsts: PagesFunction<Env> = async (context) => {
   secured.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
   return secured;
 };
-
-/** 清掉 index.html 里的默认 SEO 标签（title / description / canonical / og:* / twitter:*），
-    由统一渲染器输出的完整片段替换；正则按标签类别匹配，不与具体值耦合 */
-function stripDefaultSeoTags(html: string): string {
-  return html
-    .replace(/<title>[^<]*<\/title>\s*/i, "")
-    .replace(/<meta\s+(?:property|name)=["'](?:og:[^"']+|twitter:[^"']+|description)["']\s+content=[^>]*>\s*/gi, "")
-    .replace(/<link\s+rel=["']canonical["']\s+href=[^>]*>\s*/gi, "");
-}
 
 // —— og:image 尺寸探测：只读文件头前 256KB（JPEG SOF 几乎总在头部），1 小时缓存，2 秒超时 ——
 const ogImageSizeCache = new Map<string, { size: ImageSize; expires: number }>();
@@ -120,140 +116,291 @@ const markdownProxy: PagesFunction<Env> = async (context) => {
   });
 };
 
+/* ═══════════ 预渲染：head + 真实正文 ═══════════ */
+
+const BACKEND_FETCH_HEADERS = { "User-Agent": "Monolith-Prerender/1.0", "X-Monolith-Prerender": "1" };
+
+// 首页索引的链接发现上限；归档页不设上限（否则超过上限的文章对不执行 JS 的爬虫不可发现）
+const HOME_INDEX_LIMIT = 200;
+
+function botHtmlResponse(html: string): Response {
+  return new Response(html, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      // 10 分钟窗口：内容编辑后爬虫侧最长延迟一档刷新，避免 24h 陈旧正文
+      "Cache-Control": "public, max-age=600, s-maxage=600",
+      "X-Robots-Tag": "index, follow",
+      "Vary": "User-Agent",
+    },
+  });
+}
+
+/** 回退 SPA 并声明 Vary: User-Agent。
+    预渲染路径上的每一个回退都必须经过这里：同一 URL 存在 SPA / 预渲染两种响应，
+    缺少 Vary 的回退会让边缘缓存把其中一种混发给另一类 UA。 */
+async function spaFallback(context: PrerenderContext): Promise<Response> {
+  const spaRes = await context.next();
+  const varied = new Response(spaRes.body, spaRes);
+  appendVary(varied.headers, "User-Agent");
+  return varied;
+}
+
+/** 404 页返回真实 404 + noindex 消除 Soft-404 */
+async function notFoundResponse(context: PrerenderContext): Promise<Response> {
+  const fallback = await spaFallback(context);
+  const outHeaders = new Headers(fallback.headers);
+  outHeaders.set("X-Robots-Tag", "noindex, nofollow");
+  outHeaders.set("Cache-Control", "no-store");
+  return new Response(fallback.body, {
+    status: 404,
+    statusText: "Not Found",
+    headers: outHeaders,
+  });
+}
+
+/** 受保护内容（401 等）：回退 SPA 并标记 noindex */
+async function noIndexFallback(context: PrerenderContext): Promise<Response> {
+  const fallback = await spaFallback(context);
+  const outHeaders = new Headers(fallback.headers);
+  outHeaders.set("X-Robots-Tag", "noindex, nofollow");
+  return new Response(fallback.body, { status: fallback.status, statusText: fallback.statusText, headers: outHeaders });
+}
+
+async function fetchIndexHtml(context: PrerenderContext): Promise<string> {
+  // 获取原始 index.html（用根路径请求静态资源）
+  const indexUrl = new URL("/", context.request.url);
+  const assetRes = await context.env.ASSETS.fetch(new Request(indexUrl.toString()));
+  return await assetRes.text();
+}
+
+async function fetchPublicSettings(env: Env, url: URL): Promise<PublicSeoSettings> {
+  try {
+    const res = await fetchBackend(env, url, "/api/settings/public", { headers: BACKEND_FETCH_HEADERS });
+    return res.ok ? (await res.json()) as PublicSeoSettings : {};
+  } catch {
+    return {};
+  }
+}
+
+function buildSiteContext(url: URL, settings: PublicSeoSettings): SiteContext {
+  const siteTitle = settings.site_title?.trim() || "Monolith";
+  return {
+    origin: url.origin,
+    title: siteTitle,
+    description: settings.site_description?.trim() || "",
+    author: {
+      name: settings.author_name?.trim() || siteTitle,
+      ...(settings.author_avatar?.trim() ? { avatar: settings.author_avatar.trim() } : {}),
+    },
+    ...(settings.site_og_image?.trim() ? { ogImageDefault: settings.site_og_image.trim() } : {}),
+    locale: "zh-CN",
+  };
+}
+
+function renderHeadInto(html: string, head: string): string {
+  return html.replace("</head>", () => `    ${head}\n  </head>`);
+}
+
+/** /posts/:slug — 完整文章正文 + 文章级 head */
+async function prerenderPost(context: PrerenderContext, url: URL, slug: string): Promise<Response> {
+  // 独立 IO 并发：文章、公开设置、静态 index.html 互不依赖
+  const [apiResult, settingsResult, indexHtmlResult] = await Promise.allSettled([
+    fetchBackend(context.env, url, `/api/posts/${slug}`, { headers: BACKEND_FETCH_HEADERS }),
+    fetchBackend(context.env, url, "/api/settings/public", { headers: BACKEND_FETCH_HEADERS }),
+    fetchIndexHtml(context),
+  ]);
+  if (apiResult.status === "rejected" || indexHtmlResult.status === "rejected") return spaFallback(context);
+  const apiRes = apiResult.value;
+
+  if (!apiRes.ok) {
+    // 文章不存在：真实 404 + noindex，消除 Soft-404。
+    if (apiRes.status === 404) return notFoundResponse(context);
+    // 需要访问密码（401）：不要把受保护内容渲染进 head/正文，并标记 noindex。
+    if (apiRes.status === 401) return noIndexFallback(context);
+    // 其余（429 / 5xx 等临时故障）：普通 SPA 回退，不带任何收录指令，
+    // 否则一次后端抖动就会让搜索引擎把公开文章移出索引。
+    return spaFallback(context);
+  }
+
+  const post = (await apiRes.json()) as {
+    title: string;
+    excerpt: string;
+    content: string;
+    slug: string;
+    tags: string[];
+    createdAt: string;
+    updatedAt: string;
+    coverImage?: string | null;
+  };
+  const settings: PublicSeoSettings = settingsResult.status === "fulfilled" && settingsResult.value.ok
+    ? await settingsResult.value.json()
+    : {};
+
+  const site = buildSiteContext(url, settings);
+
+  // 描述：摘要优先，回退正文剥离 Markdown 标记后的前 160 字
+  const description = post.excerpt?.trim() || stripMarkdown(post.content || "").slice(0, 160);
+
+  const doc = buildPageDocument({
+    path: `/posts/${post.slug}`,
+    title: post.title,
+    type: "article",
+    description: description || null,
+    contentMarkdown: post.content,
+    coverImage: post.coverImage ?? null,
+    publishedAt: post.createdAt,
+    modifiedAt: post.updatedAt || null,
+    tags: post.tags,
+    breadcrumbs: [
+      { name: "首页", url: "/" },
+      { name: post.title, url: `/posts/${post.slug}` },
+    ],
+    site,
+  });
+
+  // 探测最终 og:image 的真实尺寸（缓存 + 超时兜底，失败则省略尺寸 meta）
+  const imageSize = await probeImageSize(resolveOgImage(doc));
+  const renderDoc = imageSize ? { ...doc, ogImageSize: imageSize } : doc;
+
+  const metaParts = [post.createdAt?.slice(0, 10)].filter(Boolean) as string[];
+  if (settings.author_name?.trim()) metaParts.push(settings.author_name.trim());
+  const body = buildArticleBody({
+    title: post.title,
+    content: post.content || "",
+    meta: metaParts.length > 0 ? escapeHtml(metaParts.join(" · ")) : undefined,
+  });
+
+  let html = stripDefaultSeoTags(indexHtmlResult.value);
+  html = renderHeadInto(html, `${renderSeoHead(renderDoc)}\n    ${renderJsonLdScript(renderDoc)}`);
+  const injected = injectRootHtml(html, body);
+  if (!injected) return spaFallback(context);
+  return botHtmlResponse(injected);
+}
+
+/** /page/:slug — 独立页正文 + page 级 head */
+async function prerenderPage(context: PrerenderContext, url: URL, slug: string): Promise<Response> {
+  // 独立 IO 并发：页面内容、公开设置、静态 index.html 互不依赖
+  const [apiRes, settings, indexHtml] = await Promise.all([
+    fetchBackend(context.env, url, `/api/pages/${slug}`, { headers: BACKEND_FETCH_HEADERS }),
+    fetchPublicSettings(context.env, url),
+    fetchIndexHtml(context),
+  ]);
+  if (!apiRes.ok) {
+    if (apiRes.status === 404) return notFoundResponse(context);
+    return spaFallback(context);
+  }
+
+  const page = (await apiRes.json()) as {
+    slug: string;
+    title: string;
+    content: string;
+    createdAt?: string;
+    updatedAt?: string;
+  };
+  const site = buildSiteContext(url, settings);
+  const description = stripMarkdown(page.content || "").slice(0, 160);
+
+  const doc = buildPageDocument({
+    path: `/page/${page.slug}`,
+    title: page.title,
+    type: "page",
+    description: description || null,
+    contentMarkdown: page.content,
+    modifiedAt: page.updatedAt || page.createdAt || null,
+    breadcrumbs: [
+      { name: "首页", url: "/" },
+      { name: page.title, url: `/page/${page.slug}` },
+    ],
+    site,
+  });
+
+  const date = (page.updatedAt || page.createdAt || "").slice(0, 10);
+  const body = buildArticleBody({
+    title: page.title,
+    content: page.content || "",
+    meta: date ? escapeHtml(date) : undefined,
+  });
+
+  let html = stripDefaultSeoTags(indexHtml);
+  html = renderHeadInto(html, `${renderSeoHead(doc)}\n    ${renderJsonLdScript(doc)}`);
+  const injected = injectRootHtml(html, body);
+  if (!injected) return spaFallback(context);
+  return botHtmlResponse(injected);
+}
+
+/** / 与 /archive — 索引型正文：站内文章链接的发现入口 */
+async function prerenderIndex(context: PrerenderContext, url: URL, pathname: string): Promise<Response> {
+  const isArchive = pathname === "/archive";
+  // 独立 IO 并发：文章列表、归档页所需的公开设置、静态 index.html 互不依赖
+  const [postsRes, settings, indexHtml] = await Promise.all([
+    fetchBackend(context.env, url, "/api/posts", { headers: BACKEND_FETCH_HEADERS }),
+    isArchive ? fetchPublicSettings(context.env, url) : Promise.resolve({} as PublicSeoSettings),
+    fetchIndexHtml(context),
+  ]);
+  if (!postsRes.ok) return spaFallback(context);
+  const posts = (await postsRes.json()) as PrerenderPostItem[];
+  if (!Array.isArray(posts)) return spaFallback(context);
+
+  // 归档页列出全部文章：它是超过首页上限后唯一的站内发现入口
+  const body = buildPostIndexBody(isArchive ? "归档" : "最新文章", posts, isArchive ? posts.length : HOME_INDEX_LIMIT);
+
+  let html = indexHtml;
+  if (isArchive) {
+    const siteTitle = settings.site_title?.trim() || "Monolith";
+    const doc = buildPageDocument({
+      path: "/archive",
+      title: `归档 · ${siteTitle}`,
+      type: "collection",
+      description: `共 ${posts.length} 篇已发布文章，按时间倒序排列。`,
+      breadcrumbs: [
+        { name: "首页", url: "/" },
+        { name: "归档", url: "/archive" },
+      ],
+      site: buildSiteContext(url, settings),
+    });
+    html = stripDefaultSeoTags(html);
+    html = renderHeadInto(html, `${renderSeoHead(doc)}\n    ${renderJsonLdScript(doc)}`);
+  }
+  // 首页保留静态默认 head（含站点级 og 标签），只注入正文
+
+  const injected = injectRootHtml(html, body);
+  if (!injected) return spaFallback(context);
+  return botHtmlResponse(injected);
+}
+
 const prerender: PagesFunction<Env> = async (context) => {
   const { request } = context;
   const url = new URL(request.url);
   const pathname = url.pathname;
 
-  // 仅处理文章页路径 /posts/:slug
+  // 预渲染覆盖的内容路由；其余路径直接放行
   const postMatch = pathname.match(/^\/posts\/([^/]+)$/);
-  if (!postMatch) {
+  const pageMatch = pathname.match(/^\/page\/([^/]+)$/);
+  const isArchive = pathname === "/archive";
+  const isHome = pathname === "/";
+  if (!postMatch && !pageMatch && !isArchive && !isHome) {
     return context.next();
   }
 
-  // 检测 User-Agent 是否为爬虫
+  // 普通访客 → 直接返回 SPA；Vary: User-Agent 避免边缘把 SPA/预渲染混用缓存
   const ua = request.headers.get("user-agent") || "";
   if (!BOT_UA_REGEX.test(ua)) {
-    // 普通用户 → 直接返回 SPA，并声明 Vary: User-Agent 避免边缘把 SPA/预渲染混用缓存
-    const spaRes = await context.next();
-    const varied = new Response(spaRes.body, spaRes);
-    appendVary(varied.headers, "User-Agent");
-    return varied;
+    return spaFallback(context);
   }
 
-  // 爬虫请求 → 从后端获取文章数据与公开站点设置
-  const slug = postMatch[1];
+  // 爬虫请求 → 从后端获取数据并渲染完整 head + 正文
   if (!hasBackend(context.env)) {
-    return context.next();
+    return spaFallback(context);
   }
 
   try {
-    const headers = { "User-Agent": "Monolith-Prerender/1.0", "X-Monolith-Prerender": "1" };
-    const [apiResult, settingsResult] = await Promise.allSettled([
-      fetchBackend(context.env, url, `/api/posts/${slug}`, { headers }),
-      fetchBackend(context.env, url, "/api/settings/public", { headers }),
-    ]);
-    if (apiResult.status === "rejected") return context.next();
-    const apiRes = apiResult.value;
-
-    if (!apiRes.ok) {
-      // 文章不存在或需要访问密码：不要把受保护内容渲染进 head。
-      // 404 时返回真实 404 + noindex 消除 Soft-404；401 时标记 noindex。
-      const fallback = await context.next();
-      const outHeaders = new Headers(fallback.headers);
-      appendVary(outHeaders, "User-Agent");
-      if (apiRes.status === 404) {
-        outHeaders.set("X-Robots-Tag", "noindex, nofollow");
-        outHeaders.set("Cache-Control", "no-store");
-        return new Response(fallback.body, {
-          status: 404,
-          statusText: "Not Found",
-          headers: outHeaders,
-        });
-      }
-      if (apiRes.status === 401) {
-        outHeaders.set("X-Robots-Tag", "noindex, nofollow");
-      }
-      return new Response(fallback.body, {
-        status: fallback.status,
-        statusText: fallback.statusText,
-        headers: outHeaders,
-      });
-    }
-
-    const post = (await apiRes.json()) as {
-      title: string;
-      excerpt: string;
-      content: string;
-      slug: string;
-      tags: string[];
-      createdAt: string;
-      updatedAt: string;
-      coverImage?: string | null;
-    };
-    const settings: PublicSeoSettings = settingsResult.status === "fulfilled" && settingsResult.value.ok
-      ? await settingsResult.value.json()
-      : {};
-
-    const siteTitle = settings.site_title?.trim() || "Monolith";
-    const site: SiteContext = {
-      origin: url.origin,
-      title: siteTitle,
-      description: settings.site_description?.trim() || "",
-      author: {
-        name: settings.author_name?.trim() || siteTitle,
-        ...(settings.author_avatar?.trim() ? { avatar: settings.author_avatar.trim() } : {}),
-      },
-      ...(settings.site_og_image?.trim() ? { ogImageDefault: settings.site_og_image.trim() } : {}),
-      locale: "zh-CN",
-    };
-
-    // 描述：摘要优先，回退正文剥离 Markdown 标记后的前 160 字
-    const description = post.excerpt?.trim() || stripMarkdown(post.content || "").slice(0, 160);
-
-    const doc = buildPageDocument({
-      path: `/posts/${post.slug}`,
-      title: post.title,
-      type: "article",
-      description: description || null,
-      contentMarkdown: post.content,
-      coverImage: post.coverImage ?? null,
-      publishedAt: post.createdAt,
-      modifiedAt: post.updatedAt || null,
-      tags: post.tags,
-      breadcrumbs: [
-        { name: "首页", url: "/" },
-        { name: post.title, url: `/posts/${post.slug}` },
-      ],
-      site,
-    });
-
-    // 探测最终 og:image 的真实尺寸（缓存 + 超时兜底，失败则省略尺寸 meta）
-    const imageSize = await probeImageSize(resolveOgImage(doc));
-    const renderDoc = imageSize ? { ...doc, ogImageSize: imageSize } : doc;
-
-    // 获取原始 index.html（用根路径请求静态资源），替换默认 SEO 标签后注入统一渲染结果
-    const indexUrl = new URL("/", request.url);
-    const assetRes = await context.env.ASSETS.fetch(new Request(indexUrl.toString()));
-    let html = await assetRes.text();
-
-    html = stripDefaultSeoTags(html);
-    const head = `${renderSeoHead(renderDoc)}\n    ${renderJsonLdScript(renderDoc)}`;
-    html = html.replace("</head>", `    ${head}\n  </head>`);
-
-    return new Response(html, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        // 10 分钟窗口：文章编辑后爬虫侧最长延迟一档刷新，避免 24h 陈旧 head
-        "Cache-Control": "public, max-age=600, s-maxage=600",
-        "X-Robots-Tag": "index, follow",
-        "Vary": "User-Agent",
-      },
-    });
+    if (postMatch) return await prerenderPost(context, url, postMatch[1]);
+    if (pageMatch) return await prerenderPage(context, url, pageMatch[1]);
+    return await prerenderIndex(context, url, pathname);
   } catch {
     // 后端请求失败，回退到 SPA
-    return context.next();
+    return spaFallback(context);
   }
 };
 

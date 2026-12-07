@@ -63,7 +63,7 @@ function CommentForm({ slug, parent, isAdminLoggedIn, onSubmitted, onCancel }: C
     }
   };
 
-  const inputClass = "w-full rounded-md border border-border/40 bg-card/20 px-[12px] py-[8px] text-[14px] text-foreground placeholder:text-muted-foreground/40 outline-none transition-all duration-200 focus:border-foreground/35 focus:ring-1 focus:ring-foreground/12";
+  const inputClass = "w-full rounded-md border border-border/40 bg-card/20 px-[12px] py-[8px] text-[14px] text-foreground placeholder:text-muted-foreground outline-none transition-all duration-200 focus:border-foreground/35 focus:ring-1 focus:ring-foreground/12";
   return (
     <form onSubmit={handleSubmit} className="space-y-[12px]">
       {isAdminLoggedIn ? (
@@ -71,23 +71,23 @@ function CommentForm({ slug, parent, isAdminLoggedIn, onSubmitted, onCancel }: C
           <span>已验证博主身份 · {parent ? `回复 ${parent.authorName}` : "发表评论"}</span>
         </div>
       ) : (
-        parent && <p className="text-[12px] text-muted-foreground/60">回复 {parent.authorName} · 审核通过后公开</p>
+        parent && <p className="text-[12px] text-muted-foreground">回复 {parent.authorName} · 审核通过后公开</p>
       )}
       <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2">
         <div>
-          <label htmlFor={`comment-name${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground/60">昵称 <span className="text-red-400">*</span></label>
+          <label htmlFor={`comment-name${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground">昵称 <span className="text-red-400">*</span></label>
           <input id={`comment-name${fieldSuffix}`} type="text" value={authorName} onChange={(event) => setAuthorName(event.target.value)} placeholder={isAdminLoggedIn ? "博主" : "你的昵称"} className={inputClass} maxLength={50} required={!isAdminLoggedIn} />
         </div>
         <div>
-          <label htmlFor={`comment-email${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground/60">邮箱 <span className="text-muted-foreground/30">{isAdminLoggedIn ? "（博主身份已绑定系统邮箱）" : "（可选，用于回复通知，不公开）"}</span></label>
+          <label htmlFor={`comment-email${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground">邮箱 <span className="text-muted-foreground">{isAdminLoggedIn ? "（博主身份已绑定系统邮箱）" : "（可选，用于回复通知，不公开）"}</span></label>
           <input id={`comment-email${fieldSuffix}`} type="email" value={authorEmail} onChange={(event) => setAuthorEmail(event.target.value)} placeholder={isAdminLoggedIn ? "使用系统管理员邮箱" : "name@example.com"} disabled={isAdminLoggedIn} className={`${inputClass} ${isAdminLoggedIn ? "opacity-50 cursor-not-allowed" : ""}`} maxLength={100} />
         </div>
       </div>
       <input type="text" name="_hp" style={{ display: "none" }} tabIndex={-1} autoComplete="off" />
       <div>
-        <label htmlFor={`comment-content${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground/60">{parent ? "回复" : "评论"} <span className="text-red-400">*</span></label>
+        <label htmlFor={`comment-content${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground">{parent ? "回复" : "评论"} <span className="text-red-400">*</span></label>
         <textarea id={`comment-content${fieldSuffix}`} value={content} onChange={(event) => setContent(event.target.value)} placeholder={parent ? `回复 ${parent.authorName}...` : "写下你的想法..."} className={`${inputClass} min-h-[100px] resize-y`} maxLength={2000} required />
-        <div className="mt-[4px] text-right text-[11px] text-muted-foreground/30">{content.length}/2000</div>
+        <div className="mt-[4px] text-right text-[11px] text-muted-foreground">{content.length}/2000</div>
       </div>
       {message && <div className={`rounded-md border px-[12px] py-[8px] text-[13px] ${message.type === "success" ? "border-foreground/12 bg-foreground/[0.06] text-foreground/82" : "border-red-500/20 bg-red-500/10 text-red-400"}`}>{message.text}</div>}
       <div className="flex items-center gap-[8px]">
@@ -116,10 +116,10 @@ function CommentItem({ node, slug, depth, replyingTo, setReplyingTo, isAdminLogg
                 博主
               </span>
             )}
-            <span className="text-[12px] text-muted-foreground/50">{formatSiteDate(comment.createdAt, dateSettings)}</span>
+            <span className="text-[12px] text-muted-foreground">{formatSiteDate(comment.createdAt, dateSettings)}</span>
           </div>
-          <p className="whitespace-pre-wrap break-words text-[14px] leading-[1.7] text-muted-foreground/80">{comment.content}</p>
-          <button type="button" onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)} className="mt-[6px] inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-[4px] text-[12px] text-muted-foreground/55 hover:text-foreground" aria-expanded={replyingTo === comment.id}><Reply className="h-[13px] w-[13px]" />回复</button>
+          <p className="whitespace-pre-wrap break-words text-[14px] leading-[1.7] text-muted-foreground">{comment.content}</p>
+          <button type="button" onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)} className="mt-[6px] inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-[4px] text-[12px] text-muted-foreground hover:text-foreground" aria-expanded={replyingTo === comment.id}><Reply className="h-[13px] w-[13px]" />回复</button>
           {replyingTo === comment.id && <div className="mt-[8px] rounded-md border border-border/25 bg-card/10 p-[12px]"><CommentForm slug={slug} parent={comment} isAdminLoggedIn={isAdminLoggedIn} onSubmitted={onSubmitted} onCancel={() => setReplyingTo(null)} /></div>}
         </div>
       </article>
@@ -147,13 +147,13 @@ export function CommentsSection({ slug }: { slug: string }) {
     <section className="mt-[40px] animate-fade-in delay-5">
       <div className="overflow-hidden rounded-md border border-border/32 bg-card/10 transition-all duration-300">
         <button onClick={() => setIsOpen(!isOpen)} className="flex min-h-[56px] w-full items-center justify-between bg-transparent p-[16px] text-left transition-colors hover:bg-card/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:px-[20px]" title={isOpen ? "收起评论区" : "展开评论区"} aria-expanded={isOpen}>
-          <div className="flex items-center gap-[8px]"><MessageCircle className="h-[18px] w-[18px] text-muted-foreground/60" /><h2 className="text-[16px] font-semibold text-foreground">评论区{!loading && comments.length > 0 && <span className="ml-[6px] text-[14px] font-normal text-muted-foreground/50">({comments.length})</span>}</h2></div>
-          <div className="flex items-center gap-[6px] text-[13px] text-muted-foreground/50">{isOpen ? <><span className="hidden sm:inline">收起评论</span><ChevronUp className="h-[16px] w-[16px]" /></> : <><span className="hidden sm:inline">{loading ? "加载中..." : comments.length > 0 ? "点击展开" : "留个言吧"}</span><ChevronDown className="h-[16px] w-[16px]" /></>}</div>
+          <div className="flex items-center gap-[8px]"><MessageCircle className="h-[18px] w-[18px] text-muted-foreground" /><h2 className="text-[16px] font-semibold text-foreground">评论区{!loading && comments.length > 0 && <span className="ml-[6px] text-[14px] font-normal text-muted-foreground">({comments.length})</span>}</h2></div>
+          <div className="flex items-center gap-[6px] text-[13px] text-muted-foreground">{isOpen ? <><span className="hidden sm:inline">收起评论</span><ChevronUp className="h-[16px] w-[16px]" /></> : <><span className="hidden sm:inline">{loading ? "加载中..." : comments.length > 0 ? "点击展开" : "留个言吧"}</span><ChevronDown className="h-[16px] w-[16px]" /></>}</div>
         </button>
         {isOpen && <div className="animate-fade-in-down border-t border-border/20 p-[16px] md:px-[20px] md:pb-[24px]">
-          {loading ? <div className="py-[20px] text-[13px] text-muted-foreground/40">加载中...</div> : comments.length > 0 ? <div>{forest.map((node) => <CommentItem key={node.comment.id} node={node} slug={slug} depth={0} replyingTo={replyingTo} setReplyingTo={setReplyingTo} isAdminLoggedIn={isAdminLoggedIn} onSubmitted={loadComments} />)}</div> : <div className="flex flex-col items-center justify-center py-[24px] text-center"><User className="mb-[8px] h-[32px] w-[32px] text-muted-foreground/20" /><p className="text-[14px] text-muted-foreground/40">还没有评论，来做第一个留言的人吧</p></div>}
+          {loading ? <div className="py-[20px] text-[13px] text-muted-foreground">加载中...</div> : comments.length > 0 ? <div>{forest.map((node) => <CommentItem key={node.comment.id} node={node} slug={slug} depth={0} replyingTo={replyingTo} setReplyingTo={setReplyingTo} isAdminLoggedIn={isAdminLoggedIn} onSubmitted={loadComments} />)}</div> : <div className="flex flex-col items-center justify-center py-[24px] text-center"><User className="mb-[8px] h-[32px] w-[32px] text-muted-foreground" /><p className="text-[14px] text-muted-foreground">还没有评论，来做第一个留言的人吧</p></div>}
           <Separator className="my-[24px] bg-border/20" />
-          <h3 className="mb-[12px] text-[14px] font-medium text-muted-foreground/60">发表评论</h3>
+          <h3 className="mb-[12px] text-[14px] font-medium text-muted-foreground">发表评论</h3>
           <CommentForm slug={slug} isAdminLoggedIn={isAdminLoggedIn} onSubmitted={loadComments} />
         </div>}
       </div>

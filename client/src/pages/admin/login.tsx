@@ -163,7 +163,7 @@ export function AdminLogin() {
             autoComplete="current-password"
             aria-label="管理员密码"
             autoFocus
-            className="h-[44px] w-full min-w-0 rounded-md border border-border/60 bg-background/50 px-[12px] pr-[48px] text-[14px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/40 focus:border-foreground/30"
+            className="h-[44px] w-full min-w-0 rounded-md border border-border/60 bg-background/50 px-[12px] pr-[48px] text-[14px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/30"
           />
           {turnstileRequired && (
             <div className="mx-[-8px] flex min-h-[65px] items-center justify-center" aria-label="人机验证">

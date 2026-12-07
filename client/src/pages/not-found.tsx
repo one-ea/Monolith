@@ -20,7 +20,7 @@ export function NotFoundPage() {
 
       {/* 404 数字 */}
       <div className="relative select-none">
-        <span className="text-[120px] sm:text-[160px] font-black tracking-[-0.05em] text-foreground/5 leading-none">
+        <span className="text-[120px] sm:text-[160px] font-black tracking-[-0.05em] text-foreground/75 leading-none">
           404
         </span>
         <div className="absolute inset-0 flex items-center justify-center">

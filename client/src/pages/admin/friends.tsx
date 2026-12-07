@@ -57,7 +57,7 @@ const STATUS_META: Record<FriendLinkStatus, { label: string; className: string }
   rejected: { label: "已拒绝", className: "border-red-400/20 text-red-500" },
 };
 
-const inputClass = "h-[36px] w-full rounded-md border border-border/25 bg-background/30 px-[10px] text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/30 focus:border-foreground/20";
+const inputClass = "h-[36px] w-full rounded-md border border-border/25 bg-background/30 px-[10px] text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/20";
 
 function toForm(link: FriendLink): FormState {
   return {
@@ -206,7 +206,7 @@ export function AdminFriends() {
       <div className="mb-[24px] flex flex-col gap-[12px] sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-[24px] font-semibold tracking-[-0.02em]">友链管理</h1>
-          <p className="mt-[4px] text-[13px] text-muted-foreground/40">审核申请、维护排序，并兼容旧社交链接</p>
+          <p className="mt-[4px] text-[13px] text-muted-foreground">审核申请、维护排序，并兼容旧社交链接</p>
         </div>
         <div className="flex flex-wrap items-center gap-[8px]">
           {message && (
@@ -218,7 +218,7 @@ export function AdminFriends() {
             type="button"
             onClick={importLegacy}
             disabled={saving}
-            className="inline-flex h-[34px] items-center gap-[6px] rounded-md border border-border/25 px-[12px] text-[12px] text-muted-foreground/70 transition-colors hover:bg-muted/40 hover:text-foreground disabled:opacity-50"
+            className="inline-flex h-[34px] items-center gap-[6px] rounded-md border border-border/25 px-[12px] text-[12px] text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground disabled:opacity-50"
           >
             <Download className="h-[13px] w-[13px]" />
             导入旧链接
@@ -247,11 +247,11 @@ export function AdminFriends() {
             >
               <div className="flex items-center gap-[8px]">
                 <span className="flex h-[30px] w-[30px] items-center justify-center rounded-md bg-foreground/[0.06]">
-                  <Icon className="h-[13px] w-[13px] text-muted-foreground/70" />
+                  <Icon className="h-[13px] w-[13px] text-muted-foreground" />
                 </span>
                 <span>
                   <span className="block text-[18px] font-semibold leading-none">{counts[item.key]}</span>
-                  <span className="mt-[2px] block text-[11px] text-muted-foreground/42">{item.label}</span>
+                  <span className="mt-[2px] block text-[11px] text-muted-foreground">{item.label}</span>
                 </span>
               </div>
             </button>
@@ -262,8 +262,8 @@ export function AdminFriends() {
       <div className="grid gap-[16px] lg:grid-cols-[1fr_360px]">
         <section className="rounded-md border border-border/25">
           <div className="flex items-center justify-between border-b border-border/15 px-[14px] py-[10px]">
-            <h2 className="text-[12px] font-medium text-muted-foreground/50">友链列表</h2>
-            <span className="text-[11px] text-muted-foreground/30">{filteredLinks.length} 条</span>
+            <h2 className="text-[12px] font-medium text-muted-foreground">友链列表</h2>
+            <span className="text-[11px] text-muted-foreground">{filteredLinks.length} 条</span>
           </div>
           {loading ? (
             <div className="space-y-[6px] p-[14px]">
@@ -272,7 +272,7 @@ export function AdminFriends() {
           ) : filteredLinks.length === 0 ? (
             <div className="py-[52px] text-center">
               <Link2 className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
-              <p className="text-[13px] text-muted-foreground/45">当前筛选下没有友链</p>
+              <p className="text-[13px] text-muted-foreground">当前筛选下没有友链</p>
             </div>
           ) : (
             <div className="divide-y divide-border/12">
@@ -287,10 +287,10 @@ export function AdminFriends() {
                           <Badge variant="outline" className={`h-[18px] rounded-[3px] px-[6px] text-[10px] font-normal ${STATUS_META[status].className}`}>
                             {STATUS_META[status].label}
                           </Badge>
-                          <span className="text-[10px] text-muted-foreground/30">{link.source === "submission" ? "申请" : link.source === "imported" ? "导入" : "手动"}</span>
+                          <span className="text-[10px] text-muted-foreground">{link.source === "submission" ? "申请" : link.source === "imported" ? "导入" : "手动"}</span>
                         </div>
-                        <p className="mt-[6px] line-clamp-2 text-[12px] leading-[1.6] text-muted-foreground/62">{link.description || "无简介"}</p>
-                        <div className="mt-[8px] flex flex-wrap items-center gap-x-[10px] gap-y-[4px] text-[11px] text-muted-foreground/32">
+                        <p className="mt-[6px] line-clamp-2 text-[12px] leading-[1.6] text-muted-foreground">{link.description || "无简介"}</p>
+                        <div className="mt-[8px] flex flex-wrap items-center gap-x-[10px] gap-y-[4px] text-[11px] text-muted-foreground">
                           <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-[260px] items-center gap-[4px] truncate hover:text-foreground/70">
                             <ExternalLink className="h-[10px] w-[10px] shrink-0" />
                             {link.url}
@@ -301,19 +301,19 @@ export function AdminFriends() {
                       </div>
                       <div className="flex shrink-0 items-center gap-[2px] md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
                         {status !== "approved" && (
-                          <button type="button" onClick={() => runAction(link.id, "approve")} disabled={processing === link.id} title="通过" className="rounded-md p-[7px] text-muted-foreground/35 transition-colors hover:bg-emerald-500/10 hover:text-emerald-500 disabled:opacity-40">
+                          <button type="button" onClick={() => runAction(link.id, "approve")} disabled={processing === link.id} title="通过" className="rounded-md p-[7px] text-muted-foreground transition-colors hover:bg-emerald-500/10 hover:text-emerald-500 disabled:opacity-40">
                             <Check className="h-[14px] w-[14px]" />
                           </button>
                         )}
                         {status !== "rejected" && (
-                          <button type="button" onClick={() => runAction(link.id, "reject")} disabled={processing === link.id} title="拒绝" className="rounded-md p-[7px] text-muted-foreground/35 transition-colors hover:bg-amber-500/10 hover:text-amber-500 disabled:opacity-40">
+                          <button type="button" onClick={() => runAction(link.id, "reject")} disabled={processing === link.id} title="拒绝" className="rounded-md p-[7px] text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-500 disabled:opacity-40">
                             <X className="h-[14px] w-[14px]" />
                           </button>
                         )}
-                        <button type="button" onClick={() => setForm(toForm(link))} title="编辑" className="rounded-md p-[7px] text-muted-foreground/35 transition-colors hover:bg-muted/50 hover:text-foreground">
+                        <button type="button" onClick={() => setForm(toForm(link))} title="编辑" className="rounded-md p-[7px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground">
                           <Edit3 className="h-[14px] w-[14px]" />
                         </button>
-                        <button type="button" onClick={() => runAction(link.id, "delete")} disabled={processing === link.id} title="删除" className="rounded-md p-[7px] text-muted-foreground/35 transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-40">
+                        <button type="button" onClick={() => runAction(link.id, "delete")} disabled={processing === link.id} title="删除" className="rounded-md p-[7px] text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-40">
                           <Trash2 className="h-[14px] w-[14px]" />
                         </button>
                       </div>
@@ -329,7 +329,7 @@ export function AdminFriends() {
           <div className="flex items-center justify-between border-b border-border/15 px-[14px] py-[10px]">
             <h2 className="text-[13px] font-medium">{form.id ? "编辑友链" : "新建友链"}</h2>
             {form.id && (
-              <button type="button" onClick={resetForm} className="rounded-md p-[6px] text-muted-foreground/40 hover:bg-muted/50 hover:text-foreground" title="清空">
+              <button type="button" onClick={resetForm} className="rounded-md p-[6px] text-muted-foreground hover:bg-muted/50 hover:text-foreground" title="清空">
                 <X className="h-[13px] w-[13px]" />
               </button>
             )}
@@ -341,7 +341,7 @@ export function AdminFriends() {
               value={form.description}
               onChange={(e) => updateField("description", e.target.value)}
               rows={4}
-              className="w-full resize-y rounded-md border border-border/25 bg-background/30 px-[10px] py-[10px] text-[13px] leading-[1.7] text-foreground outline-none transition-colors placeholder:text-muted-foreground/30 focus:border-foreground/20"
+              className="w-full resize-y rounded-md border border-border/25 bg-background/30 px-[10px] py-[10px] text-[13px] leading-[1.7] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/20"
               placeholder="简介"
             />
             <input value={form.avatarUrl} onChange={(e) => updateField("avatarUrl", e.target.value)} className={inputClass} placeholder="头像 URL" />

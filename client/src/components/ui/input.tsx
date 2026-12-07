@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
  * 圆角/边框强度随 data-theme 自动变化。
  */
 const inputVariants = cva(
-  "flex w-full min-w-0 rounded-lg border border-input bg-background/50 px-3 text-foreground text-sm shadow-xs outline-none transition-[border-color,background-color,box-shadow] duration-(--motion-fast) ease-(--ease-standard) placeholder:text-muted-foreground/60 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-[3px] aria-invalid:ring-error/25 focus-visible:border-focus-ring focus-visible:bg-background/80 focus-visible:ring-[3px] focus-visible:ring-focus-ring/35"
+  "flex w-full min-w-0 rounded-lg border border-input bg-background/50 px-3 text-foreground text-sm shadow-xs outline-none transition-[border-color,background-color,box-shadow] duration-(--motion-fast) ease-(--ease-standard) placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error aria-invalid:ring-[3px] aria-invalid:ring-error/25 focus-visible:border-focus-ring focus-visible:bg-background/80 focus-visible:ring-[3px] focus-visible:ring-focus-ring/35"
 )
 
 function Input({

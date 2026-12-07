@@ -9,13 +9,36 @@ type SearchResult = {
   slug: string;
   title: string;
   excerpt: string;
+  /** 正文命中摘要（全文搜索返回；未命中正文时缺省，回退 excerpt） */
+  snippet?: string;
   coverColor: string;
   createdAt: string;
   tags: string[];
 };
 
 const API_BASE = "";
-const SEARCH_SUGGESTIONS = ["边缘计算", "设计系统", "React", "Cloudflare"];
+
+/** 搜索建议取站内真实标签热度前 4，不再写死示例词；模块级缓存，整个会话只拉一次 */
+let suggestionsCache: string[] | null = null;
+async function loadSearchSuggestions(): Promise<string[]> {
+  if (suggestionsCache) return suggestionsCache;
+  try {
+    const res = await fetch(`${API_BASE}/api/posts`);
+    if (!res.ok) return [];
+    const posts = (await res.json()) as { tags?: string[] }[];
+    const counts = new Map<string, number>();
+    for (const post of posts) {
+      for (const tag of post.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    suggestionsCache = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([tag]) => tag);
+    return suggestionsCache;
+  } catch {
+    return [];
+  }
+}
 
 function findSelectedResult(results: SearchResult[], selectedIndex: number) {
   if (selectedIndex < 0) return undefined;
@@ -64,9 +87,22 @@ export function SearchOverlay() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [location] = useLocation();
+
+  // 首次打开时加载搜索建议（站内标签热度）
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void loadSearchSuggestions().then((list) => {
+      if (!cancelled) setSuggestions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   // 全局快捷键 Ctrl+K / ⌘K
   useEffect(() => {
@@ -187,7 +223,7 @@ export function SearchOverlay() {
           <input
             ref={inputRef}
             type="text"
-            placeholder="搜索文章标题、内容..."
+            placeholder="搜索标题、正文、标签…"
             value={query}
             onChange={(e) => handleInputChange(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -211,7 +247,7 @@ export function SearchOverlay() {
               <p className="text-[14px] text-foreground/82">未找到相关文章</p>
               <p className="mt-[4px] text-[12px] opacity-65">换一个主题词，或从常见方向继续探索。</p>
               <div className="mt-[14px] flex flex-wrap justify-center gap-[8px] px-[16px]">
-                {SEARCH_SUGGESTIONS.map((item) => (
+                {suggestions.map((item) => (
                   <button
                     key={item}
                     type="button"
@@ -246,11 +282,16 @@ export function SearchOverlay() {
                 <h4 className="text-[14px] font-medium text-foreground truncate">
                   {highlightText(result.title, query)}
                 </h4>
-                {result.excerpt && (
-                  <p className="text-[12px] text-muted-foreground mt-[4px] line-clamp-2">
+                {result.snippet ? (
+                  <p className="mt-[4px] line-clamp-2 text-[12px] text-muted-foreground">
+                    <span className="mr-[6px] inline-flex align-middle rounded-sm bg-muted/60 px-[5px] py-[1px] font-mono text-[10px] text-foreground-secondary">正文</span>
+                    {highlightText(result.snippet, query)}
+                  </p>
+                ) : result.excerpt ? (
+                  <p className="mt-[4px] line-clamp-2 text-[12px] text-muted-foreground">
                     {highlightText(result.excerpt, query)}
                   </p>
-                )}
+                ) : null}
                 {result.tags.length > 0 && (
                   <div className="flex gap-[6px] mt-[6px]">
                     {result.tags.slice(0, 3).map((tag) => (

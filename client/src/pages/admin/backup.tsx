@@ -77,7 +77,7 @@ type RestoreWizard = {
 
 type Toast = { text: string; type: "" | "success" | "error" };
 
-const inputClass = "h-[36px] w-full rounded-md border border-border/35 bg-background/30 px-[12px] text-[13px] text-foreground placeholder:text-muted-foreground/30 outline-none transition-colors focus:border-foreground/40 focus:ring-2 focus:ring-foreground/10";
+const inputClass = "h-[36px] w-full rounded-md border border-border/35 bg-background/30 px-[12px] text-[13px] text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-foreground/40 focus:ring-2 focus:ring-foreground/10";
 const buttonClass = "inline-flex min-h-[44px] items-center justify-center gap-[8px] rounded-md px-[14px] text-[13px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-foreground/20 disabled:pointer-events-none disabled:opacity-45";
 
 function formatSize(bytes: number): string {
@@ -407,9 +407,9 @@ export function AdminBackup() {
     <div className="mx-auto w-full max-w-[1160px] px-[16px] py-[24px] sm:px-[20px] sm:py-[32px]">
       <div className="mb-[20px] flex flex-col gap-[12px] border-b border-border/18 pb-[16px] lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="mb-[4px] text-[11px] font-medium text-muted-foreground/45">DATA SAFETY OPS</p>
+          <p className="mb-[4px] text-[11px] font-medium text-muted-foreground">DATA SAFETY OPS</p>
           <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-foreground">备份恢复</h1>
-          <p className="mt-[4px] max-w-[640px] text-[13px] leading-[1.7] text-muted-foreground/50">
+          <p className="mt-[4px] max-w-[640px] text-[13px] leading-[1.7] text-muted-foreground">
             先预检，再恢复。这里统一管理 R2、WebDAV、本地 JSON 和多平台迁移，降低误覆盖和配置丢失风险。
           </p>
         </div>
@@ -433,7 +433,7 @@ export function AdminBackup() {
             <CheckCircle2 className="mt-[2px] h-[16px] w-[16px] shrink-0 text-emerald-300" />
             <div>
               <p className="text-[13px] font-medium text-foreground">{lastResult.title}</p>
-              <p className="mt-[2px] text-[12px] leading-[1.6] text-muted-foreground/50">{lastResult.detail}</p>
+              <p className="mt-[2px] text-[12px] leading-[1.6] text-muted-foreground">{lastResult.detail}</p>
             </div>
           </div>
         </div>
@@ -479,7 +479,7 @@ export function AdminBackup() {
             <div className="flex items-center justify-between border-b border-border/14 px-[14px] py-[12px]">
               <SectionTitle icon={Cloud} title="R2 备份历史" desc="预检后再恢复，删除需要二次确认。" compact />
               <button
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground/45 transition-colors hover:bg-card/30 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card/30 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
                 onClick={loadR2Backups}
                 disabled={r2Loading}
                 type="button"
@@ -490,7 +490,7 @@ export function AdminBackup() {
             </div>
             <div className="overflow-x-auto">
               <div className="min-w-[720px]">
-                <div className="grid grid-cols-[1.5fr_120px_110px_170px] gap-[12px] border-b border-border/12 px-[14px] py-[10px] text-[11px] font-medium text-muted-foreground/45">
+                <div className="grid grid-cols-[1.5fr_120px_110px_170px] gap-[12px] border-b border-border/12 px-[14px] py-[10px] text-[11px] font-medium text-muted-foreground">
                   <span>文件</span>
                   <span>大小</span>
                   <span>时间</span>
@@ -505,10 +505,10 @@ export function AdminBackup() {
                     <div key={backup.key} className="grid grid-cols-[1.5fr_120px_110px_170px] items-center gap-[12px] border-b border-border/10 px-[14px] py-[12px] last:border-b-0 hover:bg-card/18">
                       <div className="min-w-0">
                         <p className="truncate font-mono text-[12px] text-foreground/80">{backup.name}</p>
-                        <p className="mt-[2px] text-[11px] text-muted-foreground/35">{backup.key}</p>
+                        <p className="mt-[2px] text-[11px] text-muted-foreground">{backup.key}</p>
                       </div>
-                      <span className="text-[12px] text-muted-foreground/55">{formatSize(backup.size)}</span>
-                      <span className="text-[12px] text-muted-foreground/55">{timeAgo(backup.uploaded, dateSettings)}</span>
+                      <span className="text-[12px] text-muted-foreground">{formatSize(backup.size)}</span>
+                      <span className="text-[12px] text-muted-foreground">{timeAgo(backup.uploaded, dateSettings)}</span>
                       <div className="flex justify-end gap-[6px]">
                         <IconButton
                           label="预检并恢复"
@@ -540,14 +540,14 @@ export function AdminBackup() {
                   type="button"
                 >
                   <span className="block text-[13px] font-medium text-foreground">{platform.name}</span>
-                  <span className="mt-[3px] block text-[11px] leading-[1.5] text-muted-foreground/42">{platform.description}</span>
+                  <span className="mt-[3px] block text-[11px] leading-[1.5] text-muted-foreground">{platform.description}</span>
                 </button>
               ))}
             </div>
             <div className="mt-[12px] flex flex-col gap-[10px] rounded-md border border-border/18 bg-background/18 p-[12px] sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-[13px] font-medium text-foreground">{selectedPlatform ? `从 ${selectedPlatform.name} 导入` : "选择迁移平台"}</p>
-                <p className="mt-[2px] text-[11px] text-muted-foreground/42">
+                <p className="mt-[2px] text-[11px] text-muted-foreground">
                   {selectedPlatform ? `支持 ${selectedPlatform.accept.replace(/\./g, "").toUpperCase()}${selectedPlatform.multiple ? "，可多选文件" : ""}` : "先选择一个来源平台。"}
                 </p>
               </div>
@@ -576,7 +576,7 @@ export function AdminBackup() {
           <section className="rounded-md border border-border/22 bg-card/16 p-[14px]">
             <button className="flex w-full items-center justify-between text-left" onClick={() => setWebdavExpanded((value) => !value)} type="button">
               <SectionTitle icon={Globe} title="WebDAV 连接" desc="用于第二远程副本和跨平台备份。" compact />
-              {webdavExpanded ? <ChevronUp className="h-[16px] w-[16px] text-muted-foreground/45" /> : <ChevronDown className="h-[16px] w-[16px] text-muted-foreground/45" />}
+              {webdavExpanded ? <ChevronUp className="h-[16px] w-[16px] text-muted-foreground" /> : <ChevronDown className="h-[16px] w-[16px] text-muted-foreground" />}
             </button>
             {webdavExpanded && (
               <div className="mt-[12px] space-y-[10px]">
@@ -607,7 +607,7 @@ export function AdminBackup() {
 
           <section className="rounded-md border border-border/22 bg-card/16 p-[14px]">
             <SectionTitle icon={AlertTriangle} title="恢复守则" desc="恢复操作的防误触规则。" />
-            <ul className="mt-[10px] space-y-[8px] text-[12px] leading-[1.6] text-muted-foreground/50">
+            <ul className="mt-[10px] space-y-[8px] text-[12px] leading-[1.6] text-muted-foreground">
               <li>合并模式会跳过已有 slug，适合迁移或追加。</li>
               <li>覆盖模式会更新已有文章，必须输入确认文本。</li>
               <li>设置项恢复会影响站点配置、SEO 和第三方注入。</li>
@@ -646,10 +646,10 @@ function SectionTitle({ icon: Icon, title, desc, compact = false }: { icon: Reac
   return (
     <div className={compact ? "" : "mb-[2px]"}>
       <div className="flex items-center gap-[8px]">
-        <Icon className="h-[15px] w-[15px] text-muted-foreground/45" />
+        <Icon className="h-[15px] w-[15px] text-muted-foreground" />
         <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
       </div>
-      {desc && <p className="mt-[3px] text-[11px] leading-[1.5] text-muted-foreground/42">{desc}</p>}
+      {desc && <p className="mt-[3px] text-[11px] leading-[1.5] text-muted-foreground">{desc}</p>}
     </div>
   );
 }
@@ -657,21 +657,21 @@ function SectionTitle({ icon: Icon, title, desc, compact = false }: { icon: Reac
 function StatusCard({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
     <div className="rounded-md border border-border/22 bg-card/16 p-[12px]">
-      <p className="text-[11px] text-muted-foreground/42">{label}</p>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className="mt-[6px] font-mono text-[20px] font-semibold tracking-[-0.02em] text-foreground">{value}</p>
-      <p className="mt-[4px] truncate text-[11px] text-muted-foreground/38">{detail}</p>
+      <p className="mt-[4px] truncate text-[11px] text-muted-foreground">{detail}</p>
     </div>
   );
 }
 
 function EmptyRow({ text }: { text: string }) {
-  return <div className="px-[14px] py-[28px] text-center text-[12px] text-muted-foreground/40">{text}</div>;
+  return <div className="px-[14px] py-[28px] text-center text-[12px] text-muted-foreground">{text}</div>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-[4px] block text-[11px] font-medium text-muted-foreground/45">{label}</span>
+      <span className="mb-[4px] block text-[11px] font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -687,7 +687,7 @@ function IconButton({ label, icon: Icon, onClick, busy = false, danger = false }
   return (
     <button
       className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-foreground/20 ${
-        danger ? "text-muted-foreground/45 hover:bg-red-500/10 hover:text-red-300" : "text-muted-foreground/45 hover:bg-card/30 hover:text-foreground"
+        danger ? "text-muted-foreground hover:bg-red-500/10 hover:text-red-300" : "text-muted-foreground hover:bg-card/30 hover:text-foreground"
       }`}
       onClick={onClick}
       type="button"
@@ -726,10 +726,10 @@ function RestoreWizardDialog({
       <div className="max-h-[92vh] w-full max-w-[880px] overflow-hidden rounded-md border border-border/35 bg-background shadow-2xl">
         <div className="flex items-start justify-between border-b border-border/18 px-[16px] py-[14px]">
           <div>
-            <p className="text-[11px] font-medium text-muted-foreground/45">RESTORE WIZARD</p>
+            <p className="text-[11px] font-medium text-muted-foreground">RESTORE WIZARD</p>
             <h3 className="mt-[3px] text-[18px] font-semibold tracking-[-0.02em] text-foreground">{wizard.source.title}</h3>
           </div>
-          <button className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground/45 hover:bg-card/30 hover:text-foreground" onClick={onClose} type="button" aria-label="关闭恢复向导">
+          <button className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground hover:bg-card/30 hover:text-foreground" onClick={onClose} type="button" aria-label="关闭恢复向导">
             <X className="h-[16px] w-[16px]" />
           </button>
         </div>
@@ -741,7 +741,7 @@ function RestoreWizardDialog({
                 <CheckCircle2 className="mt-[2px] h-[18px] w-[18px] shrink-0 text-emerald-300" />
                 <div>
                   <p className="text-[14px] font-medium text-foreground">恢复已完成</p>
-                  <p className="mt-[4px] text-[12px] leading-[1.7] text-muted-foreground/55">建议检查文章列表、站点配置和 SEO 面板，然后创建一个新的恢复点。</p>
+                  <p className="mt-[4px] text-[12px] leading-[1.7] text-muted-foreground">建议检查文章列表、站点配置和 SEO 面板，然后创建一个新的恢复点。</p>
                 </div>
               </div>
             </div>
@@ -783,15 +783,15 @@ function RestoreWizardDialog({
                   <div className="border-b border-border/14 px-[12px] py-[10px] text-[13px] font-medium text-foreground">样本文章</div>
                   <div className="max-h-[260px] overflow-y-auto">
                     {wizard.preview.sample.length === 0 ? (
-                      <div className="px-[12px] py-[20px] text-[12px] text-muted-foreground/40">没有文章样本。</div>
+                      <div className="px-[12px] py-[20px] text-[12px] text-muted-foreground">没有文章样本。</div>
                     ) : (
                       wizard.preview.sample.map((post) => (
                         <div key={`${post.slug}-${post.status}`} className="flex items-center justify-between gap-[12px] border-b border-border/10 px-[12px] py-[9px] last:border-b-0">
                           <div className="min-w-0">
                             <p className="truncate text-[12px] text-foreground/78">{post.title}</p>
-                            <p className="mt-[2px] truncate font-mono text-[10px] text-muted-foreground/35">{post.slug}</p>
+                            <p className="mt-[2px] truncate font-mono text-[10px] text-muted-foreground">{post.slug}</p>
                           </div>
-                          <span className="shrink-0 rounded-md border border-border/20 px-[7px] py-[3px] text-[10px] text-muted-foreground/55">{sampleStatusCopy(post.status)}</span>
+                          <span className="shrink-0 rounded-md border border-border/20 px-[7px] py-[3px] text-[10px] text-muted-foreground">{sampleStatusCopy(post.status)}</span>
                         </div>
                       ))
                     )}
@@ -803,7 +803,7 @@ function RestoreWizardDialog({
                 <div className="rounded-md border border-border/20 bg-card/16 p-[12px]">
                   <p className="mb-[8px] text-[13px] font-medium text-foreground">恢复策略</p>
                   <label className="mb-[8px] block">
-                    <span className="mb-[4px] block text-[11px] text-muted-foreground/45">导入模式</span>
+                    <span className="mb-[4px] block text-[11px] text-muted-foreground">导入模式</span>
                     <select className={inputClass} value={wizard.mode} onChange={(event) => onModeChange(event.target.value as RestoreMode)} disabled={busy === "preview-refresh"}>
                       <option value="merge">合并，跳过已有文章</option>
                       <option value="overwrite">覆盖，更新已有文章</option>
@@ -852,7 +852,7 @@ function RestoreWizardDialog({
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-border/18 bg-background/20 p-[10px]">
-      <p className="text-[11px] text-muted-foreground/42">{label}</p>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className="mt-[4px] font-mono text-[17px] font-semibold tracking-[-0.02em] text-foreground">{value}</p>
     </div>
   );
@@ -861,7 +861,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
 function DiffItem({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-md bg-background/20 px-[10px] py-[8px]">
-      <p className="text-[11px] text-muted-foreground/42">{label}</p>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className="mt-[3px] font-mono text-[16px] font-semibold text-foreground">{value}</p>
     </div>
   );
@@ -880,8 +880,8 @@ function ConfirmDeleteDialog({ backup, busy, onCancel, onConfirm }: {
           <AlertTriangle className="mt-[2px] h-[18px] w-[18px] shrink-0 text-red-300" />
           <div>
             <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-foreground">删除远程备份</h3>
-            <p className="mt-[6px] text-[12px] leading-[1.7] text-muted-foreground/55">将删除 R2 中的备份文件，操作不可撤销。</p>
-            <p className="mt-[8px] break-all rounded-md border border-border/18 bg-card/18 p-[8px] font-mono text-[11px] text-muted-foreground/60">{backup.name}</p>
+            <p className="mt-[6px] text-[12px] leading-[1.7] text-muted-foreground">将删除 R2 中的备份文件，操作不可撤销。</p>
+            <p className="mt-[8px] break-all rounded-md border border-border/18 bg-card/18 p-[8px] font-mono text-[11px] text-muted-foreground">{backup.name}</p>
           </div>
         </div>
         <div className="mt-[16px] flex flex-col gap-[8px] sm:flex-row sm:justify-end">

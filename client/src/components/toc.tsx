@@ -75,7 +75,7 @@ export function TableOfContents({ headings }: Props) {
       {/* ─── 桌面端：侧边固定 TOC ─── */}
       <nav className="toc-desktop hidden xl:block">
         <div className="sticky top-[100px]">
-          <h4 className="mb-[12px] flex items-center gap-[6px] text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/40">
+          <h4 className="mb-[12px] flex items-center gap-[6px] text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
             <List className="h-[12px] w-[12px]" />
             目录
           </h4>

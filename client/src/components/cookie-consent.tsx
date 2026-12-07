@@ -41,7 +41,7 @@ export function CookieConsent() {
   return (
     <div className="fixed bottom-0 left-0 right-0 z-[9999] p-[12px] animate-fade-in">
       <div className="mx-auto flex max-w-[720px] flex-col items-start gap-[12px] rounded-md border border-border/30 bg-card/95 px-[20px] py-[16px] shadow-lg shadow-black/20 backdrop-blur-md sm:flex-row sm:items-center">
-        <div className="min-w-0 flex-1 text-[13px] leading-[1.6] text-muted-foreground/80">
+        <div className="min-w-0 flex-1 text-[13px] leading-[1.6] text-muted-foreground">
           <span className="hidden sm:inline">
             本站使用 Cookie 进行访问统计与第三方脚本加载。继续访问即表示您同意我们的{" "}
           </span>
@@ -54,7 +54,7 @@ export function CookieConsent() {
         <div className="flex shrink-0 gap-[8px]">
           <button
             onClick={() => { setConsent("rejected"); setVisible(false); }}
-            className="min-h-[44px] rounded-md border border-border/30 px-[14px] py-[6px] text-[12px] text-muted-foreground/60 transition-all hover:border-border/50 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="min-h-[44px] rounded-md border border-border/30 px-[14px] py-[6px] text-[12px] text-muted-foreground transition-all hover:border-border/50 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             拒绝
           </button>
