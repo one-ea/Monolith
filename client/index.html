@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" class="dark h-full antialiased">
+<html lang="zh-CN" class="h-full antialiased">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -36,21 +36,25 @@
     <link rel="alternate" type="application/rss+xml" title="Monolith RSS" href="/rss.xml" />
   </head>
   <body class="min-h-full flex flex-col font-sans bg-background text-foreground">
+    <!-- site-theme-bootstrap -->
     <!-- 主题初始化：在 React 加载前设置 data-mode(明暗) / data-theme(设计语言)，防止闪烁 -->
     <script>
       (function(){
-        // 全站主题由控制台「站点配置 → 主题外观」决定；cookie 为首屏同步缓存，
-        // 首次访问在公共设置加载前按默认（classic · 暗色）渲染，设置加载后立即校正并写入缓存。
-        // cookie 现行格式 mode|design；兼容旧 mode|style|design 与 mode|style（style 段忽略）。
-        var mode = 'dark', design = 'classic';
+        // 优先使用文档中的站点主题，离线或取不到设置时使用 cookie，再跟随系统。
+        var mode = 'system', design = 'classic';
+        var modes = ['dark','light','system'], designs = ['apple','pixel','classic'];
+        var site = window.__MONOLITH_SITE_THEME__;
         var m = document.cookie.match(/(?:^|;\s*)monolith_site_theme=([^;]+)/);
-        if (m) {
+        if (site && modes.indexOf(site.mode) >= 0 && designs.indexOf(site.design) >= 0) {
+          mode = site.mode;
+          design = site.design;
+        } else if (m) {
           try {
             var parts = decodeURIComponent(m[1]).split('|');
-            if (['dark','light','system'].indexOf(parts[0]) >= 0) mode = parts[0];
+            if (modes.indexOf(parts[0]) >= 0) mode = parts[0];
             var dsn = parts.length >= 3 ? parts[2]
               : (parts[1] && parts[1] !== 'default' && parts[1] !== 'fluid' ? parts[1] : '');
-            if (['apple','pixel','classic'].indexOf(dsn) >= 0) design = dsn;
+            if (designs.indexOf(dsn) >= 0) design = dsn;
           } catch (e) {}
         }
         var d = mode === 'system'
@@ -58,6 +62,8 @@
           : mode;
         document.documentElement.setAttribute('data-mode', d);
         document.documentElement.setAttribute('data-theme', design);
+        // 清理历史遗留的 <html class="dark">：dark: 变体现在只认 data-mode，旧类会让它在亮色下误触发
+        document.documentElement.classList.remove('dark');
         // 移除历史风格轴（液态玻璃已下线，玻璃风格由 Apple Theme 承担）
         document.documentElement.removeAttribute('data-style');
         // 同步 theme-color（设计语言 × 明暗）
@@ -68,7 +74,7 @@
             ? (light ? '#f5f5f7' : '#141418')
             : design === 'pixel'
               ? (light ? '#fbf7ff' : '#16121c')
-              : (light ? '#ffffff' : '#0d1117'));
+              : (light ? '#f6f8fa' : '#0d1117'));
         }
         // 清理旧版访客本地主题偏好（主题已改为控制台全站设置）
         try {

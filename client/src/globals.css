@@ -9,7 +9,9 @@
 @import "./lib/theme/pixel.css";
 @import "./lib/theme/motion.css";
 
-@custom-variant dark (&:is(.dark *));
+/* 暗色变体只认主题引擎写入的 data-mode。不要再加 `.dark *` 分支：
+   <html> 历史上带过写死的 class="dark"，那个分支会在亮色模式下恒命中。 */
+@custom-variant dark (&:is([data-mode="dark"] *));
 
 @theme inline {
   --color-background: var(--background);
@@ -182,6 +184,45 @@
   --sidebar-border: #3d444d;
   --sidebar-ring: #4493f8;
 
+  /* ── Design System 语义 token（classic · Primer dark）──
+     classic 不再依赖 tokens.css 的暗色兜底；亮暗两套都显式定义，
+     避免亮色模式漏掉某个 surface 时回落到暗色值。 */
+  --background-secondary: #161b22;
+  --surface: #161b22;
+  --surface-secondary: #0d1117;
+  --surface-elevated: #21262d;
+  --surface-container-lowest: #010409;
+  --surface-container-low: #0d1117;
+  --surface-container: #161b22;
+  --surface-container-high: #21262d;
+  --surface-container-highest: #30363d;
+  --foreground-secondary: #9198a1;
+  --foreground-tertiary: #6e7681;
+  --foreground-disabled: #484f58;
+  --primary-container: rgba(68, 147, 248, 0.15);
+  --primary-container-foreground: #58a6ff;
+  --secondary-container: #21262d;
+  --secondary-container-foreground: #f0f6fc;
+  --tertiary: #ab7df8;
+  --tertiary-container: rgba(171, 125, 248, 0.15);
+  --tertiary-container-foreground: #c297ff;
+  --success: #3fb950;
+  --success-foreground: #0d1117;
+  --success-container: rgba(63, 185, 80, 0.15);
+  --warning: #d29922;
+  --warning-foreground: #0d1117;
+  --warning-container: rgba(210, 153, 34, 0.15);
+  --error: #f85149;
+  --error-foreground: #0d1117;
+  --error-container: rgba(248, 81, 73, 0.15);
+  --info: #4493f8;
+  --info-foreground: #0d1117;
+  --info-container: rgba(68, 147, 248, 0.15);
+  --border-subtle: rgba(240, 246, 252, 0.08);
+  --border-strong: rgba(240, 246, 252, 0.24);
+  --focus-ring: #4493f8;
+  --glass-border: rgba(240, 246, 252, 0.16);
+
   /* ── 文章排版（prose-monolith）── */
   --prose-body: oklch(0.85 0 0);
   --prose-h2: oklch(0.95 0 0);
@@ -347,23 +388,25 @@
 
 /* ── 亮色主题 — GitHub Primer "浅色 - 默认"（@primer/primitives v11.10.0）─── */
 :root[data-mode="light"] {
-  --background: #ffffff;
+  /* 画布用微灰蓝，卡面用纯白：亮暗两套都保持“抬升面比画布更亮”的同一方向，
+     避免亮色下卡片比背景更暗、暗色下卡片比背景更亮造成的割裂。 */
+  --background: #f6f8fa;
   --foreground: #1f2328;
-  --card: #f6f8fa;
+  --card: #ffffff;
   --card-foreground: #1f2328;
   --popover: #ffffff;
   --popover-foreground: #1f2328;
   --primary: #1f2328;
   --primary-foreground: #ffffff;
-  --secondary: #f6f8fa;
+  --secondary: #eef1f4;
   --secondary-foreground: #1f2328;
-  --muted: #f6f8fa;
+  --muted: #eef1f4;
   --muted-foreground: #59636e;
-  --accent: #eaeef2;
+  --accent: #e7ebef;
   --accent-foreground: #1f2328;
   --destructive: #d1242f;
-  --border: #d1d9e0;
-  --input: #d1d9e0;
+  --border: #d0d7de;
+  --input: #d0d7de;
   --ring: #0969da;
   --chart-1: #0969da;
   --chart-2: #1a7f37;
@@ -371,14 +414,51 @@
   --chart-4: #9a6700;
   --chart-5: #cf222e;
   --radius: 0.625rem;
-  --sidebar: #f6f8fa;
+  --sidebar: #eef1f4;
   --sidebar-foreground: #1f2328;
   --sidebar-primary: #0969da;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f6f8fa;
+  --sidebar-accent: #e7ebef;
   --sidebar-accent-foreground: #1f2328;
-  --sidebar-border: #d1d9e0;
+  --sidebar-border: #d0d7de;
   --sidebar-ring: #0969da;
+
+  /* ── Design System 语义 token（classic · Primer light）── */
+  --background-secondary: #eef1f4;
+  --surface: #ffffff;
+  --surface-secondary: #f6f8fa;
+  --surface-elevated: #ffffff;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #f6f8fa;
+  --surface-container: #eef1f4;
+  --surface-container-high: #e7ebef;
+  --surface-container-highest: #dfe3e8;
+  --foreground-secondary: #59636e;
+  --foreground-tertiary: #6e7781;
+  --foreground-disabled: #8c959f;
+  --primary-container: rgba(9, 105, 218, 0.10);
+  --primary-container-foreground: #0969da;
+  --secondary-container: #eef1f4;
+  --secondary-container-foreground: #1f2328;
+  --tertiary: #8250df;
+  --tertiary-container: rgba(130, 80, 223, 0.10);
+  --tertiary-container-foreground: #6639ba;
+  --success: #1a7f37;
+  --success-foreground: #ffffff;
+  --success-container: rgba(26, 127, 55, 0.10);
+  --warning: #9a6700;
+  --warning-foreground: #ffffff;
+  --warning-container: rgba(154, 103, 0, 0.12);
+  --error: #cf222e;
+  --error-foreground: #ffffff;
+  --error-container: rgba(207, 34, 46, 0.10);
+  --info: #0969da;
+  --info-foreground: #ffffff;
+  --info-container: rgba(9, 105, 218, 0.10);
+  --border-subtle: rgba(31, 35, 40, 0.08);
+  --border-strong: rgba(31, 35, 40, 0.24);
+  --focus-ring: #0969da;
+  --glass-border: rgba(31, 35, 40, 0.12);
 
   /* ── 文章排版（prose-monolith）── */
   --prose-body: oklch(0.25 0 0);
@@ -462,7 +542,7 @@
   --toc-hover-border: oklch(0 0 0 / 14%);
   --toc-active-text: oklch(0.20 0.006 250);
   --toc-active-bg: oklch(0 0 0 / 5%);
-  --toc-active-border: oklch(0 0 0 / 32%);
+  --toc-active-border: var(--ring);
 
   /* ── 系列导航（series-nav）── */
   --series-border: oklch(0.85 0 0 / 50%);

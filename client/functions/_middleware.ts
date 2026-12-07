@@ -2,6 +2,7 @@ import { buildPageDocument, parseImageSize, renderJsonLdScript, renderSeoHead, r
 import { fetchBackend, hasBackend, type ApiEnv } from "./_shared";
 import { buildArticleBody, buildPostIndexBody, injectRootHtml, stripDefaultSeoTags, type PrerenderPostItem } from "./_prerender";
 import { escapeHtml } from "./_markdown";
+import { withSiteTheme } from "./_site-theme";
 
 // Cloudflare Pages Function — 爬虫预渲染中间件
 // 拦截社交平台/搜索引擎/AI 抓取器，返回带完整 SEO head 与真实正文的 HTML；
@@ -404,4 +405,9 @@ const prerender: PagesFunction<Env> = async (context) => {
   }
 };
 
-export const onRequest = [withHsts, markdownProxy, prerender];
+const themeForReaders: PagesFunction<Env> = (context) =>
+  BOT_UA_REGEX.test(context.request.headers.get("User-Agent") || "")
+    ? context.next()
+    : withSiteTheme(context);
+
+export const onRequest = [withHsts, markdownProxy, themeForReaders, prerender];
