@@ -57,6 +57,10 @@
             if (designs.indexOf(dsn) >= 0) design = dsn;
           } catch (e) {}
         }
+        try {
+          var preference = localStorage.getItem('monolith_reader_theme');
+          if (preference === 'light' || preference === 'dark') mode = preference;
+        } catch (e) {}
         var d = mode === 'system'
           ? (window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light')
           : mode;
