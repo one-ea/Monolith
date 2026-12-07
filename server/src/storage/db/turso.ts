@@ -5,7 +5,7 @@
    ────────────────────────────────────────────── */
 
 import { drizzle } from "drizzle-orm/libsql";
-import { createClient } from "@libsql/client";
+import { createClient, type Client } from "@libsql/client";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
 import { posts, tags, postTags, pages, comments, guestbookMessages, friendLinks, reactions, visits, postVersions, contentLocks, unlockAttempts } from "../../db/schema";
 import type {
@@ -19,14 +19,42 @@ import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 type DrizzleLibSQL = ReturnType<typeof drizzle>;
 
 export class TursoAdapter implements IDatabase {
+  /**
+   * 同 URL 底层连接复用：中间件每请求都会 new 一个适配器，
+   * 共享连接避免句柄泄漏（Windows 上未关闭会锁死 db 文件），
+   * 远程 Turso 也因此获得连接池化收益。
+   */
+  private static clientCache = new Map<string, Client>();
+  private static closedClients = new WeakSet<Client>();
+
   private db: DrizzleLibSQL;
+  private client: Client;
+  private readonly cacheKey: string;
+  private closed = false;
 
   constructor(url: string, authToken?: string) {
-    const client = createClient({
-      url,
-      authToken: authToken || undefined,
-    });
-    this.db = drizzle(client);
+    this.cacheKey = `${url}|${authToken ?? ""}`;
+    let client = TursoAdapter.clientCache.get(this.cacheKey);
+    if (!client) {
+      client = createClient({
+        url,
+        authToken: authToken || undefined,
+      });
+      TursoAdapter.clientCache.set(this.cacheKey, client);
+    }
+    this.client = client;
+    this.db = drizzle(this.client);
+  }
+
+  /** 显式关闭底层连接（幂等）；清理临时库文件前必须调用 */
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    TursoAdapter.clientCache.delete(this.cacheKey);
+    if (!TursoAdapter.closedClients.has(this.client)) {
+      TursoAdapter.closedClients.add(this.client);
+      this.client.close();
+    }
   }
 
   /* ── 内部辅助 ─────────────────── */

@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@libsql/client";
@@ -9,11 +9,13 @@ import { TursoAdapter } from "../src/storage/db/turso.ts";
 import { createDatabase } from "../src/storage/factory.ts";
 import { toCommentReplyErrorResponse } from "../src/comment-reply-errors.ts";
 import { parsePublicCommentInput } from "../src/public-comment-input.ts";
+import { removeTempDir } from "./test-utils.ts";
 
 test("Turso allows arbitrary-depth approved admin replies", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-comment-replies-"));
+  let adapter: TursoAdapter | undefined;
   try {
-    const adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
+    adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
     await adapter.ensureCoreTables();
     await adapter.createPost({
       slug: "reply-test",
@@ -37,14 +39,15 @@ test("Turso allows arbitrary-depth approved admin replies", async () => {
     assert.equal(nested.approved, true);
     assert.equal((await adapter.getApprovedComments("reply-test")).length, 3);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 
 test("public replies stay pending and require an approved parent on the same post", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-public-replies-"));
+  let adapter: TursoAdapter | undefined;
   try {
-    const adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
+    adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
     await adapter.ensureCoreTables();
     await adapter.createPost({ slug: "one", title: "One", content: "Body" });
     await adapter.createPost({ slug: "two", title: "Two", content: "Body" });
@@ -56,13 +59,16 @@ test("public replies stay pending and require an approved parent on the same pos
     assert.equal(reply.approved, false);
     assert.equal(reply.parentId, parent.id);
     assert.equal((await adapter.getApprovedComments("one")).length, 1);
-  } finally { await rm(directory, { recursive: true, force: true }); }
+  } finally {
+    await removeTempDir(directory);
+  }
 });
 
 test("approval reports a pending reply exactly once with its direct parent", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-reply-approval-"));
+  let adapter: TursoAdapter | undefined;
   try {
-    const adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
+    adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
     await adapter.ensureCoreTables();
     await adapter.createPost({ slug: "approval", title: "Approval", content: "Body" });
     const parent = await adapter.addComment({ postSlug: "approval", authorName: "Parent", authorEmail: "parent@example.com", content: "Parent" });
@@ -76,13 +82,16 @@ test("approval reports a pending reply exactly once with its direct parent", asy
     assert.equal(first.parent?.authorEmail, "parent@example.com");
     assert.equal(repeated.found, true);
     assert.equal(repeated.becameApproved, false);
-  } finally { await rm(directory, { recursive: true, force: true }); }
+  } finally {
+    await removeTempDir(directory);
+  }
 });
 
 test("deleting a comment cascades through every descendant", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-reply-delete-"));
+  let adapter: TursoAdapter | undefined;
   try {
-    const adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
+    adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
     await adapter.ensureCoreTables();
     await adapter.createPost({ slug: "delete", title: "Delete", content: "Body" });
     const root = await adapter.addComment({ postSlug: "delete", authorName: "Root", content: "Root" });
@@ -91,7 +100,9 @@ test("deleting a comment cascades through every descendant", async () => {
     await adapter.addCommentReply(child.id, { authorName: "Admin", content: "Grandchild" });
     assert.equal(await adapter.deleteComment(root.id), true);
     assert.equal((await adapter.getAllComments()).length, 0);
-  } finally { await rm(directory, { recursive: true, force: true }); }
+  } finally {
+    await removeTempDir(directory);
+  }
 });
 
 test("the existing Turso factory lifecycle provisions the reply column", async () => {
@@ -103,9 +114,8 @@ test("the existing Turso factory lifecycle provisions the reply column", async (
     const result = await client.execute("PRAGMA table_info(comments)");
 
     assert.ok(result.rows.some((row) => row.name === "parent_id"));
-    client.close();
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 
@@ -172,8 +182,9 @@ test("public comment input validates optional email and safe positive parent ids
 
 test("Turso supports authenticated admin comments with instant approval and isAdmin flag", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-comment-admin-"));
+  let adapter: TursoAdapter | undefined;
   try {
-    const adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
+    adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
     await adapter.ensureCoreTables();
     await adapter.createPost({
       slug: "admin-badge-post",
@@ -209,14 +220,15 @@ test("Turso supports authenticated admin comments with instant approval and isAd
     assert.equal(approved[0].authorName, "真正博主");
     assert.equal(approved[0].isAdmin, true);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 
 test("concurrent approvals flip becameApproved exactly once", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-concurrent-approval-"));
+  let adapter: TursoAdapter | undefined;
   try {
-    const adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
+    adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
     await adapter.ensureCoreTables();
     await adapter.createPost({ slug: "concurrent", title: "Concurrent", content: "Body", published: true });
     const parent = await adapter.addComment({ postSlug: "concurrent", authorName: "Parent", authorEmail: "p@example.com", content: "Parent" });
@@ -226,14 +238,15 @@ test("concurrent approvals flip becameApproved exactly once", async () => {
     const results = await Promise.all([adapter.approveComment(reply.id), adapter.approveComment(reply.id)]);
     assert.equal(results.filter((result) => result.becameApproved).length, 1);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 
 test("getCommentById returns the joined post context and null for unknown ids", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-comment-by-id-"));
+  let adapter: TursoAdapter | undefined;
   try {
-    const adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
+    adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
     await adapter.ensureCoreTables();
     await adapter.createPost({ slug: "by-id", title: "By Id", content: "Body", published: true });
     const comment = await adapter.addComment({ postSlug: "by-id", authorName: "Reader", authorEmail: "r@example.com", content: "Hello" });
@@ -245,14 +258,15 @@ test("getCommentById returns the joined post context and null for unknown ids", 
 
     assert.equal(await adapter.getCommentById(987654), null);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });
 
 test("deleting a comment whose parent chain forms a cycle terminates and cleans up", async () => {
   const directory = await mkdtemp(join(tmpdir(), "monolith-cycle-delete-"));
+  let adapter: TursoAdapter | undefined;
   try {
-    const adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
+    adapter = new TursoAdapter(`file:${join(directory, "test.db")}`);
     await adapter.ensureCoreTables();
     await adapter.createPost({ slug: "cycle", title: "Cycle", content: "Body", published: true });
     const root = await adapter.addComment({ postSlug: "cycle", authorName: "Root", content: "Root" });
@@ -267,6 +281,6 @@ test("deleting a comment whose parent chain forms a cycle terminates and cleans 
     assert.equal(await adapter.deleteComment(root.id), true);
     assert.equal((await adapter.getAllComments()).length, 0);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await removeTempDir(directory);
   }
 });

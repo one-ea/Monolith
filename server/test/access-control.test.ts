@@ -1,11 +1,12 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { app } from "../src/index.ts";
 import { TursoAdapter } from "../src/storage/db/turso.ts";
 import { hashPassword } from "../src/security/password.ts";
+import { removeTempDir } from "./test-utils.ts";
 
 type Harness = {
   directory: string;
@@ -47,7 +48,7 @@ async function createHarness(): Promise<Harness> {
 }
 
 async function disposeHarness(harness: Harness): Promise<void> {
-  await rm(harness.directory, { recursive: true, force: true });
+  await removeTempDir(harness.directory);
 }
 
 test("per-post password blocks content and public aggregates, then unlocks", async () => {
