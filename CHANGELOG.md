@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.9.1](https://github.com/one-ea/Monolith/compare/v2.9.0...v2.9.1) (2026-12-07)
+
+
+### 🐛 Bug Fixes
+
+* **release:** remove package-name to unblock release-please tagging ([#204](https://github.com/one-ea/Monolith/issues/204)) ([4bf09d3](https://github.com/one-ea/Monolith/commit/4bf09d336b53f5a21f3c493c3290b08a36c6d2ca))
+* **release:** set empty package-name to align component validation ([#205](https://github.com/one-ea/Monolith/issues/205)) ([8023367](https://github.com/one-ea/Monolith/commit/802336792f4178c6d5d8f6cb4667aede91a8bad0))
+
 ## [2.9.0](https://github.com/one-ea/Monolith/compare/v2.8.0...v2.9.0) (2026-12-07)
 
 
