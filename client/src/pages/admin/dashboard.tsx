@@ -140,11 +140,13 @@ export function AdminDashboard() {
     const totalOk = checks.reduce((sum, check) => sum + check.ok, 0);
     const totalAll = checks.reduce((sum, check) => sum + check.total, 0);
     const score = totalAll > 0 ? Math.round((totalOk / totalAll) * 100) : 0;
+    // 状态色按主题分别取值：亮色下 400 系对轨道近乎隐形（amber-400/75 实测 1.04:1），
+    // 改用 700 系（琥珀 3.44:1 / 红 4.43:1）；暗色下 700 系又过暗，保留 400 系。
     const tone = score >= 90
       ? { label: "优秀", text: "text-foreground", dot: "bg-foreground/75", bar: "bg-foreground/80" }
       : score >= 70
-        ? { label: "需关注", text: "text-foreground/75", dot: "bg-amber-400/70", bar: "bg-amber-400/75" }
-        : { label: "待修复", text: "text-foreground/75", dot: "bg-red-400/70", bar: "bg-red-400/75" };
+        ? { label: "需关注", text: "text-foreground/75", dot: "bg-amber-700 dark:bg-amber-400", bar: "bg-amber-700 dark:bg-amber-400" }
+        : { label: "待修复", text: "text-foreground/75", dot: "bg-red-700 dark:bg-red-400", bar: "bg-red-700 dark:bg-red-400" };
 
     return { score, tone };
   }, [posts]);

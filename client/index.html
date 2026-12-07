@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" class="dark h-full antialiased">
+<html lang="zh-CN" class="h-full antialiased">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -59,6 +59,8 @@
           : mode;
         document.documentElement.setAttribute('data-mode', d);
         document.documentElement.setAttribute('data-theme', design);
+        // 清理历史遗留的 <html class="dark">：dark: 变体现在只认 data-mode，旧类会让它在亮色下误触发
+        document.documentElement.classList.remove('dark');
         // 移除历史风格轴（液态玻璃已下线，玻璃风格由 Apple Theme 承担）
         document.documentElement.removeAttribute('data-style');
         // 同步 theme-color（设计语言 × 明暗）

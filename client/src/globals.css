@@ -9,7 +9,9 @@
 @import "./lib/theme/pixel.css";
 @import "./lib/theme/motion.css";
 
-@custom-variant dark (&:is(.dark *, [data-mode="dark"] *));
+/* 暗色变体只认主题引擎写入的 data-mode。不要再加 `.dark *` 分支：
+   <html> 历史上带过写死的 class="dark"，那个分支会在亮色模式下恒命中。 */
+@custom-variant dark (&:is([data-mode="dark"] *));
 
 @theme inline {
   --color-background: var(--background);
