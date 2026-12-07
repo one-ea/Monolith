@@ -9,7 +9,7 @@ export function PrivacyPage() {
         url="/privacy"
       />
       <h1 className="text-[28px] font-semibold tracking-[-0.02em]">隐私政策</h1>
-      <p className="text-[13px] text-muted-foreground/40 mt-[4px] mb-[24px]">
+      <p className="text-[13px] text-muted-foreground mt-[4px] mb-[24px]">
         最后更新：2025-04-19 · Last updated: 2026-04-19
       </p>
       <div className="prose-monolith space-y-[24px]">
@@ -52,7 +52,7 @@ export function PrivacyPage() {
               </tr>
             </tbody>
           </table>
-          <p className="text-[13px] text-muted-foreground/60 mt-[8px]">
+          <p className="text-[13px] text-muted-foreground mt-[8px]">
             我们不收集 IP 地址原始值（仅做不可逆哈希用于投票去重），邮箱地址不会在公开 API 中返回。
           </p>
         </section>
@@ -108,7 +108,7 @@ export function PrivacyPage() {
             <li><a href="https://github.com/one-ea/Monolith/issues" className="text-foreground/70 underline hover:text-foreground transition-colors">GitHub Issue</a>（公开请求）</li>
             <li><a href="https://github.com/one-ea/Monolith/security/advisories/new" className="text-foreground/70 underline hover:text-foreground transition-colors">GitHub Security Advisories</a>（私密请求）</li>
           </ul>
-          <p className="text-[13px] text-muted-foreground/60">我们将在 14 个工作日内处理您的请求。</p>
+          <p className="text-[13px] text-muted-foreground">我们将在 14 个工作日内处理您的请求。</p>
         </section>
 
         <section>

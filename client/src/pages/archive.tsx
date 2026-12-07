@@ -83,14 +83,14 @@ export function ArchivePage() {
     <div className="mx-auto w-full max-w-[900px] px-[16px] py-[32px] lg:px-0 lg:py-[56px]">
       <SeoHead title={archiveTitle} description={archiveDescription} url={archiveUrl} breadcrumbs={breadcrumbs} />
       <div className="animate-fade-in-up rounded-md border border-border/20 bg-background/30 p-[18px] sm:p-[22px]">
-        <p className="font-mono text-[11px] uppercase text-muted-foreground/42">Archive Index</p>
+        <p className="font-mono text-[11px] uppercase text-muted-foreground">Archive Index</p>
         <div className="mt-[10px] flex flex-col gap-[14px] sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-heading text-[28px] font-semibold tracking-[-0.03em] sm:text-[36px]">{archiveTitle}</h1>
             <p className="mt-[8px] text-[14px] leading-[1.7] text-muted-foreground">{archiveDescription}</p>
           </div>
           {(selectedCategory || selectedTag) && (
-            <Link href="/archive" className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-border/20 px-[12px] text-[12px] text-muted-foreground/70 transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <Link href="/archive" className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-border/20 px-[12px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               查看全部
             </Link>
           )}
@@ -106,7 +106,7 @@ export function ArchivePage() {
           <button
             type="button"
             onClick={loadPosts}
-            className="mt-[14px] inline-flex min-h-[40px] items-center rounded-md border border-border/20 px-[12px] text-[12px] text-muted-foreground/75 transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="mt-[14px] inline-flex min-h-[40px] items-center rounded-md border border-border/20 px-[12px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             重试
           </button>
@@ -116,7 +116,7 @@ export function ArchivePage() {
           <p className="text-[15px] font-medium text-foreground/80">
             {selectedCategory || selectedTag ? "没有找到匹配文章" : "暂无文章"}
           </p>
-          <p className="mx-auto mt-[8px] max-w-[360px] text-[13px] leading-[1.7] text-muted-foreground/60">
+          <p className="mx-auto mt-[8px] max-w-[360px] text-[13px] leading-[1.7] text-muted-foreground">
             {selectedCategory || selectedTag
               ? "当前筛选条件下暂无可见文章，可以返回全部归档继续浏览。"
               : "博客暂无已发布文章，请稍后再来。"}
@@ -126,14 +126,14 @@ export function ArchivePage() {
         years.map((year, yi) => (
           <AnimateIn key={year} delay={`delay-${Math.min(yi, 4)}`} className="mb-[32px]">
             <div className="mb-[12px] flex items-center gap-[12px]">
-              <h2 className="font-heading text-[22px] font-semibold tracking-[-0.02em] text-muted-foreground/45">{year}</h2>
+              <h2 className="font-heading text-[22px] font-semibold tracking-[-0.02em] text-muted-foreground">{year}</h2>
               <div className="h-px flex-1 bg-border/18" />
-              <span className="font-mono text-[11px] text-muted-foreground/32">{grouped.get(year)!.length} 篇</span>
+              <span className="font-mono text-[11px] text-muted-foreground">{grouped.get(year)!.length} 篇</span>
             </div>
             <div className="overflow-hidden rounded-md border border-border/16 bg-background/22">
               {grouped.get(year)!.map((post) => (
                 <Link key={post.slug} href={`/posts/${post.slug}`} className="group grid min-h-[52px] grid-cols-[86px_minmax(0,1fr)] items-center gap-[12px] border-b border-border/10 px-[12px] py-[10px] transition-all duration-200 last:border-b-0 hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[106px_minmax(0,1fr)_160px]">
-                  <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted-foreground/40">{formatSiteDate(post.createdAt, dateSettings).replace(/\d{4}年/, "")}</span>
+                  <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted-foreground">{formatSiteDate(post.createdAt, dateSettings).replace(/\d{4}年/, "")}</span>
                   <span className="min-w-0 truncate text-[15px] text-foreground transition-colors duration-200 group-hover:text-foreground/82">{post.title}</span>
                   <div className="ml-auto hidden shrink-0 gap-[4px] sm:flex">
                     {post.tags.slice(0, 1).map((tag) => (

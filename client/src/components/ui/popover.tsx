@@ -45,7 +45,7 @@ function PopoverContent({
           {showCloseButton && (
             <PopoverPrimitive.Close
               data-slot="popover-close"
-              className="absolute top-3 right-3 text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-focus-ring"
+              className="absolute top-3 right-3 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-focus-ring"
               aria-label="关闭"
             >
               <XIcon className="size-4" />

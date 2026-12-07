@@ -114,7 +114,7 @@ export function AdminGuestbook() {
       <div className="mb-[24px] flex flex-col gap-[12px] sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-[24px] font-semibold">留言板</h1>
-          <p className="mt-[4px] text-[13px] text-muted-foreground/40">审核公开留言，处理访客反馈</p>
+          <p className="mt-[4px] text-[13px] text-muted-foreground">审核公开留言，处理访客反馈</p>
         </div>
         {notice && (
           <span role="status" aria-live="polite" className={`w-fit rounded-md px-[10px] py-[6px] text-[12px] ${notice.type === "success" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-red-500/10 text-red-600 dark:text-red-400"}`}>
@@ -136,11 +136,11 @@ export function AdminGuestbook() {
             >
               <div className="flex items-center gap-[8px]">
                 <span className="flex h-[32px] w-[32px] items-center justify-center rounded-md bg-foreground/[0.06]">
-                  <Icon className="h-[14px] w-[14px] text-muted-foreground/70" />
+                  <Icon className="h-[14px] w-[14px] text-muted-foreground" />
                 </span>
                 <span>
                   <span className="block text-[20px] font-semibold leading-none">{counts[item.key]}</span>
-                  <span className="mt-[2px] block text-[11px] text-muted-foreground/42">{item.label}</span>
+                  <span className="mt-[2px] block text-[11px] text-muted-foreground">{item.label}</span>
                 </span>
               </div>
             </button>
@@ -149,10 +149,10 @@ export function AdminGuestbook() {
       </div>
 
       <div className="mb-[8px] flex items-center justify-between">
-        <h2 className="text-[12px] font-medium uppercase tracking-[0.06em] text-muted-foreground/40">
+        <h2 className="text-[12px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
           {filter === "all" ? "所有留言" : filter === "pending" ? "待审核" : "已通过"}
         </h2>
-        <span className="text-[11px] text-muted-foreground/25">{filteredMessages.length} 条</span>
+        <span className="text-[11px] text-muted-foreground">{filteredMessages.length} 条</span>
       </div>
 
       {loading ? (
@@ -164,7 +164,7 @@ export function AdminGuestbook() {
       ) : filteredMessages.length === 0 ? (
         <div className="rounded-md border border-dashed border-border/25 py-[48px] text-center">
           <MessageCircle className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
-          <p className="text-[13px] text-muted-foreground/40">
+          <p className="text-[13px] text-muted-foreground">
             {filter === "pending" ? "没有待审核留言" : filter === "approved" ? "没有已通过留言" : "还没有留言"}
           </p>
         </div>
@@ -181,7 +181,7 @@ export function AdminGuestbook() {
                   <div className="mb-[6px] flex flex-wrap items-center gap-[8px]">
                     <span className="text-[13px] font-medium text-foreground">{message.authorName}</span>
                     {message.authorEmail && (
-                      <span className="inline-flex max-w-[220px] items-center gap-[4px] truncate text-[11px] text-muted-foreground/35">
+                      <span className="inline-flex max-w-[220px] items-center gap-[4px] truncate text-[11px] text-muted-foreground">
                         <Mail className="h-[10px] w-[10px] shrink-0" />
                         {message.authorEmail}
                       </span>
@@ -197,10 +197,10 @@ export function AdminGuestbook() {
                       {message.approved ? "已通过" : "待审核"}
                     </Badge>
                   </div>
-                  <p className="mb-[8px] whitespace-pre-wrap break-words text-[13px] leading-[1.7] text-muted-foreground/72">
+                  <p className="mb-[8px] whitespace-pre-wrap break-words text-[13px] leading-[1.7] text-muted-foreground">
                     {message.content}
                   </p>
-                  <span className="text-[11px] text-muted-foreground/30">{formatSiteDate(message.createdAt, dateSettings)}</span>
+                  <span className="text-[11px] text-muted-foreground">{formatSiteDate(message.createdAt, dateSettings)}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-[2px] md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                   {!message.approved && (
@@ -210,7 +210,7 @@ export function AdminGuestbook() {
                       disabled={processing === message.id}
                       title="通过审核"
                       aria-label={`通过 ${message.authorName} 的留言`}
-                      className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground/55 transition-colors hover:bg-emerald-500/10 hover:text-emerald-600 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-emerald-400 md:h-[36px] md:w-[36px]"
+                      className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-emerald-500/10 hover:text-emerald-600 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-emerald-400 md:h-[36px] md:w-[36px]"
                     >
                       <Check className="h-[14px] w-[14px]" />
                     </button>
@@ -221,7 +221,7 @@ export function AdminGuestbook() {
                     disabled={processing === message.id}
                     title="删除"
                     aria-label={`删除 ${message.authorName} 的留言`}
-                    className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground/55 transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-red-400 md:h-[36px] md:w-[36px]"
+                    className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-red-400 md:h-[36px] md:w-[36px]"
                   >
                     <Trash2 className="h-[14px] w-[14px]" />
                   </button>
@@ -236,7 +236,7 @@ export function AdminGuestbook() {
           type="button"
           disabled={loadingMore}
           onClick={() => void handleLoadMore()}
-          className="mt-[12px] inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-border/25 text-[13px] text-muted-foreground/70 transition-colors hover:bg-card/20 hover:text-foreground disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="mt-[12px] inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-border/25 text-[13px] text-muted-foreground transition-colors hover:bg-card/20 hover:text-foreground disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {loadingMore ? "加载中..." : "加载更多留言"}
         </button>

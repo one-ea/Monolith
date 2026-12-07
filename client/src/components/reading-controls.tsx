@@ -91,7 +91,7 @@ export function ReadingControls({
             <span className="text-[14px] font-medium tracking-normal">阅读偏好</span>
             <button
               onClick={() => setIsOpen(false)}
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="关闭阅读偏好"
             >
               <X className="h-[14px] w-[14px]" />
@@ -101,7 +101,7 @@ export function ReadingControls({
           <div className="space-y-[20px] text-[13px]">
             {/* 主题选择 */}
             <div className="space-y-[8px]">
-              <span className="text-[12px] text-muted-foreground/60">背景主题</span>
+              <span className="text-[12px] text-muted-foreground">背景主题</span>
               <div className="grid grid-cols-4 gap-[8px]">
                 <button
                   onClick={() => updatePreference("theme", "light")}
@@ -132,7 +132,7 @@ export function ReadingControls({
 
             {/* 字体选择 */}
             <div className="space-y-[8px]">
-              <span className="text-[12px] text-muted-foreground/60">字体样式</span>
+              <span className="text-[12px] text-muted-foreground">字体样式</span>
               <div className="grid grid-cols-2 gap-[8px]">
                 <button
                   onClick={() => updatePreference("fontFamily", "sans")}
@@ -151,7 +151,7 @@ export function ReadingControls({
 
             {/* 字号行距调整 */}
             <div className="space-y-[8px]">
-              <span className="text-[12px] text-muted-foreground/60">排版 (A: {preferences.fontSize} / H: {preferences.lineHeight.toFixed(1)})</span>
+              <span className="text-[12px] text-muted-foreground">排版 (A: {preferences.fontSize} / H: {preferences.lineHeight.toFixed(1)})</span>
               <div className="grid grid-cols-2 gap-[16px]">
                 {/* 字号 */}
                 <div className="flex h-[44px] items-center justify-between rounded-md border border-border/30 bg-accent/10 px-[12px]">
@@ -168,7 +168,7 @@ export function ReadingControls({
                   <button onClick={() => updatePreference("lineHeight", Math.max(1.4, Number((preferences.lineHeight - 0.1).toFixed(1))))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="减小行距">
                     <Minus className="h-[12px] w-[12px]" />
                   </button>
-                  <span className="font-mono text-[10px] uppercase tracking-normal text-muted-foreground/50">Hgt</span>
+                  <span className="font-mono text-[10px] uppercase tracking-normal text-muted-foreground">Hgt</span>
                   <button onClick={() => updatePreference("lineHeight", Math.min(3.0, Number((preferences.lineHeight + 0.1).toFixed(1))))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="增大行距">
                     <Plus className="h-[12px] w-[12px]" />
                   </button>
@@ -178,12 +178,12 @@ export function ReadingControls({
             
             {/* 专注宽度 */}
             <div className="space-y-[8px]">
-              <span className="text-[12px] text-muted-foreground/60">阅读区宽度</span>
+              <span className="text-[12px] text-muted-foreground">阅读区宽度</span>
               <div className="flex h-[44px] items-center justify-between rounded-md border border-border/30 bg-accent/10 px-[12px]">
                 <button title="收窄" onClick={() => updatePreference("maxWidth", Math.max(500, preferences.maxWidth - 50))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="收窄阅读区">
                   <Minus className="h-[12px] w-[12px]" />
                 </button>
-                <span className="text-[11px] font-mono text-muted-foreground/80">{preferences.maxWidth}px</span>
+                <span className="text-[11px] font-mono text-muted-foreground">{preferences.maxWidth}px</span>
                 <button title="变宽" onClick={() => updatePreference("maxWidth", Math.min(1200, preferences.maxWidth + 50))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="加宽阅读区">
                   <Plus className="h-[12px] w-[12px]" />
                 </button>
