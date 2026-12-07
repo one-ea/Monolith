@@ -25,7 +25,7 @@ const THEME_EVENT = "monolith:theme-change";
 
 const THEME_COLOR: Record<"dark" | "light", Record<Theme, string>> = {
   dark: { apple: "#141418", pixel: "#16121c", classic: "#0d1117" },
-  light: { apple: "#f5f5f7", pixel: "#fbf7ff", classic: "#ffffff" },
+  light: { apple: "#f5f5f7", pixel: "#fbf7ff", classic: "#f6f8fa" },
 };
 
 export function normalizeTheme(value: unknown): Theme {
