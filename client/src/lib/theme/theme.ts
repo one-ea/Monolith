@@ -37,12 +37,50 @@ export function normalizeSiteThemeMode(value: unknown): SiteThemeMode {
   return value === "light" || value === "dark" ? value : "system";
 }
 
-/** 根据 mode 获取实际生效的明暗模式 */
-function effectiveThemeMode(mode: SiteThemeMode): "dark" | "light" {
+/** 根据 mode 获取实际生效的明暗模式（system 按系统偏好解析） */
+export function effectiveThemeMode(mode: SiteThemeMode): "dark" | "light" {
   if (mode === "system") {
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
   return mode;
+}
+
+/* ── 读者侧明暗偏好 ──────────────────────────────────────────────
+   设计语言（classic / apple / pixel）是站点品牌，由后台决定；
+   明暗取决于读者所处的光线环境，允许读者在本机覆盖。
+   偏好只存 localStorage（随设备走，不进 cookie）；缺省 = 跟随站点设置。 */
+
+const READER_PREF_KEY = "monolith_reader_theme";
+let sessionPreference: ReaderThemePreference | null | undefined;
+
+export type ReaderThemePreference = "light" | "dark";
+
+export function readReaderThemePreference(): ReaderThemePreference | null {
+  if (typeof window === "undefined") return null;
+  if (sessionPreference !== undefined) return sessionPreference;
+  try {
+    const value = window.localStorage.getItem(READER_PREF_KEY);
+    return value === "light" || value === "dark" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeReaderThemePreference(mode: ReaderThemePreference | null): void {
+  try {
+    if (mode) window.localStorage.setItem(READER_PREF_KEY, mode);
+    else window.localStorage.removeItem(READER_PREF_KEY);
+  } catch {
+    // 存储不可用（隐私模式等）：偏好不落盘，本次会话内仍生效
+    sessionPreference = mode;
+    return;
+  }
+  sessionPreference = undefined;
+}
+
+/** 明暗取值优先级：读者本机偏好 > 站点设置 */
+export function resolveSiteThemeMode(siteMode: SiteThemeMode): SiteThemeMode {
+  return readReaderThemePreference() ?? siteMode;
 }
 
 export interface SiteThemeState {
@@ -59,8 +97,14 @@ export function readInitialSiteTheme(): SiteThemeState | null {
   return readThemeCookie();
 }
 
-/** 将 明暗 × 设计语言 应用到 DOM + theme-color，并同步首屏缓存 cookie */
-export function applySiteTheme(mode: SiteThemeMode, design: Theme = DEFAULT_THEME): void {
+/** 将 明暗 × 设计语言 应用到 DOM + theme-color，并同步首屏缓存 cookie。
+    `cookieMode` 指明写进 cookie 的「站点」明暗——读者偏好生效时必须传站点值，
+    否则 cookie 会被读者偏好污染，清除偏好后的首屏会按过期值渲染。 */
+export function applySiteTheme(
+  mode: SiteThemeMode,
+  design: Theme = DEFAULT_THEME,
+  options: { cookieMode?: SiteThemeMode } = {},
+): void {
   const effective = effectiveThemeMode(mode);
   const root = document.documentElement;
   root.setAttribute("data-mode", effective);
@@ -70,7 +114,7 @@ export function applySiteTheme(mode: SiteThemeMode, design: Theme = DEFAULT_THEM
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", THEME_COLOR[effective][design]);
-  writeThemeCookie(mode, design);
+  writeThemeCookie(options.cookieMode ?? mode, design);
   window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { mode, design } }));
 }
 
@@ -83,7 +127,7 @@ export function getTheme(): Theme {
 /** 任务书 §21 API：setTheme("classic" | "apple" | "pixel")，保留当前明暗，无需刷新 */
 export function setTheme(theme: Theme): void {
   const current = readThemeCookie() ?? { mode: "system", design: DEFAULT_THEME };
-  applySiteTheme(current.mode, theme);
+  applySiteTheme(resolveSiteThemeMode(current.mode), theme, { cookieMode: current.mode });
 }
 
 /** 读取首屏缓存的主题（与 index.html 内联脚本解析逻辑保持一致；兼容旧 cookie 格式） */

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode, readInitialSiteTheme } from "@/lib/theme/theme";
+import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode, readInitialSiteTheme, resolveSiteThemeMode } from "@/lib/theme/theme";
 
 export type SiteDatePrecision = "date" | "datetime" | "datetime_seconds";
 
@@ -175,22 +175,22 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   }), [ready, settings]);
 
   // 公共设置就绪后应用全站主题（控制台「主题外观」的站点级设置：明暗 × 设计语言）。
-  // ready 前不动作：保持 index.html 内联脚本按 cookie 设置的初始主题，避免默认暗色闪变。
+  // 明暗取值优先级：读者本机偏好 > 站点设置；设计语言始终跟随站点。
+  // ready 前不动作：保持 index.html 内联脚本算出的初始主题（读者偏好 → 内联站点设置 → cookie），避免闪变。
   useEffect(() => {
     if (!ready) return;
-    applySiteTheme(
-      normalizeSiteThemeMode(settings.site_theme_mode),
-      normalizeTheme(settings.site_theme_design),
-    );
+    const siteMode = normalizeSiteThemeMode(settings.site_theme_mode);
+    applySiteTheme(resolveSiteThemeMode(siteMode), normalizeTheme(settings.site_theme_design), { cookieMode: siteMode });
   }, [ready, settings.site_theme_mode, settings.site_theme_design]);
 
-  // system 模式下跟随系统明暗变化
+  // 站点为 system 时跟随系统明暗变化；读者已显式选择明/暗时，resolve 会返回其偏好，重复应用无副作用，
+  // 但监听必须保持注册——读者把偏好切回“与站点一致”时会清除偏好，之后需要立即恢复跟随系统。
   useEffect(() => {
     if (!ready) return;
     if (normalizeSiteThemeMode(settings.site_theme_mode) !== "system") return;
     const design = normalizeTheme(settings.site_theme_design);
     const mql = window.matchMedia("(prefers-color-scheme: dark)");
-    const handler = () => applySiteTheme("system", design);
+    const handler = () => applySiteTheme(resolveSiteThemeMode("system"), design, { cookieMode: "system" });
     mql.addEventListener("change", handler);
     return () => mql.removeEventListener("change", handler);
   }, [ready, settings.site_theme_mode, settings.site_theme_design]);
