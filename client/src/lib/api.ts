@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import type { RevisionDiff } from "@monolith/seo-core";
 // 当本地开发时，VITE_API_URL 未设，默认利用 vite.config.ts 的 proxy (即 "");
 // 线上构建时可通过设置 .env 的 VITE_API_URL 指向真实部署的 worker url 
 const API_BASE = import.meta.env.VITE_API_URL || "";
@@ -165,9 +166,51 @@ export async function fetchPost(slug: string, options?: { unlockToken?: string }
   return res.json();
 }
 
+/* ── 修订历史（公开）── 列表不含旧正文；选定某版后才取它与当前正文的段落对比 ── */
+
+export type RevisionSummary = {
+  id: number;
+  createdAt: string;
+  title: string;
+  chars: number;
+  /** 相对更早一份快照的净增删字数；最早一份为 null */
+  delta: number | null;
+};
+
+export type RevisionList = {
+  current: { updatedAt: string; chars: number };
+  /** 当前正文相对最新一份快照的净增删 */
+  currentDelta: number | null;
+  /** 当前正文是否与最新一份快照逐字相同。净字数为 0 不代表一致（等长改写） */
+  currentMatchesLatest: boolean;
+  versions: RevisionSummary[];
+};
+
+export type RevisionDetail = {
+  id: number;
+  createdAt: string;
+  title: string;
+  diff: RevisionDiff;
+};
+
+export async function fetchPostRevisions(slug: string): Promise<RevisionList> {
+  const res = await fetch(`${API_BASE}/api/posts/${slug}/revisions`, {
+    credentials: "same-origin",
+  });
+  if (!res.ok) throw await toApiError(res, "获取修订历史失败");
+  return res.json();
+}
+
+export async function fetchPostRevisionDiff(slug: string, revisionId: number): Promise<RevisionDetail> {
+  const res = await fetch(`${API_BASE}/api/posts/${slug}/revisions/${revisionId}`, {
+    credentials: "same-origin",
+  });
+  if (!res.ok) throw await toApiError(res, "获取修订内容失败");
+  return res.json();
+}
+
 export type UnlockResult = {
-  ok: boolean;
-  fullyUnlocked: boolean;
+  ok: boolean;  fullyUnlocked: boolean;
   remaining: number;
   expiresAt: string;
 };
