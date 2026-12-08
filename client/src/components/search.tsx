@@ -107,12 +107,22 @@ export function SearchOverlay() {
   const [loading, setLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [palette, setPalette] = useState<PaletteData>({ tags: [], slugs: [] });
+  const [deepLinkSearch, setDeepLinkSearch] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const searchRequestRef = useRef<AbortController>(null);
   const [location] = useLocation();
 
-  const commandMode = isCommandInput(query);
+  const commandMode = !deepLinkSearch && isCommandInput(query);
   const commandItems = commandMode ? filterPaletteItems(commandInputOf(query), palette.tags) : [];
+
+  const cancelSearch = useCallback(() => {
+    clearTimeout(debounceRef.current);
+    searchRequestRef.current?.abort();
+  }, []);
+
+  useEffect(() => cancelSearch, [cancelSearch]);
 
   // 首次打开时加载面板数据（站内标签热度 + 文章 slug）
   useEffect(() => {
@@ -144,32 +154,40 @@ export function SearchOverlay() {
   // 打开时自动聚焦
   useEffect(() => {
     if (open) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-    } else {
-      setQuery("");
-      setResults([]);
-      setSelectedIndex(0);
+      const timer = setTimeout(() => inputRef.current?.focus(), 100);
+      return () => clearTimeout(timer);
     }
-  }, [open]);
+    cancelSearch();
+    setQuery("");
+    setResults([]);
+    setLoading(false);
+    setSelectedIndex(0);
+    setDeepLinkSearch(false);
+  }, [open, cancelSearch]);
 
   // 防抖搜索
   const doSearch = useCallback(async (q: string) => {
     if (!q.trim()) {
       setResults([]);
+      setLoading(false);
       return;
     }
+    const controller = new AbortController();
+    searchRequestRef.current = controller;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/search?q=${encodeURIComponent(q)}&limit=10`);
-      if (res.ok) {
-        const data = await res.json();
-        setResults(data);
-        setSelectedIndex(0);
-      }
+      const res = await fetch(`${API_BASE}/api/search?q=${encodeURIComponent(q)}&limit=10`, {
+        signal: controller.signal,
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (controller.signal.aborted) return;
+      setResults(data);
+      setSelectedIndex(0);
     } catch {
       /* 静默处理 */
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
 
@@ -177,21 +195,25 @@ export function SearchOverlay() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("q");
     if (q && q.trim()) {
+      cancelSearch();
       setOpen(true);
       setQuery(q);
-      if (!isCommandInput(q)) doSearch(q);
+      setDeepLinkSearch(true);
+      doSearch(q);
     }
-  }, [location, doSearch]);
+  }, [location, doSearch, cancelSearch]);
 
   const handleInputChange = (value: string) => {
+    cancelSearch();
     setQuery(value);
+    setDeepLinkSearch(false);
     setSelectedIndex(0);
     if (isCommandInput(value)) {
       // 命令模式：纯前端过滤，不发搜索请求
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      setLoading(false);
+      if (listRef.current) listRef.current.scrollTop = 0;
       return;
     }
-    if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => doSearch(value), 300);
   };
 
@@ -222,12 +244,15 @@ export function SearchOverlay() {
   // 键盘导航：命令模式下在命令项之间移动，搜索模式下在结果之间移动
   const handleKeyDown = (e: React.KeyboardEvent) => {
     const activeLength = commandMode ? commandItems.length : results.length;
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      setSelectedIndex((prev) => Math.min(prev + 1, activeLength - 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setSelectedIndex((prev) => Math.max(prev - 1, 0));
+      if (activeLength === 0) return;
+      const nextIndex = Math.max(0, Math.min(
+        selectedIndex + (e.key === "ArrowDown" ? 1 : -1),
+        activeLength - 1,
+      ));
+      setSelectedIndex(nextIndex);
+      if (commandMode) listRef.current?.children.item(nextIndex)?.scrollIntoView({ block: "nearest" });
     } else if (e.key === "Enter") {
       if (commandMode) {
         const item = commandItems[selectedIndex];
@@ -298,7 +323,7 @@ export function SearchOverlay() {
         </div>
 
         {/* 命令模式：/ 前缀；搜索模式：站内全文检索 */}
-        <div className="max-h-[min(62vh,440px)] overflow-y-auto">
+        <div ref={listRef} className="max-h-[min(62vh,440px)] overflow-y-auto">
           {commandMode ? (
             commandItems.length > 0 ? (
               commandItems.map((item, index) => (
@@ -311,8 +336,8 @@ export function SearchOverlay() {
                     index === selectedIndex ? "bg-accent/60" : "hover:bg-accent/30"
                   }`}
                 >
-                  <span className="shrink-0 font-mono text-[13px] text-foreground">/{item.input}</span>
-                  <span className="ml-auto shrink-0 text-[12px] text-muted-foreground">{item.description}</span>
+                  <span className="min-w-0 flex-1 break-words font-mono text-[13px] text-foreground">/{item.input}</span>
+                  <span className="shrink-0 text-[12px] text-muted-foreground">{item.description}</span>
                 </button>
               ))
             ) : (
