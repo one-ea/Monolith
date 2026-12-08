@@ -63,14 +63,14 @@ export function Footer() {
               <Link
                 key={p.slug}
                 href={`/page/${p.slug}`}
-                className="text-[13px] text-muted-foreground/60 transition-colors duration-200 hover:text-foreground"
+                className="text-[13px] text-muted-foreground transition-colors duration-200 hover:text-foreground"
               >
                 {p.title}
               </Link>
             ))}
           </nav>
         )}
-        <p className="text-[12px] text-muted-foreground/50">{displayText}</p>
+        <p className="text-[12px] text-muted-foreground">{displayText}</p>
         <EdgeBadge />
       </AnimateIn>
     </footer>
