@@ -6,6 +6,7 @@ import { Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { AdminGate } from "@/components/admin-gate";
 import { SearchTrigger } from "@/components/search";
+import { ThemeModeToggle } from "@/components/theme-mode-toggle";
 import { fetchNavPages, type NavPage } from "@/lib/api";
 import { useSiteSettings } from "@/lib/site-settings";
 
@@ -109,6 +110,7 @@ export function Navbar() {
           </nav>
 
           <div className="flex items-center gap-[4px]">
+            <ThemeModeToggle />
             <SearchTrigger />
 
             <Sheet open={open} onOpenChange={setOpen}>
