@@ -37,7 +37,11 @@ import {
 import { writeAnalyticsPoint, isWebsiteAllowed } from "./analytics/ae-tracker";
 import { queryAEAnalytics } from "./analytics/ae-query";
 import { attachAnalyticsInsights } from "./analytics/insights";
-import { renderLlmsTxt, renderLlmsFullTxt, countContentChars, diffMarkdown, netContentDelta } from "@monolith/seo-core";
+import {
+  countContentChars, diffMarkdown, netContentDelta,
+  normalizeRssOrigin, renderLlmsTxt, renderLlmsFullTxt, renderRssFeed,
+  RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, type RssFeed,
+} from "@monolith/seo-core";
 
 /* ── 类型定义 ──────────────────────────────── */
 type Bindings = {
@@ -1586,45 +1590,33 @@ app.get("/rss.xml", async (c) => {
   const settings = await db.getSettings();
   if (settings.rss_enabled === "false") return c.text("RSS 未开启", 404);
 
-  const siteTitle = settings.site_title || "Monolith";
-  const siteDesc = settings.site_description || "";
-  // Prefer public origin: /rss.xml is reverse-proxied via Pages Functions, so
-  // request origin may be *.workers.dev. Keep consistent with sitemap/robots.
-  const siteUrl = pickSiteOrigin(settings, c.env, c.req.url);
+  // Pages 用同一条公开文章查询批量取正文；普通 XML 请求仍只读取摘要。
+  const withMarkdown = c.req.method === "GET" && c.req.query("format") === RSS_DATA_FORMAT;
+  const posts = await db.getRecentPublishedPosts(20, { includeContent: withMarkdown });
+  const configuredOrigin = normalizeRssOrigin(settings.site_origin) ?? normalizeRssOrigin(c.env.SITE_ORIGIN);
+  const buildDate = new Date().toUTCString();
+  const feed: RssFeed = {
+    siteTitle: settings.site_title || "Monolith",
+    siteDescription: settings.site_description || "",
+    // Leave the origin unset in feed data so Pages can supply its public request origin.
+    siteOrigin: configuredOrigin ?? (withMarkdown ? "" : new URL(c.req.url).origin),
+    buildDate,
+    items: posts.map((post) => {
+      const pubDate = parseUtcDate(post.createdAt);
+      return {
+        slug: post.slug,
+        title: post.title,
+        excerpt: post.excerpt || "",
+        pubDate: Number.isNaN(pubDate.getTime()) ? buildDate : pubDate.toUTCString(),
+        ...(withMarkdown ? { markdown: post.content } : {}),
+      };
+    }),
+  };
 
-  // 获取最新 20 篇文章（RSS 仅需摘要与元数据，不读取正文大字段）
-  const allPosts = await db.getRecentPublishedPosts(20, { includeContent: false });
+  if (withMarkdown) return c.json(feed, 200, { "Cache-Control": "no-store" });
 
-  const escXml = (s: string) =>
-    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-  const items = allPosts.map((p) => {
-    const pubDate = parseUtcDate(p.createdAt);
-    const pubDateStr = Number.isNaN(pubDate.getTime()) ? new Date().toUTCString() : pubDate.toUTCString();
-    return `    <item>
-      <title>${escXml(p.title)}</title>
-      <link>${siteUrl}/posts/${p.slug}</link>
-      <guid isPermaLink="true">${siteUrl}/posts/${p.slug}</guid>
-      <description>${escXml(p.excerpt || "")}</description>
-      <pubDate>${pubDateStr}</pubDate>
-    </item>`;
-  }).join("\n");
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
-  <channel>
-    <title>${escXml(siteTitle)}</title>
-    <link>${siteUrl}</link>
-    <description>${escXml(siteDesc)}</description>
-    <language>zh-CN</language>
-    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
-    <atom:link href="${siteUrl}/rss.xml" rel="self" type="application/rss+xml"/>
-${items}
-  </channel>
-</rss>`;
-
-  return new Response(xml, {
-    headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+  return new Response(renderRssFeed(feed), {
+    headers: { "Content-Type": RSS_CONTENT_TYPE, "Cache-Control": RSS_CACHE_CONTROL },
   });
 });
 

@@ -227,7 +227,7 @@ export function SearchOverlay() {
             value={query}
             onChange={(e) => handleInputChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            className="min-h-[44px] flex-1 bg-transparent text-[16px] text-foreground outline-none placeholder:text-muted-foreground/60 sm:text-[15px]"
+            className="min-h-[44px] flex-1 bg-transparent text-[16px] text-foreground outline-none placeholder:text-muted-foreground sm:text-[15px]"
           />
           {loading && <Loader2 className="h-[16px] w-[16px] text-muted-foreground animate-spin" />}
           <button
@@ -255,7 +255,7 @@ export function SearchOverlay() {
                       handleInputChange(item);
                       inputRef.current?.focus();
                     }}
-                    className="inline-flex min-h-[36px] items-center rounded-md border border-border/22 bg-background/28 px-[10px] text-[12px] text-muted-foreground/72 transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="inline-flex min-h-[36px] items-center rounded-md border border-border/22 bg-background/28 px-[10px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {item}
                   </button>
@@ -310,7 +310,7 @@ export function SearchOverlay() {
         </div>
 
         {/* 底部提示 */}
-        <div className="hidden items-center justify-between border-t border-border/20 px-[20px] py-[10px] text-[11px] text-muted-foreground/50 sm:flex">
+        <div className="hidden items-center justify-between border-t border-border/20 px-[20px] py-[10px] text-[11px] text-muted-foreground sm:flex">
           <div className="flex items-center gap-[12px]">
             <span className="flex items-center gap-[4px]">
               <kbd className="px-[4px] py-[1px] rounded bg-muted/40 font-mono text-[10px]">↑↓</kbd>
@@ -343,7 +343,7 @@ export function SearchTrigger() {
   return (
     <button
       onClick={triggerSearch}
-      className="inline-flex items-center justify-center h-[32px] w-[32px] rounded-md text-muted-foreground/50 hover:text-foreground hover:bg-accent/30 transition-all duration-200 cursor-pointer"
+      className="inline-flex items-center justify-center h-[32px] w-[32px] rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/30 transition-all duration-200 cursor-pointer"
       title="搜索 (Ctrl+K)"
     >
       <Search className="h-[16px] w-[16px]" />
