@@ -181,6 +181,8 @@ export type RevisionList = {
   current: { updatedAt: string; chars: number };
   /** 当前正文相对最新一份快照的净增删 */
   currentDelta: number | null;
+  /** 当前正文是否与最新一份快照逐字相同。净字数为 0 不代表一致（等长改写） */
+  currentMatchesLatest: boolean;
   versions: RevisionSummary[];
 };
 

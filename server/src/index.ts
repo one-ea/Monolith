@@ -1364,6 +1364,25 @@ app.post("/api/posts/:slug/reactions", async (c) => {
 
 const REVISION_HISTORY_LIMIT = 50;
 
+/**
+ * 修订历史共用的快照排序：时间倒序，同一时间再按 ID 倒序。
+ * `getPostVersions` 只按时间排序，而 D1 / Turso 的时间戳精确到秒，同一秒内的多份快照
+ * 顺序不确定。ID 自增，正好给出同秒内的保存先后。排序放在路由层，三个存储适配器都不用改。
+ */
+function sortSnapshots<T extends { id: number; createdAt: string }>(snapshots: T[]): T[] {
+  return [...snapshots].sort((a, b) => {
+    const byTime = b.createdAt.localeCompare(a.createdAt);
+    return byTime !== 0 ? byTime : b.id - a.id;
+  });
+}
+
+/** 版本 ID 必须整个参数都是十进制数字；`parseInt` 会把 `1abc`、`1.5` 当成 1 */
+function parseRevisionId(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
 app.get("/api/posts/:slug/revisions", async (c) => {
   const slug = c.req.param("slug");
   const db = c.get("db");
@@ -1377,30 +1396,33 @@ app.get("/api/posts/:slug/revisions", async (c) => {
   else c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
 
   const post = access.access.post;
-  const snapshots = await db.getPostVersions(slug);
-  const versions = snapshots.slice(0, REVISION_HISTORY_LIMIT).map((snapshot, index, list) => {
-    const previous = list[index + 1];
+  // 完整集合：第 N 份的「上一版」要从完整序列里取，先截断会把第 51 份误标成初版
+  const snapshots = sortSnapshots(await db.getPostVersions(slug));
+  const versions = snapshots.slice(0, REVISION_HISTORY_LIMIT).map((snapshot, index) => {
+    const previous = snapshots[index + 1];
     return {
       id: snapshot.id,
       createdAt: snapshot.createdAt,
       title: snapshot.title,
       chars: countContentChars(snapshot.content),
-      // 与更早一份快照相比的净增删；最早一份快照没有比较对象
+      // 与更早一份快照相比的净增删；只有真正的最早一份没有比较对象
       delta: previous ? netContentDelta(previous.content, snapshot.content) : null,
     };
   });
 
   return c.json({
     current: { updatedAt: post.updatedAt, chars: countContentChars(post.content) },
-    // 当前正文相对最新一份快照的净增删；为 0 说明自上次存快照后未改动
-    currentDelta: versions.length > 0 ? netContentDelta(snapshots[0].content, post.content) : null,
+    // 当前正文相对最新一份快照的净增删。净值为 0 只说明篇幅没变，不能据此认为正文一致，
+    // 所以另给一个按内容比较的明确标志。
+    currentDelta: snapshots.length > 0 ? netContentDelta(snapshots[0].content, post.content) : null,
+    currentMatchesLatest: snapshots.length > 0 && snapshots[0].content === post.content,
     versions,
   });
 });
 
 app.get("/api/posts/:slug/revisions/:id", async (c) => {
   const slug = c.req.param("slug");
-  const versionId = Number.parseInt(c.req.param("id"), 10);
+  const versionId = parseRevisionId(c.req.param("id"));
   const db = c.get("db");
   const access = await resolvePostAccess(c, slug);
   if (access.status === "not_found") {
@@ -1410,10 +1432,12 @@ app.get("/api/posts/:slug/revisions/:id", async (c) => {
   if (access.status === "locked") return lockedPostResponse(c, access.access, access.locks);
   if (access.unlockRequired) setPrivateNoStore(c);
   else c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
-  if (!Number.isInteger(versionId) || versionId <= 0) return c.json({ error: "无效的版本 ID" }, 400);
+  if (versionId === null) return c.json({ error: "无效的版本 ID" }, 400);
 
-  // 只接受属于本文章的快照；按时间倒序取，超出展示上限的旧快照不再提供正文
-  const snapshot = (await db.getPostVersions(slug)).find((item, index) => item.id === versionId && index < REVISION_HISTORY_LIMIT);
+  // 只接受属于本文章、且在展示上限内的快照（排序与列表接口一致）
+  const snapshot = sortSnapshots(await db.getPostVersions(slug))
+    .slice(0, REVISION_HISTORY_LIMIT)
+    .find((item) => item.id === versionId);
   if (!snapshot) return c.json({ error: "版本不存在", code: "revision_not_found" }, 404);
 
   return c.json({

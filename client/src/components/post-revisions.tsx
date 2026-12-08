@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { History, ChevronDown, ChevronRight } from "lucide-react";
 import {
   fetchPostRevisionDiff,
@@ -8,6 +8,7 @@ import {
   type RevisionSummary,
 } from "@/lib/api";
 import { renderMarkdown } from "@/lib/markdown";
+import { handleCopyCodeClick } from "@/lib/copy-code";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
 import type { RevisionChange } from "@monolith/seo-core";
@@ -27,6 +28,9 @@ export function PostRevisions({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showUnchanged, setShowUnchanged] = useState(false);
+  // 请求归属：连续点选两个版本时，只有最后一次选择的响应可以更新界面。
+  // 先发出、后返回的旧响应会被丢弃，否则会出现「选中 B、却显示 A 的改动」。
+  const requestSeq = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,17 +48,20 @@ export function PostRevisions({ slug }: { slug: string }) {
   }, [slug]);
 
   const pick = useCallback(async (revision: RevisionSummary) => {
+    const seq = ++requestSeq.current;
     setSelected(revision);
     setDetail(null);
     setError("");
     setLoading(true);
     try {
       const data = await fetchPostRevisionDiff(slug, revision.id);
+      if (seq !== requestSeq.current) return;
       setDetail(data);
     } catch {
+      if (seq !== requestSeq.current) return;
       setError("没能载入这一版的改动，请稍后再试。");
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }, [slug]);
 
@@ -85,7 +92,8 @@ export function PostRevisions({ slug }: { slug: string }) {
           <ul className="flex flex-col">
             {list.versions.map((revision, index) => {
               const isSelected = selected?.id === revision.id;
-              const isCurrent = index === 0 && list.currentDelta === 0;
+              // 用服务端按内容比较的标志，而不是净字数：等长改写的净字数也是 0，但正文并不一致
+              const isCurrent = index === 0 && list.currentMatchesLatest;
               return (
                 <li key={revision.id}>
                   <button
@@ -164,14 +172,21 @@ function RevisionDiffView({
             type="button"
             onClick={onToggleUnchanged}
             aria-expanded={showUnchanged}
-            className="min-h-[32px] rounded-md px-[8px] text-[12px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-[44px] items-center rounded-md px-[8px] text-[12px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]"
           >
             {showUnchanged ? "折叠未改动的段落" : `显示 ${unchanged} 段未改动内容`}
           </button>
         )}
       </div>
 
-      <div className="flex flex-col gap-[8px]">
+      {detail.diff.truncated && (
+        <p className="rounded-md border border-border/20 bg-muted/40 px-[12px] py-[8px] text-[12px] text-muted-foreground">
+          这一版与当前之间的改动范围很大，没有逐段细分，下面整块列出两边的全部段落。
+        </p>
+      )}
+
+      {/* 对比块里的代码块同样带「复制」按钮，点击交给与正文相同的处理函数 */}
+      <div className="flex flex-col gap-[8px]" onClick={handleCopyCodeClick}>
         {detail.diff.changes
           .filter((change) => change.kind !== "unchanged" || showUnchanged)
           .map((change, index) => <ChangeBlock key={`${change.kind}-${change.oldIndex ?? change.newIndex}-${index}`} change={change} />)}

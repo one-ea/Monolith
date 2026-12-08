@@ -120,8 +120,84 @@ test("revision detail rejects foreign, unknown and malformed snapshot ids", asyn
 
     assert.equal((await h.request(`/api/posts/mine/revisions/${foreign.id}`)).status, 404);
     assert.equal((await h.request("/api/posts/mine/revisions/99999")).status, 404);
+    // parseInt 会把 `1abc`、`1.5` 当成 1；必须校验整个参数
     assert.equal((await h.request("/api/posts/mine/revisions/abc")).status, 400);
     assert.equal((await h.request("/api/posts/mine/revisions/0")).status, 400);
+    await h.adapter.createPostVersion("mine");
+    const mine = (await h.adapter.getPostVersions("mine"))[0];
+    assert.equal((await h.request(`/api/posts/mine/revisions/${mine.id}`)).status, 200);
+    assert.equal((await h.request(`/api/posts/mine/revisions/${mine.id}abc`)).status, 400);
+    assert.equal((await h.request(`/api/posts/mine/revisions/${mine.id}.5`)).status, 400);
+    assert.equal((await h.request("/api/posts/mine/revisions/9007199254740993")).status, 400);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("snapshots saved within the same second are ordered newest first by id", async () => {
+  const h = await createHarness();
+  try {
+    await h.adapter.createPost({ slug: "burst", title: "T", content: "v0", published: true, listed: true, tags: [], category: "" } as never);
+    // 连续存三份快照，时间戳（秒级）相同
+    for (const body of ["v1", "v2", "v3"]) {
+      await h.adapter.updatePost("burst", { content: body });
+      await h.adapter.createPostVersion("burst");
+    }
+    const all = await h.adapter.getPostVersions("burst");
+    assert.equal(all.length, 3);
+
+    const body = await (await h.request("/api/posts/burst/revisions")).json() as {
+      currentMatchesLatest: boolean;
+      versions: { id: number; delta: number | null }[];
+    };
+    const ids = body.versions.map((v) => v.id);
+    // v1 -> v2 -> v3 各改了一个词：净字数都为 0，只有真正最早的那份没有上一版
+    assert.deepEqual(ids, [...all.map((v) => v.id)].sort((a, b) => b - a));
+    assert.equal(body.versions[0].delta, 0);
+    assert.equal(body.versions[1].delta, 0);
+    assert.equal(body.versions[2].delta, null);
+    assert.equal(body.currentMatchesLatest, true);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a post with more snapshots than the display limit still reports the previous version", async () => {
+  const h = await createHarness();
+  try {
+    await h.adapter.createPost({ slug: "many", title: "T", content: "body", published: true, listed: true, tags: [], category: "" } as never);
+    for (let i = 0; i < 52; i += 1) await h.adapter.createPostVersion("many");
+    const all = (await h.adapter.getPostVersions("many")).sort((a, b) => a.id - b.id);
+
+    const body = await (await h.request("/api/posts/many/revisions")).json() as {
+      versions: { id: number; delta: number | null }[];
+    };
+    assert.equal(body.versions.length, 50);
+    // 展示窗口里的最后一份（第 50 新）仍有上一版（第 51 新），不应被标成初版
+    assert.equal(body.versions[49].id, all[2].id);
+    assert.equal(body.versions[49].delta, 0);
+    // 窗口之外的第 51、52 份不提供正文
+    assert.equal((await h.request(`/api/posts/many/revisions/${all[1].id}`)).status, 404);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("currentMatchesLatest reflects content equality, not the net character delta", async () => {
+  const h = await createHarness();
+  try {
+    await h.adapter.createPost({ slug: "rewrite", title: "T", content: "内容甲", published: true, listed: true, tags: [], category: "" } as never);
+    await h.adapter.createPostVersion("rewrite");
+    // 等长改写：净字数为 0，但正文并不一致
+    await h.adapter.updatePost("rewrite", { content: "内容乙" });
+    const body = await (await h.request("/api/posts/rewrite/revisions")).json() as { currentDelta: number; currentMatchesLatest: boolean };
+    assert.equal(body.currentDelta, 0);
+    assert.equal(body.currentMatchesLatest, false);
+
+    await h.adapter.updatePost("rewrite", { content: "内容甲" });
+    const same = await (await h.request("/api/posts/rewrite/revisions")).json() as { currentDelta: number; currentMatchesLatest: boolean };
+    assert.equal(same.currentDelta, 0);
+    assert.equal(same.currentMatchesLatest, true);
   } finally {
     await h.dispose();
   }
