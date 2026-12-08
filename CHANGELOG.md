@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.10.0](https://github.com/one-ea/Monolith/compare/v2.9.0...v2.10.0) (2026-12-08)
+
+
+### ✨ Features
+
+* **post:** public revision history with paragraph diff ([#215](https://github.com/one-ea/Monolith/issues/215)) ([a487f4f](https://github.com/one-ea/Monolith/commit/a487f4f1cb74ea06c6022b3d14e1676bb39fb928))
+* **rss:** publish full article content in the feed ([#212](https://github.com/one-ea/Monolith/issues/212)) ([831b582](https://github.com/one-ea/Monolith/commit/831b5822c52904cbb33b16b261e3e2366e181ce2))
+* **search:** full-text search across content, tags and categories ([#209](https://github.com/one-ea/Monolith/issues/209)) ([214b8a7](https://github.com/one-ea/Monolith/commit/214b8a7e58214e26b5d70c5f6c41f1b37a019411))
+* **seo:** bot body prerender for all content routes + edge provenance badge ([#208](https://github.com/one-ea/Monolith/issues/208)) ([ff7d28f](https://github.com/one-ea/Monolith/commit/ff7d28fd083270e4023378511b638875743a0a91))
+* **ui:** let readers choose light or dark mode ([#213](https://github.com/one-ea/Monolith/issues/213)) ([3ad6144](https://github.com/one-ea/Monolith/commit/3ad61447dc339b782b79aff45db4c5c65a31f89a))
+
+
+### 🐛 Bug Fixes
+
+* **release:** remove package-name to unblock release-please tagging ([#204](https://github.com/one-ea/Monolith/issues/204)) ([4bf09d3](https://github.com/one-ea/Monolith/commit/4bf09d336b53f5a21f3c493c3290b08a36c6d2ca))
+* **release:** set empty package-name to align component validation ([#205](https://github.com/one-ea/Monolith/issues/205)) ([8023367](https://github.com/one-ea/Monolith/commit/802336792f4178c6d5d8f6cb4667aede91a8bad0))
+* **ui:** finish the text contrast sweep on the deferred files ([#214](https://github.com/one-ea/Monolith/issues/214)) ([346061a](https://github.com/one-ea/Monolith/commit/346061addfc669f062eaf5c1ba4ebb3296e7aa75))
+* **ui:** raise low-alpha text to WCAG AA contrast ([#210](https://github.com/one-ea/Monolith/issues/210)) ([d67ac9e](https://github.com/one-ea/Monolith/commit/d67ac9ee7d6bb55664a24171633c8cc2260a4488))
+* **ui:** unify classic light/dark palette and repair dark variant binding ([#207](https://github.com/one-ea/Monolith/issues/207)) ([a8740b0](https://github.com/one-ea/Monolith/commit/a8740b05e132839a04a65bb5fc0b384bb3197b95))
+
 ## [2.9.0](https://github.com/one-ea/Monolith/compare/v2.8.0...v2.9.0) (2026-12-07)
 
 
