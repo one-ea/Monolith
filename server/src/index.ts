@@ -38,6 +38,7 @@ import { writeAnalyticsPoint, isWebsiteAllowed } from "./analytics/ae-tracker";
 import { queryAEAnalytics } from "./analytics/ae-query";
 import { attachAnalyticsInsights } from "./analytics/insights";
 import {
+  countContentChars, diffMarkdown, netContentDelta,
   normalizeRssOrigin, renderLlmsTxt, renderLlmsFullTxt, renderRssFeed,
   RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, type RssFeed,
 } from "@monolith/seo-core";
@@ -1358,6 +1359,97 @@ app.post("/api/posts/:slug/reactions", async (c) => {
   const result = await db.toggleReaction(slug, body.type, ipHash);
   const reactions = await db.getReactions(slug);
   return c.json({ ...result, reactions });
+});
+
+/* ── 修订历史（公开）────────────────────────────────────────────
+   前台「本文修订」面板的数据源。列表接口只给时间、标题与字数，不返回旧正文：
+   旧版本不应成为可被搜索引擎单独收录的重复内容。正文仅在选定某一版后、
+   与当前正文对比时返回。访问校验与文章页一致：未发布 404，受保护 401。 */
+
+const REVISION_HISTORY_LIMIT = 50;
+
+/**
+ * 修订历史共用的快照排序：时间倒序，同一时间再按 ID 倒序。
+ * `getPostVersions` 只按时间排序，而 D1 / Turso 的时间戳精确到秒，同一秒内的多份快照
+ * 顺序不确定。ID 自增，正好给出同秒内的保存先后。排序放在路由层，三个存储适配器都不用改。
+ */
+function sortSnapshots<T extends { id: number; createdAt: string }>(snapshots: T[]): T[] {
+  return [...snapshots].sort((a, b) => {
+    const byTime = b.createdAt.localeCompare(a.createdAt);
+    return byTime !== 0 ? byTime : b.id - a.id;
+  });
+}
+
+/** 版本 ID 必须整个参数都是十进制数字；`parseInt` 会把 `1abc`、`1.5` 当成 1 */
+function parseRevisionId(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
+app.get("/api/posts/:slug/revisions", async (c) => {
+  const slug = c.req.param("slug");
+  const db = c.get("db");
+  const access = await resolvePostAccess(c, slug);
+  if (access.status === "not_found") {
+    setPrivateNoStore(c);
+    return c.json({ error: "文章未找到", code: "post_not_found" }, 404);
+  }
+  if (access.status === "locked") return lockedPostResponse(c, access.access, access.locks);
+  if (access.unlockRequired) setPrivateNoStore(c);
+  else c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
+
+  const post = access.access.post;
+  // 完整集合：第 N 份的「上一版」要从完整序列里取，先截断会把第 51 份误标成初版
+  const snapshots = sortSnapshots(await db.getPostVersions(slug));
+  const versions = snapshots.slice(0, REVISION_HISTORY_LIMIT).map((snapshot, index) => {
+    const previous = snapshots[index + 1];
+    return {
+      id: snapshot.id,
+      createdAt: snapshot.createdAt,
+      title: snapshot.title,
+      chars: countContentChars(snapshot.content),
+      // 与更早一份快照相比的净增删；只有真正的最早一份没有比较对象
+      delta: previous ? netContentDelta(previous.content, snapshot.content) : null,
+    };
+  });
+
+  return c.json({
+    current: { updatedAt: post.updatedAt, chars: countContentChars(post.content) },
+    // 当前正文相对最新一份快照的净增删。净值为 0 只说明篇幅没变，不能据此认为正文一致，
+    // 所以另给一个按内容比较的明确标志。
+    currentDelta: snapshots.length > 0 ? netContentDelta(snapshots[0].content, post.content) : null,
+    currentMatchesLatest: snapshots.length > 0 && snapshots[0].content === post.content,
+    versions,
+  });
+});
+
+app.get("/api/posts/:slug/revisions/:id", async (c) => {
+  const slug = c.req.param("slug");
+  const versionId = parseRevisionId(c.req.param("id"));
+  const db = c.get("db");
+  const access = await resolvePostAccess(c, slug);
+  if (access.status === "not_found") {
+    setPrivateNoStore(c);
+    return c.json({ error: "文章未找到", code: "post_not_found" }, 404);
+  }
+  if (access.status === "locked") return lockedPostResponse(c, access.access, access.locks);
+  if (access.unlockRequired) setPrivateNoStore(c);
+  else c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
+  if (versionId === null) return c.json({ error: "无效的版本 ID" }, 400);
+
+  // 只接受属于本文章、且在展示上限内的快照（排序与列表接口一致）
+  const snapshot = sortSnapshots(await db.getPostVersions(slug))
+    .slice(0, REVISION_HISTORY_LIMIT)
+    .find((item) => item.id === versionId);
+  if (!snapshot) return c.json({ error: "版本不存在", code: "revision_not_found" }, 404);
+
+  return c.json({
+    id: snapshot.id,
+    createdAt: snapshot.createdAt,
+    title: snapshot.title,
+    diff: diffMarkdown(snapshot.content, access.access.post.content),
+  });
 });
 
 // 公开：获取前台需要的设置（不含敏感信息）
