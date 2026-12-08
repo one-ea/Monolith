@@ -12,6 +12,7 @@ import Editor, { type Monaco } from "@monaco-editor/react";
 import type * as MonacoTypes from "monaco-editor";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
+import { createFallbackSlug, generateSlug } from "@/lib/slug";
 
 /** 检查面板状态图标（SEO / GEO 共用） */
 function AuditStatusIcon({ status }: { status: "pass" | "warn" | "fail" }) {
@@ -86,18 +87,6 @@ function handleEditorWillMount(monaco: Monaco) {
 }
 
 
-
-/** 生成 Slug（中文转拼音首字母 + 英文保留） */
-function generateSlug(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[\s]+/g, "-")
-    .replace(/[^\w\u4e00-\u9fa5-]/g, "")
-    .replace(/[\u4e00-\u9fa5]+/g, (m) => m.split("").map((c) => c.charCodeAt(0).toString(36)).join(""))
-    .replace(/--+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60);
-}
 
 /** 本地草稿存储 */
 const DRAFT_KEY = "monolith_editor_draft";
@@ -176,10 +165,13 @@ export function AdminEditor() {
     };
   }, [showPreview, form.content]);
   const [uploading, setUploading] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const pendingImageUploads = useRef(0);
   const [wordCount, setWordCount] = useState(0);
   const [metaCollapsed, setMetaCollapsed] = useState(false);
   const [zenMode, setZenMode] = useState(false);
   const [autoSlug, setAutoSlug] = useState(!isEdit);
+  const fallbackSlug = useRef<string | null>(null);
   const [lastSaved, setLastSaved] = useState<string>("");
   const formRef = useRef(form);
   const draftSlugRef = useRef<string | undefined>(params.slug);
@@ -333,6 +325,7 @@ export function AdminEditor() {
   // 内容与最近一次成功保存一致时不再重建草稿。
   useEffect(() => {
     const timer = setInterval(() => {
+      if (pendingImageUploads.current > 0) return;
       const current = formRef.current;
       if (!current.content.trim()) return;
       if (current.content === lastSavedContentRef.current) return;
@@ -391,6 +384,10 @@ export function AdminEditor() {
   };
 
   const handleSave = async (): Promise<boolean> => {
+    if (pendingImageUploads.current > 0) {
+      showMsg("请等待图片上传完成后保存", "error");
+      return false;
+    }
     if (!form.slug || !form.title) {
       showMsg("请填写 Slug 和标题", "error");
       return false;
@@ -482,61 +479,45 @@ export function AdminEditor() {
   };
 
   const handleImageUpload = async (file: File) => {
+    const editor = editorRef.current;
+    const model = editor?.getModel();
+    pendingImageUploads.current += 1;
     setUploading(true);
-    const placeholder = `![上传中... ${file.name}](uploading)`;
-    insertText(placeholder);
-    try {
-      const result = await uploadImage(file);
-      // 替换占位符为实际 URL
-      const editor = editorRef.current;
-      if (editor) {
-        const model = editor.getModel();
-        if (model) {
-          const fullText = model.getValue();
-          const idx = fullText.indexOf(placeholder);
-          if (idx !== -1) {
-            const before = fullText.substring(0, idx);
-            const startLine = (before.match(/\n/g) || []).length + 1;
-            const startCol = before.length - before.lastIndexOf("\n");
-            const endCol = startCol + placeholder.length;
-            editor.executeEdits("paste-image", [{
-              range: {
-                startLineNumber: startLine,
-                startColumn: startCol,
-                endLineNumber: startLine,
-                endColumn: endCol,
-              },
-              text: `![${file.name}](${result.url})`,
-            }]);
-          } else {
-            // 占位符未找到（可能被手动删除），直接插入
-            insertText(`![${file.name}](${result.url})`);
-          }
-        }
-      } else {
-        // fallback：直接替换 form 中的内容
-        setForm((prev) => ({
-          ...prev,
-          content: prev.content.replace(placeholder, `![${file.name}](${result.url})`),
-        }));
+    const name = file.name.replace(/[\\\[\]]/g, "\\$&").replace(/[\r\n]/g, " ");
+    const placeholder = `![上传中… ${name}](uploading-${crypto.randomUUID()})`;
+
+    const replacePlaceholder = (text: string) => {
+      if (!model) {
+        setForm((prev) => ({ ...prev, content: prev.content.replace(placeholder, () => text) }));
+        return;
       }
+      if (editorRef.current !== editor || editor?.getModel() !== model) return;
+      const offset = model.getValue().indexOf(placeholder);
+      if (offset === -1) return;
+      const start = model.getPositionAt(offset);
+      const end = model.getPositionAt(offset + placeholder.length);
+      editor.executeEdits("paste-image", [{
+        range: {
+          startLineNumber: start.lineNumber,
+          startColumn: start.column,
+          endLineNumber: end.lineNumber,
+          endColumn: end.column,
+        },
+        text,
+      }]);
+    };
+
+    try {
+      insertText(placeholder, true);
+      const result = await uploadImage(file);
+      replacePlaceholder(`![${name}](${result.url})`);
       showMsg("图片已上传", "success");
     } catch {
-      // 上传失败，移除占位符
-      const editor = editorRef.current;
-      if (editor) {
-        const model = editor.getModel();
-        if (model) {
-          const fullText = model.getValue();
-          const newText = fullText.replace(placeholder, "");
-          model.setValue(newText);
-        }
-      } else {
-        setForm((prev) => ({ ...prev, content: prev.content.replace(placeholder, "") }));
-      }
+      replacePlaceholder("");
       showMsg("图片上传失败", "error");
     } finally {
-      setUploading(false);
+      pendingImageUploads.current -= 1;
+      setUploading(pendingImageUploads.current > 0);
     }
   };
 
@@ -546,29 +527,32 @@ export function AdminEditor() {
     if (file?.type.startsWith("image/")) handleImageUpload(file);
   }, []);
 
-  const handlePaste = useCallback((e: React.ClipboardEvent) => {
-    const items = e.clipboardData.items;
-    for (const item of items) {
-      if (item.type.startsWith("image/")) {
-        const file = item.getAsFile();
-        if (file) handleImageUpload(file);
-      }
-    }
-  }, []);
+  const handlePaste = (e: React.ClipboardEvent) => {
+    if (!(e.target instanceof Element) || !e.target.closest(".monaco-editor")) return;
+    const images = Array.from(e.clipboardData.items)
+      .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+      .map((item) => item.getAsFile())
+      .filter((file) => file !== null);
+    if (images.length === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    images.forEach((file) => void handleImageUpload(file));
+  };
 
   const updateField = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
-    setForm((prev) => {
-      const next = { ...prev, [key]: value };
-      // 标题变化时自动更新 Slug
-      if (key === "title" && autoSlug && typeof value === "string") {
-        next.slug = generateSlug(value);
+    let slug: string | undefined;
+    if (key === "title" && autoSlug && typeof value === "string") {
+      slug = generateSlug(value);
+      if (!slug && value.trim()) {
+        fallbackSlug.current ??= createFallbackSlug();
+        slug = fallbackSlug.current;
       }
-      return next;
-    });
+    }
+    setForm((prev) => ({ ...prev, [key]: value, ...(slug !== undefined && { slug }) }));
   };
 
   /** 在 Monaco 编辑器中插入文本 */
-  const insertText = useCallback((text: string) => {
+  const insertText = useCallback((text: string, advanceCursor = false) => {
     const editor = editorRef.current;
     if (editor) {
       const selection = editor.getSelection();
@@ -583,6 +567,9 @@ export function AdminEditor() {
           },
           text: text,
         }]);
+        if (advanceCursor) {
+          editor.setPosition({ lineNumber: position.lineNumber, column: position.column + text.length });
+        }
         editor.focus();
       }
     } else {
@@ -684,7 +671,7 @@ export function AdminEditor() {
       className="mx-auto flex min-h-[calc(100vh-56px)] w-full max-w-[1280px] flex-col px-[12px] py-[16px] sm:px-[18px] sm:py-[20px] lg:h-[calc(100vh-56px)] lg:min-h-0"
       onDrop={handleDrop}
       onDragOver={(e) => e.preventDefault()}
-      onPaste={handlePaste}
+      onPasteCapture={handlePaste}
     >
       {/* ─── 顶栏 ─── */}
       <div className="mb-[12px] flex shrink-0 flex-col gap-[12px] rounded-md border border-border/18 bg-background/32 p-[12px] lg:flex-row lg:items-center lg:justify-between">
@@ -843,13 +830,17 @@ export function AdminEditor() {
             <div className="border-t border-border/12 px-[16px] pb-[16px] pt-[12px]">
               <div className="grid grid-cols-1 gap-[8px] sm:grid-cols-3 lg:grid-cols-5">
                 <div>
-                  <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">Slug {autoSlug && <span className="text-muted-foreground">（自动）</span>}</label>
+                  <label htmlFor="post-slug" className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">Slug {autoSlug && <span className="text-muted-foreground">（自动）</span>}</label>
                   <input
+                    id="post-slug"
                     value={form.slug}
                     onChange={(e) => { updateField("slug", e.target.value); setAutoSlug(false); }}
                     placeholder="my-article" disabled={isEdit}
                     className="h-[34px] w-full rounded-md border border-border/25 bg-background/28 px-[10px] font-mono text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25 disabled:opacity-40"
                   />
+                  {autoSlug && form.slug && form.slug === fallbackSlug.current && (
+                    <p className="mt-[4px] text-[12px] text-muted-foreground">已生成日期链接，可手动修改</p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-[4px] block text-[10px] uppercase tracking-normal text-muted-foreground">标签</label>
@@ -891,15 +882,16 @@ export function AdminEditor() {
                     />
                     <label className="inline-flex h-[34px] cursor-pointer items-center gap-[4px] rounded-md border border-border/25 bg-background/28 px-[10px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground">
                       <Upload className="h-[12px] w-[12px]" />
-                      <span>{uploading ? "上传中…" : "上传"}</span>
+                      <span>{uploadingCover ? "上传中…" : "上传"}</span>
                       <input
                         type="file"
                         accept="image/*"
+                        disabled={uploadingCover}
                         className="hidden"
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (!file) return;
-                          setUploading(true);
+                          setUploadingCover(true);
                           try {
                             const result = await uploadImage(file);
                             updateField("coverImage", result.url);
@@ -907,7 +899,7 @@ export function AdminEditor() {
                           } catch {
                             showMsg("封面图上传失败", "error");
                           } finally {
-                            setUploading(false);
+                            setUploadingCover(false);
                             e.target.value = "";
                           }
                         }}
@@ -1270,23 +1262,8 @@ export function AdminEditor() {
                   const previewMax = previewEl.scrollHeight - previewEl.clientHeight;
                   previewEl.scrollTop = ratio * previewMax;
                 });
-                // 监听 Monaco 编辑器的 paste 事件（处理粘贴图片）
                 const domNode = editor.getDomNode();
                 if (domNode) {
-                  domNode.addEventListener("paste", (e: Event) => {
-                    const ce = e as ClipboardEvent;
-                    const items = ce.clipboardData?.items;
-                    if (!items) return;
-                    for (const item of items) {
-                      if (item.type.startsWith("image/")) {
-                        ce.preventDefault();
-                        ce.stopPropagation();
-                        const file = item.getAsFile();
-                        if (file) handleImageUpload(file);
-                        return;
-                      }
-                    }
-                  });
                   // 拖拽上传
                   domNode.addEventListener("drop", (e: Event) => {
                     const de = e as DragEvent;
