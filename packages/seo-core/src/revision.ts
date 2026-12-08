@@ -38,7 +38,9 @@ export const MAX_DIFF_MIDDLE_BLOCKS = 2500;
 /**
  * 把 Markdown 切成对比单元。
  * 围栏代码块（``` / ~~~）整体作为一个单元，避免块内的空行把一段代码拆散；
- * 其余按空行分段，并去掉首尾空白。
+ * 其余按空行分段。只去掉块边界的空行，**保留正文缩进**——缩进承载 Markdown
+ * 语义（如 4 空格缩进是代码块），对块整体 trim 会把「缩进代码块 → 普通段落」
+ * 这类语义改动抹成未变更。
  */
 export function splitMarkdownBlocks(markdown: string): string[] {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
@@ -47,7 +49,9 @@ export function splitMarkdownBlocks(markdown: string): string[] {
   let fence: string | null = null;
 
   const flush = () => {
-    const text = current.join("\n").trim();
+    while (current.length > 0 && current[0].trim() === "") current.shift();
+    while (current.length > 0 && current[current.length - 1].trim() === "") current.pop();
+    const text = current.join("\n");
     if (text) blocks.push(text);
     current = [];
   };
@@ -177,11 +181,13 @@ export function countContentChars(text: string): number {
   return cjk + words;
 }
 
-/** 正文净变化（新增字数 − 删除字数），用于在版本列表里标出这一版是扩写还是精简 */
+/**
+ * 正文净变化（新增字数 − 删除字数），用于在版本列表里标出这一版是扩写还是精简。
+ *
+ * 未改动段落在两侧字符数完全相抵，所以净值恒等于全文直接做差——
+ * 不需要段落对齐，也就不为列表端点构建任何 LCS 矩阵（51 份快照就是 50 对比较）。
+ * 被丢弃的空行不含中日韩字符或拉丁词，不影响字数口径。
+ */
 export function netContentDelta(oldMarkdown: string, newMarkdown: string): number {
-  const diff = diffMarkdown(oldMarkdown, newMarkdown);
-  const size = (blocks: RevisionChange[]) => blocks.reduce((sum, c) => sum + countContentChars(c.text), 0);
-  const added = size(diff.changes.filter((c) => c.kind === "added"));
-  const removed = size(diff.changes.filter((c) => c.kind === "removed"));
-  return added - removed;
+  return countContentChars(newMarkdown) - countContentChars(oldMarkdown);
 }

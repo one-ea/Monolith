@@ -4,8 +4,14 @@ import { MAX_DIFF_MIDDLE_BLOCKS, diffMarkdown, splitMarkdownBlocks } from "./rev
 /* 修订对比：段落切分（围栏代码块不拆散）、前后缀剥离后的 LCS 差异、中间部分上限 */
 
 describe("splitMarkdownBlocks", () => {
-  it("按空行分段并去掉首尾空白", () => {
+  it("按空行分段，块边界的空行被去掉", () => {
     expect(splitMarkdownBlocks("第一段\n\n\n第二段\n  \n")).toEqual(["第一段", "第二段"]);
+  });
+
+  it("保留正文缩进——缩进代码块与同文本的普通段落是不同的内容", () => {
+    // 4 空格缩进是 Markdown 代码块；trim 会把它和普通段落抹成同一块
+    expect(splitMarkdownBlocks("    return 1;")).toEqual(["    return 1;"]);
+    expect(diffMarkdown("    return 1;", "return 1;")).toMatchObject({ added: 1, removed: 1, unchanged: 0 });
   });
 
   it("围栏代码块整体保留，块内空行不拆散", () => {
@@ -29,7 +35,8 @@ describe("splitMarkdownBlocks", () => {
   });
 
   it("闭合标记后允许空格与制表符", () => {
-    expect(splitMarkdownBlocks("```\na\n```  \t\n\nb")).toEqual(["```\na\n```", "b"]);
+    // 围栏在 ````  \t` 处闭合，b 独立成块；闭合行自身的内容（含尾随空白）按新语义保留
+    expect(splitMarkdownBlocks("```\na\n```  \t\n\nb")).toEqual(["```\na\n```  \t", "b"]);
   });
 
   it("开围栏行带语言标注时不会被当成闭合", () => {
@@ -219,5 +226,30 @@ describe("countContentChars / netContentDelta", () => {
     expect(netContentDelta("旧\n\n将被删掉", "旧")).toBeLessThan(0);
     // 等长改写：新增与删除的字数相抵，净值为 0
     expect(netContentDelta("内容甲", "内容乙")).toBe(0);
+  });
+
+  it("净字数直接做差，与逐段求和的旧实现恒等（无需构建 LCS 矩阵）", async () => {
+    const { countContentChars, diffMarkdown, netContentDelta } = await import("./revision");
+    // 确定性随机输入：净字数 = 全文字数差，两种算法必须给出完全相同的值
+    let state = 20261209;
+    const random = () => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+    const alphabet = ["alpha", "beta 代码", "gamma", "delta 参数", "epsilon 值"];
+    let mismatches = 0;
+    for (let round = 0; round < 300; round += 1) {
+      const oldBlocks = Array.from({ length: Math.floor(random() * 8) }, () => alphabet[Math.floor(random() * alphabet.length)]);
+      const newBlocks = Array.from({ length: Math.floor(random() * 8) }, () => alphabet[Math.floor(random() * alphabet.length)]);
+      const oldMd = oldBlocks.join("\n\n");
+      const newMd = newBlocks.join("\n\n");
+      const viaDirectSubtraction = netContentDelta(oldMd, newMd);
+      // 旧实现：对齐后逐段求和
+      const diff = diffMarkdown(oldMd, newMd);
+      const size = (blocks: { text: string }[]) => blocks.reduce((sum, c) => sum + countContentChars(c.text), 0);
+      const viaDiff = size(diff.changes.filter((c) => c.kind === "added")) - size(diff.changes.filter((c) => c.kind === "removed"));
+      if (viaDirectSubtraction !== viaDiff) mismatches += 1;
+    }
+    expect(mismatches).toBe(0);
   });
 });

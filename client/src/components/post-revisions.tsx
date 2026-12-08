@@ -7,7 +7,7 @@ import {
   type RevisionList,
   type RevisionSummary,
 } from "@/lib/api";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderMarkdown, renderMarkdownAsync, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
 import { handleCopyCodeClick } from "@/lib/copy-code";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
@@ -196,7 +196,8 @@ function RevisionDiffView({
 }
 
 /** 单个段落的呈现。走与正文相同的 Markdown 渲染器（含 DOMPurify 净化），排版保持一致；
-    增删只用左侧色条与底色区分，删除的段落整体变淡——不给代码块和标题加删除线。 */
+    增删只用左侧色条与底色区分，删除的段落整体变淡——不给代码块和标题加删除线。
+    含公式的段落走与正文一致的异步流程：同步渲染先上屏，KaTeX 加载完成后重绘。 */
 function ChangeBlock({ change }: { change: RevisionChange }) {
   const tone =
     change.kind === "added"
@@ -205,7 +206,22 @@ function ChangeBlock({ change }: { change: RevisionChange }) {
         ? "border-l-destructive bg-destructive/10 opacity-70"
         : "border-l-border bg-background/30";
   const label = change.kind === "added" ? "新增" : change.kind === "removed" ? "删除" : "未改动";
-  const html = renderMarkdown(change.text);
+  const [html, setHtml] = useState(() => renderMarkdown(change.text));
+
+  useEffect(() => {
+    // 同步结果先上屏；旧快照可能含公式而当前正文没有——KaTeX 不因此加载。
+    setHtml(renderMarkdown(change.text));
+    if (!hasMathFormula(change.text) || isKatexLoaded()) return;
+    let cancelled = false;
+    void renderMarkdownAsync(change.text)
+      .then((rendered) => {
+        if (!cancelled) setHtml(rendered);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [change.text]);
 
   return (
     <div className={`rounded-md border border-border/20 border-l-[3px] px-[14px] py-[10px] ${tone}`}>
