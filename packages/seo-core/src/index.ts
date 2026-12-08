@@ -9,3 +9,4 @@ export * from "./citability";
 export * from "./rules";
 export * from "./scoring";
 export * from "./image-size";
+export * from "./revision";

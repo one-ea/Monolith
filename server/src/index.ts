@@ -37,7 +37,7 @@ import {
 import { writeAnalyticsPoint, isWebsiteAllowed } from "./analytics/ae-tracker";
 import { queryAEAnalytics } from "./analytics/ae-query";
 import { attachAnalyticsInsights } from "./analytics/insights";
-import { renderLlmsTxt, renderLlmsFullTxt } from "@monolith/seo-core";
+import { renderLlmsTxt, renderLlmsFullTxt, countContentChars, diffMarkdown, netContentDelta } from "@monolith/seo-core";
 
 /* ── 类型定义 ──────────────────────────────── */
 type Bindings = {
@@ -1355,6 +1355,73 @@ app.post("/api/posts/:slug/reactions", async (c) => {
   const result = await db.toggleReaction(slug, body.type, ipHash);
   const reactions = await db.getReactions(slug);
   return c.json({ ...result, reactions });
+});
+
+/* ── 修订历史（公开）────────────────────────────────────────────
+   前台「本文修订」面板的数据源。列表接口只给时间、标题与字数，不返回旧正文：
+   旧版本不应成为可被搜索引擎单独收录的重复内容。正文仅在选定某一版后、
+   与当前正文对比时返回。访问校验与文章页一致：未发布 404，受保护 401。 */
+
+const REVISION_HISTORY_LIMIT = 50;
+
+app.get("/api/posts/:slug/revisions", async (c) => {
+  const slug = c.req.param("slug");
+  const db = c.get("db");
+  const access = await resolvePostAccess(c, slug);
+  if (access.status === "not_found") {
+    setPrivateNoStore(c);
+    return c.json({ error: "文章未找到", code: "post_not_found" }, 404);
+  }
+  if (access.status === "locked") return lockedPostResponse(c, access.access, access.locks);
+  if (access.unlockRequired) setPrivateNoStore(c);
+  else c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
+
+  const post = access.access.post;
+  const snapshots = await db.getPostVersions(slug);
+  const versions = snapshots.slice(0, REVISION_HISTORY_LIMIT).map((snapshot, index, list) => {
+    const previous = list[index + 1];
+    return {
+      id: snapshot.id,
+      createdAt: snapshot.createdAt,
+      title: snapshot.title,
+      chars: countContentChars(snapshot.content),
+      // 与更早一份快照相比的净增删；最早一份快照没有比较对象
+      delta: previous ? netContentDelta(previous.content, snapshot.content) : null,
+    };
+  });
+
+  return c.json({
+    current: { updatedAt: post.updatedAt, chars: countContentChars(post.content) },
+    // 当前正文相对最新一份快照的净增删；为 0 说明自上次存快照后未改动
+    currentDelta: versions.length > 0 ? netContentDelta(snapshots[0].content, post.content) : null,
+    versions,
+  });
+});
+
+app.get("/api/posts/:slug/revisions/:id", async (c) => {
+  const slug = c.req.param("slug");
+  const versionId = Number.parseInt(c.req.param("id"), 10);
+  const db = c.get("db");
+  const access = await resolvePostAccess(c, slug);
+  if (access.status === "not_found") {
+    setPrivateNoStore(c);
+    return c.json({ error: "文章未找到", code: "post_not_found" }, 404);
+  }
+  if (access.status === "locked") return lockedPostResponse(c, access.access, access.locks);
+  if (access.unlockRequired) setPrivateNoStore(c);
+  else c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
+  if (!Number.isInteger(versionId) || versionId <= 0) return c.json({ error: "无效的版本 ID" }, 400);
+
+  // 只接受属于本文章的快照；按时间倒序取，超出展示上限的旧快照不再提供正文
+  const snapshot = (await db.getPostVersions(slug)).find((item, index) => item.id === versionId && index < REVISION_HISTORY_LIMIT);
+  if (!snapshot) return c.json({ error: "版本不存在", code: "revision_not_found" }, 404);
+
+  return c.json({
+    id: snapshot.id,
+    createdAt: snapshot.createdAt,
+    title: snapshot.title,
+    diff: diffMarkdown(snapshot.content, access.access.post.content),
+  });
 });
 
 // 公开：获取前台需要的设置（不含敏感信息）

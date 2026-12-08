@@ -14,6 +14,7 @@ import { CommentsSection } from "@/components/comments";
 import { RelatedPosts } from "@/components/related-posts";
 import { SeriesNav } from "@/components/series-nav";
 import { PostReactions } from "@/components/post-reactions";
+import { PostRevisions } from "@/components/post-revisions";
 import { ShareButtons } from "@/components/share-buttons";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
@@ -354,6 +355,9 @@ export function PostPage() {
 
           {/* 表情反应 */}
           <PostReactions slug={post.slug} />
+
+          {/* 修订历史：有存档快照时才渲染 */}
+          <PostRevisions slug={post.slug} />
 
           {/* 系列导航 */}
           {post.seriesSlug && (
