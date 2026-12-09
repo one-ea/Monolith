@@ -46,6 +46,8 @@ export type ImgbedConfig = {
   extraFields?: Record<string, string>;
   /** 管理 API 类型：imgbed（CloudFlare-ImgBed）| lsky（兰空）| none（默认，禁用 list/delete） */
   manageApi?: ImgbedManageApi;
+  /** 可选：对外公开直链源站（如 https://cdn.example.com），用于上传域名与访问域名分离时的 ownsUrl 去重判定 */
+  publicOrigin?: string;
 };
 
 /** 常见图床响应中直链/src 的 JSON path 探测顺序 */
@@ -80,6 +82,7 @@ export class ImgbedAdapter implements IObjectStorage {
 
   private readonly config: Required<Pick<ImgbedConfig, "uploadUrl" | "fileField" | "responseType" | "manageApi">> & ImgbedConfig;
   private readonly origin: string;
+  private readonly publicOrigin: string | null;
 
   constructor(config: ImgbedConfig) {
     let origin = "";
@@ -99,7 +102,23 @@ export class ImgbedAdapter implements IObjectStorage {
     if (config.authStyle !== undefined && !["bearer", "header", "basic"].includes(config.authStyle)) {
       throw new Error(`IMGBED_AUTH_STYLE 只支持 bearer / header / basic，收到: ${config.authStyle}（query 型鉴权请改用 IMGBED_AUTH_QUERY）`);
     }
+    let publicOrigin: string | null = null;
+    const rawPublicOrigin = config.publicOrigin?.trim();
+    if (rawPublicOrigin) {
+      let parsedPublic: URL;
+      try {
+        parsedPublic = new URL(rawPublicOrigin);
+      } catch {
+        throw new Error(`IMGBED_PUBLIC_ORIGIN 不是合法 URL: ${rawPublicOrigin}`);
+      }
+      const isLocalPublic = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(parsedPublic.hostname);
+      if (parsedPublic.protocol !== "https:" && !(parsedPublic.protocol === "http:" && isLocalPublic)) {
+        throw new Error("IMGBED_PUBLIC_ORIGIN 必须是 https:// 地址（本地回环地址可用 http）");
+      }
+      publicOrigin = parsedPublic.origin;
+    }
     this.origin = origin;
+    this.publicOrigin = publicOrigin;
     this.config = {
       ...config,
       uploadUrl: config.uploadUrl,
@@ -179,7 +198,8 @@ export class ImgbedAdapter implements IObjectStorage {
   /** 判断 URL 是否已属于本图床（外链转存、localize 时跳过，避免重复回传） */
   ownsUrl(url: string): boolean {
     try {
-      return new URL(url).origin === this.origin;
+      const origin = new URL(url).origin;
+      return origin === this.origin || (this.publicOrigin !== null && origin === this.publicOrigin);
     } catch {
       return false;
     }
