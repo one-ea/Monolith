@@ -97,6 +97,67 @@ export function filterPaletteItems(commandInput: string, tags: readonly string[]
     .map((t) => tagItem(t.tag));
 }
 
+export type PaletteLoadStatus = "loading" | "ready" | "error";
+
+export type RandomCommandState = {
+  disabled: boolean;
+  action: "navigate" | "retry" | "none";
+  description: string;
+};
+
+/** 区分 /random 在文章列表加载中、失败可重试、空列表与就绪四类状态 */
+export function getRandomCommandState(
+  status: PaletteLoadStatus,
+  slugCount: number,
+): RandomCommandState {
+  if (status === "loading") {
+    return { disabled: true, action: "none", description: "正在加载文章列表…" };
+  }
+  if (status === "error") {
+    return { disabled: false, action: "retry", description: "文章列表加载失败，点击或按回车重试" };
+  }
+  if (slugCount === 0) {
+    return { disabled: true, action: "none", description: "暂无可打开的已发布文章" };
+  }
+  return { disabled: false, action: "navigate", description: "随机打开一篇文章" };
+}
+
+export type ThemeCommandPlan = {
+  /** 写入读者偏好的值；null 表示清除偏好（与站点默认一致） */
+  preference: "light" | "dark" | null;
+  /** 传给 applySiteTheme 的目标模式 */
+  appliedMode: "light" | "dark" | "system";
+  /** 站点设置尚未 ready 时暂存待核对模式，等 ready 后再决定是否清除偏好 */
+  pendingMode: "light" | "dark" | null;
+};
+
+/** 规划主题命令的偏好写入：站点设置就绪前不清除偏好，避免被稍后到达的远程设置覆写 */
+export function planThemeCommand(
+  targetMode: "light" | "dark",
+  siteMode: "light" | "dark" | "system",
+  siteEffectiveMode: "light" | "dark",
+  ready: boolean,
+): ThemeCommandPlan {
+  if (!ready) {
+    return { preference: targetMode, appliedMode: targetMode, pendingMode: targetMode };
+  }
+  const matchesSiteDefault = targetMode === siteEffectiveMode;
+  return {
+    preference: matchesSiteDefault ? null : targetMode,
+    appliedMode: matchesSiteDefault ? siteMode : targetMode,
+    pendingMode: null,
+  };
+}
+
+/** 站点设置就绪后，若读者当前仍停留在暂存模式且与站点默认一致，则清除显式偏好 */
+export function shouldClearPendingThemePreference(
+  pendingMode: "light" | "dark" | null,
+  siteEffectiveMode: "light" | "dark",
+  currentPreference: "light" | "dark" | null,
+): boolean {
+  return pendingMode !== null && currentPreference === pendingMode && pendingMode === siteEffectiveMode;
+}
+
 /**
  * 执行 random 命令：从可用 slug 中均匀随机取一个。
  * slug 列表为空时返回 null（调用方提示命令暂不可用）。

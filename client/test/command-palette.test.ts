@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   commandInputOf,
   filterPaletteItems,
+  getRandomCommandState,
   isCommandInput,
+  planThemeCommand,
   randomPostHref,
+  shouldClearPendingThemePreference,
 } from "../src/lib/command-palette";
 
 /* ⌘K 命令面板：/ 前缀识别、前缀过滤、标签回退、random */
@@ -94,5 +97,61 @@ describe("randomPostHref", () => {
       const href = randomPostHref(slugs);
       expect(slugs.map((s) => `/posts/${s}`)).toContain(href);
     }
+  });
+});
+
+describe("getRandomCommandState", () => {
+  it("区分加载中、加载失败、空文章与可跳转四种状态", () => {
+    expect(getRandomCommandState("loading", 0)).toEqual({
+      disabled: true,
+      action: "none",
+      description: "正在加载文章列表…",
+    });
+    expect(getRandomCommandState("error", 0)).toEqual({
+      disabled: false,
+      action: "retry",
+      description: "文章列表加载失败，点击或按回车重试",
+    });
+    expect(getRandomCommandState("ready", 0)).toEqual({
+      disabled: true,
+      action: "none",
+      description: "暂无可打开的已发布文章",
+    });
+    expect(getRandomCommandState("ready", 3)).toEqual({
+      disabled: false,
+      action: "navigate",
+      description: "随机打开一篇文章",
+    });
+  });
+});
+
+describe("planThemeCommand / shouldClearPendingThemePreference", () => {
+  it("站点设置未就绪前显式写入读者偏好并暂存待核对模式", () => {
+    expect(planThemeCommand("light", "light", "light", false)).toEqual({
+      preference: "light",
+      appliedMode: "light",
+      pendingMode: "light",
+    });
+  });
+
+  it("站点设置就绪且切回默认时清除读者偏好并跟随站点", () => {
+    expect(planThemeCommand("dark", "system", "dark", true)).toEqual({
+      preference: null,
+      appliedMode: "system",
+      pendingMode: null,
+    });
+    expect(planThemeCommand("light", "dark", "dark", true)).toEqual({
+      preference: "light",
+      appliedMode: "light",
+      pendingMode: null,
+    });
+  });
+
+  it("就绪后仅在读者偏好未改且恰与站点默认一致时清除暂存偏好", () => {
+    expect(shouldClearPendingThemePreference("light", "light", "light")).toBe(true);
+    expect(shouldClearPendingThemePreference("light", "dark", "light")).toBe(false);
+    expect(shouldClearPendingThemePreference("light", "light", "dark")).toBe(false);
+    expect(shouldClearPendingThemePreference("light", "light", null)).toBe(false);
+    expect(shouldClearPendingThemePreference(null, "light", "light")).toBe(false);
   });
 });

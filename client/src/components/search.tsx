@@ -1,23 +1,29 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { Link, useLocation } from "wouter";
 import { Search, X, FileText, Loader2 } from "lucide-react";
 import { useSiteSettings } from "@/lib/site-settings";
 import {
+  THEME_EVENT,
   applySiteTheme,
   effectiveThemeMode,
   normalizeSiteThemeMode,
   normalizeTheme,
+  readReaderThemePreference,
   resolveSiteThemeMode,
   writeReaderThemePreference,
 } from "@/lib/theme/theme";
 import {
   commandInputOf,
   filterPaletteItems,
+  getRandomCommandState,
   isCommandInput,
+  planThemeCommand,
   randomPostHref,
+  shouldClearPendingThemePreference,
   type PaletteItem,
+  type PaletteLoadStatus,
 } from "@/lib/command-palette";
 
 type SearchResult = {
@@ -37,25 +43,39 @@ const API_BASE = "";
 /** 面板数据缓存：标签热度（搜索建议）+ 全部文章 slug（random 命令）。
     模块级缓存，整个会话只拉一次；/api/posts 已有边缘缓存，代价可忽略。 */
 type PaletteData = { tags: string[]; slugs: string[] };
+type PaletteLoadResult =
+  | { status: "ready"; data: PaletteData }
+  | { status: "error" };
+
 let paletteCache: PaletteData | null = null;
-async function loadPaletteData(): Promise<PaletteData> {
-  if (paletteCache) return paletteCache;
-  try {
-    const res = await fetch(`${API_BASE}/api/posts`);
-    if (!res.ok) return { tags: [], slugs: [] };
-    const posts = (await res.json()) as { tags?: string[]; slug?: string }[];
-    const counts = new Map<string, number>();
-    for (const post of posts) {
-      for (const tag of post.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+let paletteInFlight: Promise<PaletteLoadResult> | null = null;
+
+async function loadPaletteData(): Promise<PaletteLoadResult> {
+  if (paletteCache) return { status: "ready", data: paletteCache };
+  if (paletteInFlight) return paletteInFlight;
+
+  paletteInFlight = (async (): Promise<PaletteLoadResult> => {
+    try {
+      const res = await fetch(`${API_BASE}/api/posts`);
+      if (!res.ok) return { status: "error" };
+      const posts = (await res.json()) as { tags?: string[]; slug?: string }[];
+      const counts = new Map<string, number>();
+      for (const post of posts) {
+        for (const tag of post.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+      paletteCache = {
+        tags: [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([tag]) => tag),
+        slugs: posts.map((post) => post.slug).filter((slug): slug is string => Boolean(slug)),
+      };
+      return { status: "ready", data: paletteCache };
+    } catch {
+      return { status: "error" };
+    } finally {
+      paletteInFlight = null;
     }
-    paletteCache = {
-      tags: [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([tag]) => tag),
-      slugs: posts.map((post) => post.slug).filter((slug): slug is string => Boolean(slug)),
-    };
-    return paletteCache;
-  } catch {
-    return { tags: [], slugs: [] };
-  }
+  })();
+
+  return paletteInFlight;
 }
 
 function findSelectedResult(results: SearchResult[], selectedIndex: number) {
@@ -100,22 +120,36 @@ function splitByQuery(text: string, query: string) {
 }
 
 export function SearchOverlay() {
-  const { settings } = useSiteSettings();
+  const { settings, ready } = useSiteSettings();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [palette, setPalette] = useState<PaletteData>({ tags: [], slugs: [] });
+  const [palette, setPalette] = useState<PaletteData>(() => paletteCache ?? { tags: [], slugs: [] });
+  const [paletteStatus, setPaletteStatus] = useState<PaletteLoadStatus>(() => (paletteCache ? "ready" : "loading"));
   const [deepLinkSearch, setDeepLinkSearch] = useState(false);
+  const idPrefix = useId();
+  const listboxId = `${idPrefix}-listbox`;
+  const optionId = (index: number) => `${idPrefix}-option-${index}`;
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const searchRequestRef = useRef<AbortController>(null);
+  const paletteReqIdRef = useRef(0);
+  const pendingThemeModeRef = useRef<"light" | "dark" | null>(null);
+  const applyingThemeRef = useRef(false);
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
   const [location] = useLocation();
 
   const commandMode = !deepLinkSearch && isCommandInput(query);
   const commandItems = commandMode ? filterPaletteItems(commandInputOf(query), palette.tags) : [];
+  const activeLength = commandMode ? commandItems.length : results.length;
+  const hasOptions = activeLength > 0;
+  const activeIndex = hasOptions ? Math.max(0, Math.min(selectedIndex, activeLength - 1)) : -1;
+  const activeOptionId = activeIndex >= 0 ? optionId(activeIndex) : undefined;
 
   const cancelSearch = useCallback(() => {
     clearTimeout(debounceRef.current);
@@ -124,17 +158,61 @@ export function SearchOverlay() {
 
   useEffect(() => cancelSearch, [cancelSearch]);
 
+  const fetchPaletteData = useCallback(() => {
+    if (paletteCache) {
+      setPalette(paletteCache);
+      setPaletteStatus("ready");
+      return;
+    }
+    const reqId = ++paletteReqIdRef.current;
+    setPaletteStatus("loading");
+    void loadPaletteData().then((result) => {
+      if (paletteReqIdRef.current !== reqId) return;
+      if (result.status === "ready") {
+        setPalette(result.data);
+        setPaletteStatus("ready");
+      } else {
+        setPaletteStatus("error");
+      }
+    });
+  }, []);
+
   // 首次打开时加载面板数据（站内标签热度 + 文章 slug）
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
-    void loadPaletteData().then((data) => {
-      if (!cancelled) setPalette(data);
-    });
-    return () => {
-      cancelled = true;
+    fetchPaletteData();
+  }, [open, fetchPaletteData]);
+
+  // 外部入口在 settings 就绪前切换主题时清除未决的延迟校验，避免覆盖更新的用户操作
+  useEffect(() => {
+    const onThemeChange = () => {
+      if (!readyRef.current && !applyingThemeRef.current) {
+        pendingThemeModeRef.current = null;
+      }
     };
-  }, [open]);
+    window.addEventListener(THEME_EVENT, onThemeChange);
+    return () => window.removeEventListener(THEME_EVENT, onThemeChange);
+  }, []);
+
+  // 站点设置就绪后核对在 ready 前执行的 /theme 命令：若恰与站点默认一致则清除读者偏好
+  useEffect(() => {
+    if (!ready) return;
+    const pending = pendingThemeModeRef.current;
+    if (!pending) return;
+    pendingThemeModeRef.current = null;
+    const siteMode = normalizeSiteThemeMode(settings.site_theme_mode);
+    const siteEffective = effectiveThemeMode(siteMode);
+    if (!shouldClearPendingThemePreference(pending, siteEffective, readReaderThemePreference())) {
+      return;
+    }
+    writeReaderThemePreference(null);
+    applyingThemeRef.current = true;
+    try {
+      applySiteTheme(resolveSiteThemeMode(siteMode), normalizeTheme(settings.site_theme_design), { cookieMode: siteMode });
+    } finally {
+      applyingThemeRef.current = false;
+    }
+  }, [ready, settings.site_theme_mode, settings.site_theme_design]);
 
   // 全局快捷键 Ctrl+K / ⌘K
   useEffect(() => {
@@ -217,49 +295,64 @@ export function SearchOverlay() {
     debounceRef.current = setTimeout(() => doSearch(value), 300);
   };
 
-  // 执行命令项；随机文章在没有可用 slug 时保持面板打开
+  // 执行命令项；/random 区分加载中（禁用）、加载失败（重试）、空文章（禁用）与正常跳转
   const executePaletteItem = useCallback(
     (item: PaletteItem) => {
       if (item.kind === "theme" && item.themeMode) {
         // 与顶栏明暗切换同一套偏好引擎（#213）：
-        // 切回站点默认时清除读者偏好；cookie 始终只缓存站点值
+        // 站点设置未就绪时先显式记录读者偏好，待 ready 后再判断是否切回默认并清除；
+        // cookie 始终只缓存站点值
         const siteMode = normalizeSiteThemeMode(settings.site_theme_mode);
         const design = normalizeTheme(settings.site_theme_design);
-        writeReaderThemePreference(item.themeMode === effectiveThemeMode(siteMode) ? null : item.themeMode);
-        applySiteTheme(resolveSiteThemeMode(siteMode), design, { cookieMode: siteMode });
+        const plan = planThemeCommand(item.themeMode, siteMode, effectiveThemeMode(siteMode), ready);
+        pendingThemeModeRef.current = plan.pendingMode;
+        writeReaderThemePreference(plan.preference);
+        applyingThemeRef.current = true;
+        try {
+          applySiteTheme(plan.appliedMode, design, { cookieMode: siteMode });
+        } finally {
+          applyingThemeRef.current = false;
+        }
         setOpen(false);
         return;
       }
       if (item.kind === "navigate") {
         let href = item.href;
-        if (item.input === "random") href = randomPostHref(palette.slugs) ?? undefined;
+        if (item.input === "random") {
+          const randomState = getRandomCommandState(paletteStatus, palette.slugs.length);
+          if (randomState.action === "retry") {
+            fetchPaletteData();
+            return;
+          }
+          if (randomState.action !== "navigate") return;
+          href = randomPostHref(palette.slugs) ?? undefined;
+        }
         if (!href) return;
         setOpen(false);
         window.location.href = href;
       }
     },
-    [settings.site_theme_mode, settings.site_theme_design, palette.slugs],
+    [settings.site_theme_mode, settings.site_theme_design, ready, paletteStatus, palette.slugs, fetchPaletteData],
   );
 
   // 键盘导航：命令模式下在命令项之间移动，搜索模式下在结果之间移动
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    const activeLength = commandMode ? commandItems.length : results.length;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (activeLength === 0) return;
       const nextIndex = Math.max(0, Math.min(
-        selectedIndex + (e.key === "ArrowDown" ? 1 : -1),
+        activeIndex + (e.key === "ArrowDown" ? 1 : -1),
         activeLength - 1,
       ));
       setSelectedIndex(nextIndex);
-      if (commandMode) listRef.current?.children.item(nextIndex)?.scrollIntoView({ block: "nearest" });
+      listboxRef.current?.children.item(nextIndex)?.scrollIntoView({ block: "nearest" });
     } else if (e.key === "Enter") {
       if (commandMode) {
-        const item = commandItems[selectedIndex];
+        const item = commandItems[activeIndex];
         if (item) executePaletteItem(item);
         return;
       }
-      const selected = findSelectedResult(results, selectedIndex);
+      const selected = findSelectedResult(results, activeIndex);
       if (selected) {
         setOpen(false);
         window.location.href = `/posts/${selected.slug}`;
@@ -306,6 +399,12 @@ export function SearchOverlay() {
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-label="搜索文章或输入斜杠命令"
+            aria-autocomplete="list"
+            aria-expanded={hasOptions}
+            aria-controls={hasOptions ? listboxId : undefined}
+            aria-activedescendant={activeOptionId}
             placeholder="搜索标题、正文、标签…"
             value={query}
             onChange={(e) => handleInputChange(e.target.value)}
@@ -326,20 +425,48 @@ export function SearchOverlay() {
         <div ref={listRef} className="max-h-[min(62vh,440px)] overflow-y-auto">
           {commandMode ? (
             commandItems.length > 0 ? (
-              commandItems.map((item, index) => (
-                <button
-                  key={item.input}
-                  type="button"
-                  onMouseEnter={() => setSelectedIndex(index)}
-                  onClick={() => executePaletteItem(item)}
-                  className={`flex min-h-[48px] w-full cursor-pointer items-center gap-[12px] px-[14px] text-left transition-colors duration-150 sm:px-[20px] ${
-                    index === selectedIndex ? "bg-accent/60" : "hover:bg-accent/30"
-                  }`}
-                >
-                  <span className="min-w-0 flex-1 break-words font-mono text-[13px] text-foreground">/{item.input}</span>
-                  <span className="shrink-0 text-[12px] text-muted-foreground">{item.description}</span>
-                </button>
-              ))
+              <div ref={listboxRef} id={listboxId} role="listbox" aria-label="可用命令">
+                {commandItems.map((item, index) => {
+                  const randomState = item.input === "random"
+                    ? getRandomCommandState(paletteStatus, palette.slugs.length)
+                    : null;
+                  const isDisabled = randomState?.disabled ?? false;
+                  const isError = randomState?.action === "retry";
+                  const description = randomState ? randomState.description : item.description;
+                  const isSelected = index === activeIndex;
+
+                  return (
+                    <button
+                      key={item.input}
+                      id={optionId(index)}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-disabled={isDisabled || undefined}
+                      tabIndex={-1}
+                      onMouseEnter={() => setSelectedIndex(index)}
+                      onClick={() => {
+                        if (!isDisabled) executePaletteItem(item);
+                      }}
+                      className={`flex min-h-[48px] w-full items-center gap-[12px] px-[14px] text-left transition-colors duration-150 sm:px-[20px] ${
+                        isDisabled ? "cursor-not-allowed" : "cursor-pointer"
+                      } ${
+                        isSelected ? "bg-accent/60" : isDisabled ? "" : "hover:bg-accent/30"
+                      }`}
+                    >
+                      <span className={`min-w-0 flex-1 break-words font-mono text-[13px] ${isDisabled ? "text-foreground/75" : "text-foreground"}`}>
+                        /{item.input}
+                      </span>
+                      <span className={`inline-flex shrink-0 items-center gap-[6px] text-[12px] ${isError ? "text-destructive" : "text-muted-foreground"}`}>
+                        {randomState && paletteStatus === "loading" && (
+                          <Loader2 className="h-[12px] w-[12px] animate-spin" aria-hidden="true" />
+                        )}
+                        {description}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
               <div className="flex flex-col items-center justify-center py-[40px] text-muted-foreground">
                 <p className="text-[13px] text-foreground/82">无匹配命令</p>
@@ -371,49 +498,61 @@ export function SearchOverlay() {
             </div>
           )}
 
-          {results.map((result, index) => (
-            <Link
-              key={result.slug}
-              href={`/posts/${result.slug}`}
-              onClick={() => setOpen(false)}
-              className={`flex min-h-[72px] cursor-pointer items-start gap-[12px] px-[14px] py-[14px] transition-colors duration-150 sm:px-[20px] ${
-                index === selectedIndex
-                  ? "bg-accent/60"
-                  : "hover:bg-accent/30"
-              }`}
-            >
-              <div className={`mt-[2px] flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-md bg-gradient-to-br ${result.coverColor || "from-gray-500/20 to-gray-600/20"}`}>
-                <FileText className="h-[16px] w-[16px] text-muted-foreground/80" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="text-[14px] font-medium text-foreground truncate">
-                  {highlightText(result.title, query)}
-                </h4>
-                {result.snippet ? (
-                  <p className="mt-[4px] line-clamp-2 text-[12px] text-muted-foreground">
-                    <span className="mr-[6px] inline-flex align-middle rounded-sm bg-muted/60 px-[5px] py-[1px] font-mono text-[10px] text-foreground-secondary">正文</span>
-                    {highlightText(result.snippet, query)}
-                  </p>
-                ) : result.excerpt ? (
-                  <p className="mt-[4px] line-clamp-2 text-[12px] text-muted-foreground">
-                    {highlightText(result.excerpt, query)}
-                  </p>
-                ) : null}
-                {result.tags.length > 0 && (
-                  <div className="flex gap-[6px] mt-[6px]">
-                    {result.tags.slice(0, 3).map((tag) => (
-                      <span
-                        key={tag}
-                        className="text-[10px] px-[6px] py-[1px] rounded-full bg-muted/60 text-muted-foreground"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Link>
-          ))}
+          {results.length > 0 && (
+            <div ref={listboxRef} id={listboxId} role="listbox" aria-label="搜索结果">
+              {results.map((result, index) => {
+                const isSelected = index === activeIndex;
+                return (
+                  <Link
+                    key={result.slug}
+                    id={optionId(index)}
+                    href={`/posts/${result.slug}`}
+                    role="option"
+                    aria-selected={isSelected}
+                    tabIndex={-1}
+                    onMouseEnter={() => setSelectedIndex(index)}
+                    onClick={() => setOpen(false)}
+                    className={`flex min-h-[72px] cursor-pointer items-start gap-[12px] px-[14px] py-[14px] transition-colors duration-150 sm:px-[20px] ${
+                      isSelected
+                        ? "bg-accent/60"
+                        : "hover:bg-accent/30"
+                    }`}
+                  >
+                    <div className={`mt-[2px] flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-md bg-gradient-to-br ${result.coverColor || "from-gray-500/20 to-gray-600/20"}`}>
+                      <FileText className="h-[16px] w-[16px] text-muted-foreground/80" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-[14px] font-medium text-foreground truncate">
+                        {highlightText(result.title, query)}
+                      </h4>
+                      {result.snippet ? (
+                        <p className="mt-[4px] line-clamp-2 text-[12px] text-muted-foreground">
+                          <span className="mr-[6px] inline-flex align-middle rounded-sm bg-muted/60 px-[5px] py-[1px] font-mono text-[10px] text-foreground-secondary">正文</span>
+                          {highlightText(result.snippet, query)}
+                        </p>
+                      ) : result.excerpt ? (
+                        <p className="mt-[4px] line-clamp-2 text-[12px] text-muted-foreground">
+                          {highlightText(result.excerpt, query)}
+                        </p>
+                      ) : null}
+                      {result.tags.length > 0 && (
+                        <div className="flex gap-[6px] mt-[6px]">
+                          {result.tags.slice(0, 3).map((tag) => (
+                            <span
+                              key={tag}
+                              className="text-[10px] px-[6px] py-[1px] rounded-full bg-muted/60 text-muted-foreground"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
             </>
           )}
         </div>
