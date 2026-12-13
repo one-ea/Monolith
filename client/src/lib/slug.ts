@@ -18,3 +18,15 @@ export function createFallbackSlug(now = new Date(), random = Math.random()): st
   const suffix = random.toString(36).slice(2, 7).padEnd(5, "0");
   return `post-${date}-${suffix}`;
 }
+
+/** 校验 URL slug：小写字母/数字/Unicode 字符与单连字符，禁止连续或首尾连字符 */
+export function isValidSlug(slug: string): boolean {
+  return (
+    /^[\p{L}\p{N}\p{M}-]+$/u.test(slug) &&
+    /[\p{L}\p{N}]/u.test(slug) &&
+    slug === slug.toLowerCase() &&
+    !slug.includes("--") &&
+    !slug.startsWith("-") &&
+    !slug.endsWith("-")
+  );
+}
