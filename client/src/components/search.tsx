@@ -444,6 +444,7 @@ export function SearchOverlay() {
                       aria-selected={isSelected}
                       aria-disabled={isDisabled || undefined}
                       tabIndex={-1}
+                      onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => setSelectedIndex(index)}
                       onClick={() => {
                         if (!isDisabled) executePaletteItem(item);
