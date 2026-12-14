@@ -1,24 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Settings, X, Minus, Plus, Type, Moon, Sun, Monitor, Minimize, BookOpen } from "lucide-react";
+import { Settings, X, Minus, Plus, Type, Moon, Sun, Monitor, Minimize, BookOpen, RotateCcw } from "lucide-react";
+import {
+  DEFAULT_READING_PREFERENCES,
+  clampReadingFontSize,
+  clampReadingLineHeight,
+  clampReadingMaxWidth,
+  normalizeReadingPreferences,
+  type ReadingTheme,
+  type FontFamily,
+  type ReadingPreferences,
+} from "@/lib/reading-mode";
 
-export type ReadingTheme = "light" | "sepia" | "dark" | "system";
-export type FontFamily = "sans" | "serif";
-
-export interface ReadingPreferences {
-  theme: ReadingTheme;
-  fontFamily: FontFamily;
-  fontSize: number; // base font size, default 17
-  lineHeight: number; // base line height, default 2.0
-  maxWidth: number; // max width of the container, default 780
-}
-
-const DEFAULT_PREFERENCES: ReadingPreferences = {
-  theme: "system",
-  fontFamily: "sans",
-  fontSize: 17,
-  lineHeight: 2.0,
-  maxWidth: 780,
-};
+export type { ReadingTheme, FontFamily, ReadingPreferences };
 
 const STORAGE_KEY = "monolith_reading_preferences";
 
@@ -27,17 +20,17 @@ export function useReadingPreferences() {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
-        return { ...DEFAULT_PREFERENCES, ...JSON.parse(stored) };
+        return normalizeReadingPreferences(JSON.parse(stored));
       }
     } catch {
       // ignore
     }
-    return DEFAULT_PREFERENCES;
+    return { ...DEFAULT_READING_PREFERENCES };
   });
 
   const updatePreference = useCallback(<K extends keyof ReadingPreferences>(key: K, value: ReadingPreferences[K]) => {
     setPreferences((prev) => {
-      const next = { ...prev, [key]: value };
+      const next = normalizeReadingPreferences({ ...prev, [key]: value });
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {
@@ -47,7 +40,17 @@ export function useReadingPreferences() {
     });
   }, []);
 
-  return { preferences, updatePreference };
+  const resetPreferences = useCallback(() => {
+    const next = { ...DEFAULT_READING_PREFERENCES };
+    setPreferences(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  return { preferences, updatePreference, resetPreferences };
 }
 
 export function ReadingControls({
@@ -55,16 +58,21 @@ export function ReadingControls({
   onClose,
   preferences,
   updatePreference,
+  onReset,
+  progress = 0,
+  readingMinutes,
 }: {
   isActive: boolean;
   onClose: () => void;
   preferences: ReadingPreferences;
   updatePreference: <K extends keyof ReadingPreferences>(key: K, value: ReadingPreferences[K]) => void;
+  onReset?: () => void;
+  progress?: number;
+  readingMinutes?: number;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  // Click outside to close the config panel
   useEffect(() => {
     if (!isOpen) return;
     const handleClick = (e: MouseEvent) => {
@@ -78,54 +86,87 @@ export function ReadingControls({
 
   if (!isActive) return null;
 
+  const pct = Math.max(0, Math.min(100, Math.round(progress)));
+
   return (
     <div
       ref={wrapperRef}
-      className="fixed bottom-[16px] right-[16px] z-50 flex max-w-[calc(100vw-32px)] flex-col items-end gap-[12px] opacity-0 animate-fade-in-up md:bottom-[40px] md:right-[40px]"
+      className="fixed bottom-[16px] right-[16px] z-50 flex max-w-[calc(100vw-32px)] flex-col items-end gap-[12px] opacity-0 animate-fade-in-up md:bottom-[36px] md:right-[36px]"
       style={{ animationFillMode: "forwards" }}
     >
-      {/* 选项面板 (Popover) */}
       {isOpen && (
-        <div className="w-[min(280px,calc(100vw-32px))] origin-bottom-right rounded-md border border-border/30 bg-card/88 p-[18px] shadow-2xl backdrop-blur-xl animate-scale-in">
-          <div className="mb-[16px] flex items-center justify-between">
-            <span className="text-[14px] font-medium tracking-normal">阅读偏好</span>
-            <button
-              onClick={() => setIsOpen(false)}
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              aria-label="关闭阅读偏好"
-            >
-              <X className="h-[14px] w-[14px]" />
-            </button>
+        <div
+          className="w-[min(296px,calc(100vw-32px))] origin-bottom-right rounded-md border border-border/35 bg-card/92 p-[18px] shadow-2xl backdrop-blur-xl animate-scale-in"
+          role="dialog"
+          aria-label="石碑阅读模式排版设置"
+        >
+          <div className="mb-[14px] flex items-center justify-between gap-[8px]">
+            <div className="flex items-center gap-[8px]">
+              <span className="text-[14px] font-medium tracking-normal text-foreground">石碑排版</span>
+              {readingMinutes && (
+                <span className="font-mono text-[11px] text-muted-foreground">~{readingMinutes} 分钟</span>
+              )}
+            </div>
+            <div className="flex items-center gap-[4px]">
+              {onReset && (
+                <button
+                  type="button"
+                  onClick={onReset}
+                  className="inline-flex min-h-[44px] items-center gap-[4px] rounded-md px-[10px] text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  title="恢复默认排版"
+                  aria-label="恢复默认排版"
+                >
+                  <RotateCcw className="h-[12px] w-[12px]" />
+                  默认
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                aria-label="关闭阅读偏好"
+              >
+                <X className="h-[14px] w-[14px]" />
+              </button>
+            </div>
           </div>
 
-          <div className="space-y-[20px] text-[13px]">
+          <div className="space-y-[18px] text-[13px]">
             {/* 主题选择 */}
             <div className="space-y-[8px]">
-              <span className="text-[12px] text-muted-foreground">背景主题</span>
+              <span className="text-[12px] text-muted-foreground">石碑纸面</span>
               <div className="grid grid-cols-4 gap-[8px]">
                 <button
+                  type="button"
                   onClick={() => updatePreference("theme", "light")}
-                  className={`flex h-[44px] items-center justify-center rounded-md border bg-[#f8f9fa] text-[#333] transition-all hover:border-[#aaa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.theme === "light" ? "border-foreground ring-1 ring-foreground/55" : "border-transparent"}`}
+                  className={`flex h-[44px] items-center justify-center rounded-md border bg-[#f8f9fa] text-[#333333] transition-all hover:border-[#888888] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.theme === "light" ? "border-foreground ring-1 ring-foreground/55" : "border-border/40"}`}
                   title="白昼"
                   aria-label="使用白昼阅读主题"
+                  aria-pressed={preferences.theme === "light"}
                 ><Sun className="h-[14px] w-[14px]" /></button>
                 <button
+                  type="button"
                   onClick={() => updatePreference("theme", "sepia")}
-                  className={`flex h-[44px] items-center justify-center rounded-md border bg-[#f4ece3] text-[#5b4a3a] transition-all hover:border-[#d4c6b3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.theme === "sepia" ? "border-amber-500 shadow-[0_0_0_1px_theme(colors.amber.500)]" : "border-transparent"}`}
+                  className={`flex h-[44px] items-center justify-center rounded-md border bg-[#f4ece3] text-[#4a3c31] transition-all hover:border-[#a48b6c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.theme === "sepia" ? "border-amber-700 ring-1 ring-amber-700/55" : "border-border/40"}`}
                   title="羊皮纸"
                   aria-label="使用羊皮纸阅读主题"
+                  aria-pressed={preferences.theme === "sepia"}
                 ><BookOpen className="h-[14px] w-[14px]" /></button>
                 <button
+                  type="button"
                   onClick={() => updatePreference("theme", "dark")}
-                  className={`flex h-[44px] items-center justify-center rounded-md border bg-[#1a1a1c] text-[#e0e0e0] transition-all hover:border-[#444] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.theme === "dark" ? "border-foreground ring-1 ring-foreground/55" : "border-transparent"}`}
+                  className={`flex h-[44px] items-center justify-center rounded-md border bg-[#1a1a1c] text-[#e0e0e0] transition-all hover:border-[#666666] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.theme === "dark" ? "border-foreground ring-1 ring-foreground/55" : "border-border/40"}`}
                   title="深渊"
                   aria-label="使用深色阅读主题"
+                  aria-pressed={preferences.theme === "dark"}
                 ><Moon className="h-[14px] w-[14px]" /></button>
                 <button
+                  type="button"
                   onClick={() => updatePreference("theme", "system")}
-                  className={`flex h-[44px] items-center justify-center rounded-md border bg-accent/20 text-foreground transition-all hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.theme === "system" ? "border-foreground ring-1 ring-foreground/55" : "border-transparent"}`}
+                  className={`flex h-[44px] items-center justify-center rounded-md border bg-accent/25 text-foreground transition-all hover:bg-accent/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.theme === "system" ? "border-foreground ring-1 ring-foreground/55" : "border-border/40"}`}
                   title="跟随系统"
                   aria-label="跟随系统阅读主题"
+                  aria-pressed={preferences.theme === "system"}
                 ><Monitor className="h-[14px] w-[14px]" /></button>
               </div>
             </div>
@@ -135,14 +176,18 @@ export function ReadingControls({
               <span className="text-[12px] text-muted-foreground">字体样式</span>
               <div className="grid grid-cols-2 gap-[8px]">
                 <button
+                  type="button"
                   onClick={() => updatePreference("fontFamily", "sans")}
-                  className={`flex h-[44px] items-center justify-center rounded-md border bg-accent/10 transition-all hover:bg-accent/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.fontFamily === "sans" ? "border-foreground/50 text-foreground" : "border-border/30 text-muted-foreground"}`}
+                  aria-pressed={preferences.fontFamily === "sans"}
+                  className={`flex h-[44px] items-center justify-center rounded-md border bg-accent/10 transition-all hover:bg-accent/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.fontFamily === "sans" ? "border-foreground/60 text-foreground font-medium" : "border-border/30 text-muted-foreground"}`}
                 >
                   <span className="font-sans">无衬线体</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => updatePreference("fontFamily", "serif")}
-                  className={`flex h-[44px] items-center justify-center rounded-md border bg-accent/10 transition-all hover:bg-accent/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.fontFamily === "serif" ? "border-foreground/50 text-foreground" : "border-border/30 text-muted-foreground"}`}
+                  aria-pressed={preferences.fontFamily === "serif"}
+                  className={`flex h-[44px] items-center justify-center rounded-md border bg-accent/10 transition-all hover:bg-accent/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${preferences.fontFamily === "serif" ? "border-foreground/60 text-foreground font-medium" : "border-border/30 text-muted-foreground"}`}
                 >
                   <span className="font-serif">衬线体</span>
                 </button>
@@ -151,40 +196,73 @@ export function ReadingControls({
 
             {/* 字号行距调整 */}
             <div className="space-y-[8px]">
-              <span className="text-[12px] text-muted-foreground">排版 (A: {preferences.fontSize} / H: {preferences.lineHeight.toFixed(1)})</span>
-              <div className="grid grid-cols-2 gap-[16px]">
-                {/* 字号 */}
-                <div className="flex h-[44px] items-center justify-between rounded-md border border-border/30 bg-accent/10 px-[12px]">
-                  <button onClick={() => updatePreference("fontSize", Math.max(14, preferences.fontSize - 1))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="减小字号">
+              <span className="text-[12px] text-muted-foreground">
+                排版 ({preferences.fontSize}px / {preferences.lineHeight.toFixed(1)})
+              </span>
+              <div className="grid grid-cols-2 gap-[12px]">
+                <div className="flex h-[44px] items-center justify-between rounded-md border border-border/30 bg-accent/10 px-[8px]">
+                  <button
+                    type="button"
+                    onClick={() => updatePreference("fontSize", clampReadingFontSize(preferences.fontSize - 1))}
+                    className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    aria-label="减小字号"
+                  >
                     <Minus className="h-[12px] w-[12px]" />
                   </button>
-                  <Type className="h-[14px] w-[14px] text-muted-foreground/50" />
-                  <button onClick={() => updatePreference("fontSize", Math.min(24, preferences.fontSize + 1))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="增大字号">
+                  <Type className="h-[14px] w-[14px] text-muted-foreground" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => updatePreference("fontSize", clampReadingFontSize(preferences.fontSize + 1))}
+                    className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    aria-label="增大字号"
+                  >
                     <Plus className="h-[12px] w-[12px]" />
                   </button>
                 </div>
-                {/* 行距 */}
-                <div className="flex h-[44px] items-center justify-between rounded-md border border-border/30 bg-accent/10 px-[12px]">
-                  <button onClick={() => updatePreference("lineHeight", Math.max(1.4, Number((preferences.lineHeight - 0.1).toFixed(1))))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="减小行距">
+
+                <div className="flex h-[44px] items-center justify-between rounded-md border border-border/30 bg-accent/10 px-[8px]">
+                  <button
+                    type="button"
+                    onClick={() => updatePreference("lineHeight", clampReadingLineHeight(preferences.lineHeight - 0.1))}
+                    className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    aria-label="减小行距"
+                  >
                     <Minus className="h-[12px] w-[12px]" />
                   </button>
                   <span className="font-mono text-[10px] uppercase tracking-normal text-muted-foreground">Hgt</span>
-                  <button onClick={() => updatePreference("lineHeight", Math.min(3.0, Number((preferences.lineHeight + 0.1).toFixed(1))))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="增大行距">
+                  <button
+                    type="button"
+                    onClick={() => updatePreference("lineHeight", clampReadingLineHeight(preferences.lineHeight + 0.1))}
+                    className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    aria-label="增大行距"
+                  >
                     <Plus className="h-[12px] w-[12px]" />
                   </button>
                 </div>
               </div>
             </div>
-            
-            {/* 专注宽度 */}
+
+            {/* 碑面宽度 */}
             <div className="space-y-[8px]">
-              <span className="text-[12px] text-muted-foreground">阅读区宽度</span>
-              <div className="flex h-[44px] items-center justify-between rounded-md border border-border/30 bg-accent/10 px-[12px]">
-                <button title="收窄" onClick={() => updatePreference("maxWidth", Math.max(500, preferences.maxWidth - 50))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="收窄阅读区">
+              <span className="text-[12px] text-muted-foreground">碑栏宽度</span>
+              <div className="flex h-[44px] items-center justify-between rounded-md border border-border/30 bg-accent/10 px-[10px]">
+                <button
+                  type="button"
+                  title="收窄"
+                  onClick={() => updatePreference("maxWidth", clampReadingMaxWidth(preferences.maxWidth - 50))}
+                  className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  aria-label="收窄阅读区"
+                >
                   <Minus className="h-[12px] w-[12px]" />
                 </button>
-                <span className="text-[11px] font-mono text-muted-foreground">{preferences.maxWidth}px</span>
-                <button title="变宽" onClick={() => updatePreference("maxWidth", Math.min(1200, preferences.maxWidth + 50))} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="加宽阅读区">
+                <span className="font-mono text-[11px] text-muted-foreground">{preferences.maxWidth}px</span>
+                <button
+                  type="button"
+                  title="变宽"
+                  onClick={() => updatePreference("maxWidth", clampReadingMaxWidth(preferences.maxWidth + 50))}
+                  className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  aria-label="加宽阅读区"
+                >
                   <Plus className="h-[12px] w-[12px]" />
                 </button>
               </div>
@@ -193,25 +271,34 @@ export function ReadingControls({
         </div>
       )}
 
-      {/* 悬浮操作按钮组 */}
-      <div className="flex flex-col items-center gap-[12px] rounded-full border border-border/30 bg-card/60 p-[6px] shadow-lg backdrop-blur-xl transition-all hover:bg-card/80 hover:shadow-xl hover:border-border/50">
+      {/* 悬浮控制胶囊：实时进度 + 排版设置 + 退出 */}
+      <div className="flex flex-col items-center gap-[8px] rounded-full border border-border/35 bg-card/80 p-[6px] shadow-lg backdrop-blur-xl transition-all hover:border-border/55 hover:bg-card/95 hover:shadow-xl">
+        <span
+          className="flex h-[24px] items-center justify-center px-[4px] font-mono text-[10px] font-semibold tabular-nums text-muted-foreground"
+          title={`当前阅读进度 ${pct}%`}
+        >
+          {pct}%
+        </span>
+        <div className="h-[1px] w-[20px] bg-border/40" />
         <button
+          type="button"
           onClick={() => setIsOpen(!isOpen)}
-          className={`flex h-[40px] w-[40px] items-center justify-center rounded-full transition-all ${isOpen ? "bg-foreground text-background" : "bg-transparent text-foreground hover:bg-accent/40"}`}
-          title="排版设置"
-          aria-label="打开阅读排版设置"
+          className={`flex h-[40px] w-[40px] items-center justify-center rounded-full transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${isOpen ? "bg-foreground text-background" : "bg-transparent text-foreground hover:bg-accent/45"}`}
+          title="石碑排版设置"
+          aria-label="打开石碑排版设置"
           aria-expanded={isOpen}
         >
           <Settings className={`h-[18px] w-[18px] ${isOpen ? "rotate-90 transition-transform duration-300" : ""}`} />
         </button>
         <div className="h-[1px] w-[20px] bg-border/40" />
         <button
+          type="button"
           onClick={onClose}
-          className="group flex h-[40px] w-[40px] items-center justify-center rounded-full bg-transparent transition-all hover:bg-red-500/10"
-          title="退出阅读模式 (ESC)"
-          aria-label="退出阅读模式"
+          className="group flex h-[40px] w-[40px] items-center justify-center rounded-full bg-transparent text-muted-foreground transition-all hover:bg-red-500/12 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-red-300"
+          title="退出石碑阅读模式 (ESC / R)"
+          aria-label="退出石碑阅读模式"
         >
-          <Minimize className="h-[18px] w-[18px] text-muted-foreground transition-colors group-hover:text-red-400" />
+          <Minimize className="h-[18px] w-[18px]" />
         </button>
       </div>
     </div>

@@ -554,7 +554,7 @@ export function AdminSettings() {
         <div className="flex flex-wrap items-center gap-[12px]">
           {message.text && (
             <span className={`text-[12px] px-[12px] py-[6px] rounded-md animate-fade-in ${
-              message.type === "success" ? "bg-foreground/8 text-foreground border border-border/30" : "bg-red-500/10 text-red-400 border border-red-500/20"
+              message.type === "success" ? "bg-foreground/8 text-foreground border border-border/30" : "border border-red-600/25 bg-red-500/10 text-red-700 dark:border-red-500/20 dark:text-red-400"
             }`}>
               {message.type === "success" ? "已保存 ✓" : "失败 ✕"}
             </span>
@@ -572,10 +572,10 @@ export function AdminSettings() {
       </div>
 
       {loadError && (
-        <div className="mb-[20px] rounded-lg border border-red-500/20 bg-red-500/10 px-[14px] py-[12px] text-[12px] text-red-400">
+        <div className="mb-[20px] rounded-lg border border-red-600/25 bg-red-500/10 px-[14px] py-[12px] text-[12px] text-red-700 dark:border-red-500/20 dark:text-red-400">
           <div className="flex items-center justify-between gap-[12px]">
             <span>{loadError}</span>
-            <button onClick={fetchSettings} className="rounded-md border border-red-500/20 px-[10px] py-[4px] text-[11px] text-red-300 transition-colors hover:bg-red-500/10">
+            <button onClick={fetchSettings} className="rounded-md border border-red-600/25 px-[10px] py-[4px] text-[11px] text-red-800 transition-colors hover:bg-red-500/10 dark:border-red-500/20 dark:text-red-300">
               重试
             </button>
           </div>
@@ -598,7 +598,7 @@ export function AdminSettings() {
               className={`flex-shrink-0 w-auto md:w-full flex items-center gap-[10px] px-[14px] py-[10px] md:py-[12px] rounded-lg text-[13px] md:text-[14px] transition-all whitespace-nowrap ${
                 activeTab === tab.id 
                   ? "bg-card border border-border/15 text-foreground font-medium shadow-sm" 
-                  : "text-muted-foreground hover:text-foreground/85 hover:bg-card/40 border border-transparent"
+                  : "text-muted-foreground hover:text-foreground hover:bg-card/40 border border-transparent"
               }`}
             >
               <tab.icon className={`h-[15px] w-[15px] ${activeTab === tab.id ? "text-foreground/82" : "opacity-60"}`} />

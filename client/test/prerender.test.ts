@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildArticleBody,
   buildPostIndexBody,
+  buildSeriesIndexBody,
   injectRootHtml,
+  pickSeriesLeadItem,
   stripDefaultSeoTags,
   type PrerenderPostItem,
 } from "../functions/_prerender";
@@ -96,5 +98,62 @@ describe("buildArticleBody", () => {
   it("无 meta 时不输出空段落", () => {
     const body = buildArticleBody({ title: "T", content: "hi" });
     expect(body).not.toMatch(/<p><\/p>/);
+  });
+});
+
+describe("pickSeriesLeadItem & buildSeriesIndexBody", () => {
+  it("优先挑选 readme 约定 slug，否则回退首篇", () => {
+    expect(pickSeriesLeadItem([
+      { slug: "chap-1", title: "第一章", seriesOrder: 1 },
+      { slug: "series-readme", title: "导读", seriesOrder: 2 },
+    ])?.slug).toBe("series-readme");
+    expect(pickSeriesLeadItem([
+      { slug: "chap-1", title: "第一章", seriesOrder: 1 },
+      { slug: "chap-2", title: "第二章", seriesOrder: 2 },
+    ])?.slug).toBe("chap-1");
+    expect(pickSeriesLeadItem([])).toBeNull();
+  });
+
+  it("生成转义后的系列目录链接并排除 README 项且按列表顺序从 01 编号", () => {
+    const body = buildSeriesIndexBody({
+      seriesSlug: "rust-指南",
+      title: "rust-指南 文档系列",
+      items: [
+        { slug: "rust-readme", title: "导读说明", seriesOrder: 0 },
+        { slug: "01-intro", title: "入门 <script>", seriesOrder: 0 },
+        { slug: "02-ownership", title: "所有权", seriesOrder: 0 },
+      ],
+      leadArticle: {
+        title: "导读说明",
+        content: "欢迎来到 **Rust** 系列",
+        meta: "2026-04-13 · Monolith",
+      },
+    });
+    expect(body).toContain("<h1>rust-指南 文档系列</h1>");
+    expect(body).not.toContain('href="/docs/rust-%E6%8C%87%E5%8D%97/rust-readme"');
+    expect(body).toContain('<a href="/docs/rust-%E6%8C%87%E5%8D%97/01-intro">01 · 入门 &lt;script&gt;</a>');
+    expect(body).toContain('<a href="/docs/rust-%E6%8C%87%E5%8D%97/02-ownership">02 · 所有权</a>');
+    expect(body).toContain("<strong>Rust</strong>");
+  });
+
+  it("仅有专属 README 且无章节时不渲染空目录", () => {
+    const body = buildSeriesIndexBody({
+      seriesSlug: "guide",
+      title: "guide 文档系列",
+      items: [{ slug: "readme", title: "Series Readme", seriesOrder: 0 }],
+      leadArticle: { title: "Series Readme", content: "overview" },
+    });
+    expect(body).not.toContain("<nav ");
+    expect(body).toContain("<article>");
+  });
+
+  it("未提供导读时仍输出完整安全目录且不含空 article", () => {
+    const body = buildSeriesIndexBody({
+      seriesSlug: "guide",
+      title: "guide 文档系列",
+      items: [{ slug: "part-1", title: "Part 1" }],
+    });
+    expect(body).toContain('<a href="/docs/guide/part-1">01 · Part 1</a>');
+    expect(body).not.toContain("<article>");
   });
 });

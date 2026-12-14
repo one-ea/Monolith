@@ -20,6 +20,7 @@ import { ShareButtons } from "@/components/share-buttons";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
 import { tagHueClass } from "@/lib/tag-color";
+import { estimateReadingMinutes, shouldIgnoreReadingShortcut } from "@/lib/reading-mode";
 
 const renderedPostCache = new Map<string, {
   htmlContent: string;
@@ -38,7 +39,8 @@ export function PostPage() {
   const [error, setError] = useState("");
   const [lockedLocks, setLockedLocks] = useState<LockInfo[]>([]);
   const [readingMode, setReadingMode] = useState(false);
-  const { preferences, updatePreference } = useReadingPreferences();
+  const [readingProgress, setReadingProgress] = useState(0);
+  const { preferences, updatePreference, resetPreferences } = useReadingPreferences();
   const requestIdRef = useRef(0);
 
   const loadPost = useCallback(async (slug: string) => {
@@ -70,10 +72,24 @@ export function PostPage() {
     setReadingMode((prev) => !prev);
   }, []);
 
-  // ESC 退出阅读模式
+  // 快捷键切换 / ESC 退出石碑阅读模式
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && readingMode) setReadingMode(false);
+      if (e.key === "Escape" && readingMode) {
+        setReadingMode(false);
+        return;
+      }
+      if (
+        (e.key === "r" || e.key === "R")
+        && !e.ctrlKey
+        && !e.metaKey
+        && !e.altKey
+        && !e.shiftKey
+        && !shouldIgnoreReadingShortcut(e.target)
+      ) {
+        e.preventDefault();
+        setReadingMode((prev) => !prev);
+      }
     };
     window.addEventListener("keydown", handleKey);
     return () => {
@@ -162,6 +178,49 @@ export function PostPage() {
 
   // 图片渐进淡入（Intersection Observer）
   const contentRef = useRef<HTMLDivElement>(null);
+
+  // 石碑阅读模式下跟踪实时阅读进度（%），并在正文加载 / 排版 / KaTeX 重排导致文档高度变化时同步重算
+  useEffect(() => {
+    if (!readingMode) {
+      setReadingProgress(0);
+      return;
+    }
+    const updateProgress = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight <= 0) {
+        setReadingProgress(100);
+        return;
+      }
+      setReadingProgress(Math.max(0, Math.min(100, (scrollTop / docHeight) * 100)));
+    };
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress, { passive: true });
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(updateProgress);
+      resizeObserver.observe(document.documentElement);
+      if (contentRef.current) {
+        resizeObserver.observe(contentRef.current);
+      }
+    }
+
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener("scroll", updateProgress);
+      window.removeEventListener("resize", updateProgress);
+    };
+  }, [
+    readingMode,
+    post?.slug,
+    htmlContent,
+    preferences.fontFamily,
+    preferences.fontSize,
+    preferences.lineHeight,
+    preferences.maxWidth,
+  ]);
   useEffect(() => {
     if (!contentRef.current) return;
     const imgs = contentRef.current.querySelectorAll<HTMLImageElement>("img[data-lazy-img]");
@@ -267,18 +326,45 @@ export function PostPage() {
       >
         {/* 主内容区 */}
         <article className="post-content py-[28px] lg:py-[48px]">
+          {readingMode && (
+            <div className="reading-stele-bar mb-[20px] flex flex-wrap items-center justify-between gap-[10px] pb-[14px]">
+              <div className="flex min-w-0 items-center gap-[8px]">
+                <span className="font-mono text-[10px] uppercase tracking-[0.08em]">Stele Mode</span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate text-[12px] font-medium">{post.title}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-[10px]">
+                <span className="font-mono text-[11px] tabular-nums">
+                  {Math.round(readingProgress)}% · ~{estimateReadingMinutes(post.content)} min
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReadingMode(false)}
+                  className="inline-flex min-h-[32px] items-center gap-[4px] rounded border border-current/25 px-[8px] text-[11px] transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  aria-label="退出石碑阅读模式"
+                >
+                  <X className="h-[12px] w-[12px]" />
+                  退出 (ESC)
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="mb-[32px] flex items-center justify-between gap-[12px] animate-fade-in">
             <Link href="/" className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-x-[2px] hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <ArrowLeft className="h-[14px] w-[14px]" />返回首页
             </Link>
             <button
+              type="button"
               onClick={toggleReadingMode}
-              className="reading-mode-toggle inline-flex min-h-[44px] items-center gap-[6px] rounded-md px-[8px] text-[12px] text-muted-foreground transition-all duration-200 hover:bg-accent/30 hover:text-foreground/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              title="进入专注阅读模式"
-              aria-label="进入专注阅读模式"
+              className="reading-mode-toggle inline-flex min-h-[44px] items-center gap-[6px] rounded-md px-[10px] text-[12px] text-muted-foreground transition-all duration-200 hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              title="进入石碑阅读模式 (R)"
+              aria-label="进入石碑阅读模式"
+              aria-pressed={readingMode}
             >
               <BookOpen className="h-[14px] w-[14px]" />
-              专注阅读
+              <span>石碑阅读</span>
+              <kbd className="hidden rounded border border-border/35 px-[5px] py-[1px] font-mono text-[10px] text-muted-foreground sm:inline-block">R</kbd>
             </button>
           </div>
 
@@ -367,6 +453,9 @@ export function PostPage() {
         onClose={() => setReadingMode(false)}
         preferences={preferences}
         updatePreference={updatePreference}
+        onReset={resetPreferences}
+        progress={readingProgress}
+        readingMinutes={estimateReadingMinutes(post.content)}
       />
     </>
   );
