@@ -19,15 +19,12 @@ coverage/
 playwright-report/
 test-results/
 eslint-*.sarif
-*.sqlite
-*.sqlite-shm
-*.sqlite-wal
+*.sqlite*
 *.db
 
 # ────────────────────── 环境变量、密钥与证书（绝不推送）──────────
-# 所有 .env 文件都可能含密钥，禁止推送
-.env
-.env.*
+# 所有 .env* 文件（含 .envrc 等）都可能含密钥，禁止推送
+.env*
 !.env.example
 
 # Wrangler 本地密钥（含 ADMIN_PASSWORD / JWT_SECRET 等）

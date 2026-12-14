@@ -93,14 +93,15 @@ npm run deploy:cloudflare   # 远程迁移 + Workers + Pages 一键发布
 
 ## 代码质量与审查准则
 
-- **自动化门禁**：所有 PR 须通过 Push Boundaries、Gitleaks、ESLint（`--max-warnings 0`）+ 安全扫描、全仓 Typecheck（含 `client/functions` 与 `packages/seo-core`）、Vitest、Build 与 CodeQL。
+- **自动化门禁**：所有 PR 须通过 Push Boundaries、Gitleaks、ESLint（`--max-warnings 0`）+ 安全扫描、全仓 Typecheck（含 `client/functions` 与 `packages/seo-core`）、Vitest、Build 与 CodeQL（GitHub Default Setup `extended` 套件）。
 - **回归测试**：Bug 修复、安全修复与核心纯函数改动必须附带对应 Vitest 测试，不得跳过或弱化已有断言。
 - **审查分级**：`Blocker/Critical`（密钥、注入、越权、黑名单文件）与 `High`（CI 失败、三适配器失同步、WCAG AA 大面积不达标）强制在合并前修复；所有外部审查评论须回到代码与命令核验后再回复并正常解决，不得绕过 `required_conversation_resolution`。
 
 ## 提 PR 前自查清单
 
 - [ ] 已基于最新 `dev` / `main` 同步分支
-- [ ] `npm run check:boundaries` 通过（无黑名单文件、无敏感信息）
+- [ ] `npm run check:boundaries` 通过（无黑名单路径或未登记根目录文件）
+- [ ] 代码与配置中不包含任何敏感信息（密钥 / Token / 私钥 / 含密码连接串）
 - [ ] `npm run check` 通过（含 `client/functions` 与 `packages/seo-core`）
 - [ ] `npm run lint` 零警告
 - [ ] `npm test` 与 `npm run build` 通过（单 chunk 超过 500 kB 需评估拆包）

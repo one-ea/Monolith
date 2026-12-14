@@ -190,7 +190,7 @@ reviews:
         1. JWT 认证中间件是否正确保护管理接口；管理员口令、访问锁与 MCP_API_TOKEN 均须走恒时比较（secretEquals），禁止裸 ===
         2. 公开端点（login/track/comments/friends/guestbook）的速率限制、反垃圾与白名单校验
         3. CORS 动态反射白名单配置是否与 Pages Functions 一致；出站抓取是否具备 HTTPS-only 与内网段 SSRF 防护
-        4. 请求参数验证（clampIntSetting 白名单、normalizeSettings 字段校验）与响应脱敏（剥离 authorEmail、*-status 仅返回布尔状态）
+        4. 请求参数验证（clampIntSetting 白名单、normalizeSettings 字段校验）与响应脱敏（剥离 authorEmail、*-status 仅返回布尔状态及非敏感生效标识，绝不暴露 secret 值）
 
     - path: "server/src/storage/**"
       instructions: >

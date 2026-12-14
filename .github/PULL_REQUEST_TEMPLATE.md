@@ -25,7 +25,8 @@
 
 ### 测试与质量门禁
 
-- [ ] `npm run check:boundaries` 通过（无黑名单文件、无敏感凭据）
+- [ ] `npm run check:boundaries` 通过（无黑名单路径或未登记根目录文件）
+- [ ] 改动内容不包含任何敏感信息（密钥 / Token / 私钥 / 含密码连接串）
 - [ ] `npm run check`（含 `client/functions` 与 `packages/seo-core`）与 `npm run lint`（零警告）通过
 - [ ] `npm test` 与 `npm run build` 通过（Bug / 安全修复已补回归测试）
 - [ ] 涉及 UI 改动已核验暗色/亮色（`classic`/`apple`/`pixel`）与 375/768/1440px 布局

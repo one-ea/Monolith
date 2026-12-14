@@ -1,4 +1,6 @@
 name: Custom CodeQL Configuration
+# 说明：当前仓库启用 GitHub Code Scanning Default Setup（extended 查询套件，自动扫描全仓 JS/TS 与 actions）。
+# 本文件保留为切换至 Advanced Setup 工作流时的自定义配置模板。
 
 # 排除无需扫描的路径与测试夹具
 paths-ignore:

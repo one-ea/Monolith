@@ -51,7 +51,7 @@
 - JWT 签名认证，有效期 7 天，密钥经 `wrangler secret` 注入
 - 内容访问锁（文章/标签/分类/系列）使用 PBKDF2 + `HttpOnly` Cookie
 - 后台登录速率限制：5 次 / 15 分钟 / IP（边缘 Map 实现）
-- 管理入口路径隐藏，前台不暴露 `/admin` 链接；`*-status` 探测端点仅返回布尔状态
+- 管理入口路径隐藏，前台不暴露 `/admin` 链接；`*-status` 探测端点均需管理员认证，仅返回配置布尔状态及非敏感生效标识（如 `/api/admin/ae-status` 的 `effectiveAccountId`、`/api/admin/integration-status` 的 `effectiveSiteOrigin`），绝不返回任何密钥值
 
 ### 输入与输出
 - DOMPurify 预过滤所有用户富文本（评论、文章正文）；自定义代码注入仅允许外部 `src` 脚本并隔离首屏启动缓存
@@ -83,7 +83,7 @@
 - **Gitleaks** — 全历史密钥与带密码连接串扫描（CI + `.gitleaks.toml`）
 - **ESLint Security Scan** — `eslint-plugin-security` + SARIF 上报（覆盖前端、Pages Functions、后端、`seo-core`）
 - **Dependabot** — 依赖漏洞告警与自动升级 PR
-- **CodeQL** — `security-and-quality` 静态安全分析（覆盖 `client/src`、`client/functions`、`server/src`、`packages/seo-core/src`）
+- **CodeQL** — GitHub Code Scanning Default Setup（`extended` 查询套件，自动覆盖 `actions` 与全仓 JavaScript/TypeScript）
 
 ## 范围说明
 

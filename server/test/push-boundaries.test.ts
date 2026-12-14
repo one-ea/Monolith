@@ -6,6 +6,7 @@ import {
   evaluateTrackedPaths,
   findEmptyDirectories,
   normalizeRepoPath,
+  parseGitNullSeparatedPaths,
 } from "../../scripts/check-push-boundaries.mjs";
 
 describe("check-push-boundaries", () => {
@@ -43,6 +44,8 @@ describe("check-push-boundaries", () => {
     const cases: Array<[string, string]> = [
       [".env", "env-secret"],
       ["server/.env.production", "env-secret"],
+      ["server/.env.local", "env-secret"],
+      ["server/.envrc", "env-secret"],
       ["server/.dev.vars", "dev-vars"],
       ["server/.dev.vars.local", "dev-vars"],
       ["certs/server.pem", "private-cert-key"],
@@ -71,6 +74,8 @@ describe("check-push-boundaries", () => {
       ["client/.wrangler/tmp/a.js", "build-and-runtime-artifacts"],
       ["eslint-client.sarif", "build-and-runtime-artifacts"],
       ["server/local.sqlite", "build-and-runtime-artifacts"],
+      ["server/local.sqlite3", "build-and-runtime-artifacts"],
+      ["server/local.sqlite3-wal", "build-and-runtime-artifacts"],
       ["tmp/probe.mjs", "temp-and-worktree"],
       ["tmp-pages-state/d1.json", "temp-and-worktree"],
       ["tests/output/report.json", "temp-and-worktree"],
@@ -83,6 +88,17 @@ describe("check-push-boundaries", () => {
       expect(result, `Expected ${samplePath} to match ${expectedRule}`).toHaveLength(1);
       expect(result[0]?.rule).toBe(expectedRule);
     }
+  });
+
+  it("parses NUL-delimited git output including non-ASCII filenames without quoting issues", () => {
+    const rawGitOutput = "docs/说明.md\0client/src/App.tsx\0server/.envrc\0";
+    const parsed = parseGitNullSeparatedPaths(rawGitOutput);
+    expect(parsed).toEqual(["docs/说明.md", "client/src/App.tsx", "server/.envrc"]);
+
+    const violations = evaluateTrackedPaths(parsed);
+    expect(violations).toEqual([
+      expect.objectContaining({ path: "server/.envrc", rule: "env-secret" }),
+    ]);
   });
 
   it("blocks unregistered top-level directories and stray root files", () => {

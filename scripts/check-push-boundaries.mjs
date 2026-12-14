@@ -36,8 +36,8 @@ export const ALLOWED_ROOT_FILES = new Set([
 export const FORBIDDEN_RULES = [
   {
     id: "env-secret",
-    reason: "环境变量文件可能包含密钥（仅允许 .env.example）",
-    test: (p) => /(?:^|\/)\.env(?:\..+)?$/i.test(p) && !/(?:^|\/)\.env\.example$/i.test(p),
+    reason: "环境变量文件（.env*，含 .envrc 等）可能包含密钥（仅允许 .env.example）",
+    test: (p) => /(?:^|\/)\.env[^/]*$/i.test(p) && !/(?:^|\/)\.env\.example$/i.test(p),
   },
   {
     id: "dev-vars",
@@ -90,7 +90,7 @@ export const FORBIDDEN_RULES = [
         p,
       ) ||
       /(?:^|\/)eslint-[^/]+\.sarif$/i.test(p) ||
-      /\.(?:sqlite(?:-(?:shm|wal))?|db)$/i.test(p),
+      /\.(?:sqlite[^/]*|db)$/i.test(p),
   },
   {
     id: "temp-and-worktree",
@@ -178,7 +178,13 @@ export function findEmptyDirectories(rootDir, readDir = readdirSync) {
   return empty;
 }
 
-function runGit(args, cwd) {
+export function parseGitNullSeparatedPaths(stdout) {
+  return String(stdout)
+    .split("\0")
+    .filter((entry) => entry.length > 0);
+}
+
+function runGitNullSeparated(args, cwd) {
   const result = spawnSync("git", args, {
     cwd,
     encoding: "utf8",
@@ -196,18 +202,18 @@ function runGit(args, cwd) {
     console.error(`[error] git ${args.join(" ")} 失败：${(result.stderr || "").trim()}`);
     process.exit(result.status ?? 1);
   }
-  return (result.stdout || "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  return parseGitNullSeparatedPaths(result.stdout || "");
 }
 
 function main() {
   const cwd = process.cwd();
   const checkEmpty = process.argv.includes("--check-empty");
 
-  const tracked = runGit(["ls-files"], cwd);
-  const staged = runGit(["diff", "--cached", "--name-only", "--diff-filter=ACMR"], cwd);
+  const tracked = runGitNullSeparated(["ls-files", "-z"], cwd);
+  const staged = runGitNullSeparated(
+    ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"],
+    cwd,
+  );
   const allPaths = [...new Set([...tracked, ...staged])];
 
   const violations = evaluateTrackedPaths(allPaths);
