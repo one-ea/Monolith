@@ -40,9 +40,14 @@ export function SeriesNav({ seriesSlug, currentSlug }: SeriesNavProps) {
             {currentIndex + 1} / {posts.length}
           </span>
         </button>
-        <Link href={`/docs/${seriesSlug}/${currentSlug}`} className="series-nav__docs-link" aria-label={`以文档模式打开系列 ${seriesSlug}`}>
-          文档模式
-        </Link>
+        <div className="series-nav__actions">
+          <Link href={`/docs/${seriesSlug}`} className="series-nav__docs-link" aria-label={`查看系列 ${seriesSlug} README 概览`}>
+            README
+          </Link>
+          <Link href={`/docs/${seriesSlug}/${currentSlug}`} className="series-nav__docs-link" aria-label={`以文档模式打开系列 ${seriesSlug}`}>
+            文档模式
+          </Link>
+        </div>
       </div>
 
       {/* 可折叠目录 */}
