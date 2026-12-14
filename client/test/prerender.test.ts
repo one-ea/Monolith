@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildArticleBody,
   buildPostIndexBody,
+  buildSeriesIndexBody,
   injectRootHtml,
+  pickSeriesLeadItem,
   stripDefaultSeoTags,
   type PrerenderPostItem,
 } from "../functions/_prerender";
@@ -96,5 +98,49 @@ describe("buildArticleBody", () => {
   it("无 meta 时不输出空段落", () => {
     const body = buildArticleBody({ title: "T", content: "hi" });
     expect(body).not.toMatch(/<p><\/p>/);
+  });
+});
+
+describe("pickSeriesLeadItem & buildSeriesIndexBody", () => {
+  it("优先挑选 readme 约定 slug，否则回退首篇", () => {
+    expect(pickSeriesLeadItem([
+      { slug: "chap-1", title: "第一章", seriesOrder: 1 },
+      { slug: "series-readme", title: "导读", seriesOrder: 2 },
+    ])?.slug).toBe("series-readme");
+    expect(pickSeriesLeadItem([
+      { slug: "chap-1", title: "第一章", seriesOrder: 1 },
+      { slug: "chap-2", title: "第二章", seriesOrder: 2 },
+    ])?.slug).toBe("chap-1");
+    expect(pickSeriesLeadItem([])).toBeNull();
+  });
+
+  it("生成转义后的系列目录链接并可选附带导读正文", () => {
+    const body = buildSeriesIndexBody({
+      seriesSlug: "rust-指南",
+      title: "rust-指南 文档系列",
+      items: [
+        { slug: "01-intro", title: "入门 <script>", seriesOrder: 1 },
+        { slug: "02-ownership", title: "所有权", seriesOrder: 2 },
+      ],
+      leadArticle: {
+        title: "入门 <script>",
+        content: "欢迎来到 **Rust** 系列",
+        meta: "2026-04-13 · Monolith",
+      },
+    });
+    expect(body).toContain("<h1>rust-指南 文档系列</h1>");
+    expect(body).toContain('<a href="/docs/rust-%E6%8C%87%E5%8D%97/01-intro">01 · 入门 &lt;script&gt;</a>');
+    expect(body).toContain('<a href="/docs/rust-%E6%8C%87%E5%8D%97/02-ownership">02 · 所有权</a>');
+    expect(body).toContain("<strong>Rust</strong>");
+  });
+
+  it("未提供导读时仍输出完整安全目录且不含空 article", () => {
+    const body = buildSeriesIndexBody({
+      seriesSlug: "guide",
+      title: "guide 文档系列",
+      items: [{ slug: "part-1", title: "Part 1" }],
+    });
+    expect(body).toContain('<a href="/docs/guide/part-1">01 · Part 1</a>');
+    expect(body).not.toContain("<article>");
   });
 });

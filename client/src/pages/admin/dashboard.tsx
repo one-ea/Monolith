@@ -314,7 +314,7 @@ export function AdminDashboard() {
                   <div className="flex-1 min-w-0">
                     <div className="mb-[4px] flex items-center gap-[6px]">
                       <Link href={`/admin/editor/${post.slug}`} className="truncate text-[14px] font-medium text-foreground/85 transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{post.title}</Link>
-                      {post.pinned && <Badge variant="outline" className="h-[16px] rounded-[3px] px-[4px] text-[9px] font-medium text-amber-500/80 border-amber-500/20 bg-amber-500/5">置顶</Badge>}
+                      {post.pinned && <Badge variant="outline" className="h-[16px] rounded-[3px] px-[4px] text-[9px] font-medium border-amber-600/25 bg-amber-500/8 text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300">置顶</Badge>}
                     </div>
                     <div className="flex items-center gap-[8px] text-[11px] text-muted-foreground">
                       <span>{timeAgo(post.updatedAt || post.createdAt, dateSettings)}</span>
@@ -328,10 +328,10 @@ export function AdminDashboard() {
                     <a href={`/posts/${post.slug}`} target="_blank" title="预览" aria-label={`预览 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-foreground/[0.06] hover:text-foreground/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                       <ExternalLink className="h-[12px] w-[12px]" />
                     </a>
-                    <Link href={`/admin/editor/${post.slug}`} title="编辑" aria-label={`编辑 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-amber-400/8 hover:text-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <Link href={`/admin/editor/${post.slug}`} title="编辑" aria-label={`编辑 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-amber-500/10 hover:text-amber-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:bg-amber-400/10 dark:hover:text-amber-300">
                       <Edit className="h-[12px] w-[12px]" />
                     </Link>
-                    <button onClick={() => handleDelete(post.slug, post.title)} disabled={deleting === post.slug} title="删除" aria-label={`删除 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-red-400/8 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-30">
+                    <button onClick={() => handleDelete(post.slug, post.title)} disabled={deleting === post.slug} title="删除" aria-label={`删除 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-red-500/10 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-30 dark:hover:bg-red-400/10 dark:hover:text-red-300">
                       <Trash2 className={`h-[12px] w-[12px] ${deleting === post.slug ? "animate-pulse" : ""}`} />
                     </button>
                   </div>
@@ -379,7 +379,7 @@ export function AdminDashboard() {
           {viewStats && viewStats.topPosts.length > 0 && (
             <div>
               <h3 className="mb-[8px] flex items-center gap-[4px] text-[10px] font-medium tracking-normal text-muted-foreground">
-                <BarChart3 className="h-[10px] w-[10px] text-amber-500/40" />热门
+                <BarChart3 className="h-[10px] w-[10px] text-amber-700/75 dark:text-amber-400/75" />热门
               </h3>
               <div className="space-y-[2px]">
                 {viewStats.topPosts.slice(0, 5).map((item, i) => (
@@ -387,9 +387,9 @@ export function AdminDashboard() {
                     className="flex items-center gap-[8px] rounded-md px-[6px] py-[6px] hover:bg-card/20 transition-colors group"
                   >
                     <span className={`text-[10px] font-bold w-[14px] text-center shrink-0 ${
-                      i === 0 ? "text-amber-500" : i < 3 ? "text-muted-foreground" : "text-muted-foreground"
+                      i === 0 ? "text-amber-700 dark:text-amber-400" : i < 3 ? "text-muted-foreground" : "text-muted-foreground"
                     }`}>{i + 1}</span>
-                    <span className="flex-1 text-[12px] text-foreground/75 group-hover:text-foreground/80 truncate transition-colors">{item.title}</span>
+                    <span className="flex-1 text-[12px] text-foreground/80 group-hover:text-foreground truncate transition-colors">{item.title}</span>
                     <span className="text-[10px] text-muted-foreground shrink-0">{item.viewCount.toLocaleString()}</span>
                   </Link>
                 ))}

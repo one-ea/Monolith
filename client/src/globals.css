@@ -332,10 +332,10 @@
   --series-arrow-hover-bg: oklch(0.3 0 0 / 20%);
 
   /* ── 文章表情（post-reactions）── */
-  --reaction-label: oklch(0.5 0 0);
+  --reaction-label: oklch(0.68 0 0);
   --reaction-btn-border: oklch(0.35 0 0 / 40%);
   --reaction-btn-bg: oklch(0.18 0 0 / 50%);
-  --reaction-btn-text: oklch(0.6 0 0);
+  --reaction-btn-text: oklch(0.76 0 0);
   --reaction-btn-hover-border: oklch(0.45 0 0);
   --reaction-btn-hover-bg: oklch(0.25 0 0 / 60%);
   --reaction-active-border: oklch(0.67 0.14 250 / 55%);
@@ -569,10 +569,10 @@
   --series-arrow-hover-bg: oklch(0.92 0 0 / 50%);
 
   /* ── 文章表情（post-reactions）── */
-  --reaction-label: oklch(0.5 0 0);
+  --reaction-label: oklch(0.45 0 0);
   --reaction-btn-border: oklch(0.85 0 0 / 50%);
   --reaction-btn-bg: oklch(0.97 0 0);
-  --reaction-btn-text: oklch(0.4 0 0);
+  --reaction-btn-text: oklch(0.36 0 0);
   --reaction-btn-hover-border: oklch(0.7 0 0);
   --reaction-btn-hover-bg: oklch(0.94 0 0);
   --reaction-active-border: oklch(0.55 0.17 250 / 48%);
