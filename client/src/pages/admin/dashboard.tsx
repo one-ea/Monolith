@@ -5,6 +5,7 @@ import { Plus, Edit, Trash2, Eye, FileText, Clock, Search, ExternalLink, Globe, 
 import { Badge } from "@/components/ui/badge";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
+import { isValidSlug } from "@/lib/slug";
 
 function timeAgo(d: string, dateSettings: Parameters<typeof formatSiteDate>[1]): string {
   const diff = Date.now() - new Date(d).getTime();
@@ -127,7 +128,7 @@ export function AdminDashboard() {
     const published = posts.filter((p) => p.published);
     const withExcerpt = published.filter((p) => p.excerpt && p.excerpt.trim().length > 0);
     const withTags = published.filter((p) => p.tags.length > 0);
-    const goodSlug = published.filter((p) => /^[a-z0-9-]+$/.test(p.slug) && !p.slug.includes("--") && !p.slug.startsWith("-") && !p.slug.endsWith("-"));
+    const goodSlug = published.filter((p) => isValidSlug(p.slug));
     const withTitle50 = published.filter((p) => p.title.length <= 60 && p.title.length >= 5);
 
     const checks = [
