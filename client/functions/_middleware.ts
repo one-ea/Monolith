@@ -1,6 +1,15 @@
-import { buildPageDocument, parseImageSize, renderJsonLdScript, renderSeoHead, resolveOgImage, stripMarkdown, type ImageSize, type SiteContext } from "@monolith/seo-core";
+import { buildPageDocument, parseImageSize, renderJsonLdScript, renderSeoHead, resolveOgImage, stripMarkdown, type BreadcrumbRef, type ImageSize, type SiteContext } from "@monolith/seo-core";
 import { fetchBackend, hasBackend, type ApiEnv } from "./_shared";
-import { buildArticleBody, buildPostIndexBody, injectRootHtml, stripDefaultSeoTags, type PrerenderPostItem } from "./_prerender";
+import {
+  buildArticleBody,
+  buildPostIndexBody,
+  buildSeriesIndexBody,
+  injectRootHtml,
+  pickSeriesLeadItem,
+  stripDefaultSeoTags,
+  type PrerenderPostItem,
+  type PrerenderSeriesItem,
+} from "./_prerender";
 import { escapeHtml } from "./_markdown";
 import { withSiteTheme } from "./_site-theme";
 
@@ -203,11 +212,82 @@ function renderHeadInto(html: string, head: string): string {
   return html.replace("</head>", () => `    ${head}\n  </head>`);
 }
 
+interface BackendPostPayload {
+  title: string;
+  excerpt: string;
+  content: string;
+  slug: string;
+  seriesSlug?: string | null;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+  coverImage?: string | null;
+}
+
+function safeDecodePathParam(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function renderPostDocumentResponse(options: {
+  context: PrerenderContext;
+  url: URL;
+  post: BackendPostPayload;
+  settings: PublicSeoSettings;
+  indexHtml: string;
+  path: string;
+  title: string;
+  description?: string | null;
+  breadcrumbs: BreadcrumbRef[];
+}): Promise<Response> {
+  const { context, url, post, settings, indexHtml, path, title, description, breadcrumbs } = options;
+  const site = buildSiteContext(url, settings);
+  const resolvedDesc = description ?? (post.excerpt?.trim() || stripMarkdown(post.content || "").slice(0, 160));
+
+  const doc = buildPageDocument({
+    path,
+    title,
+    type: "article",
+    description: resolvedDesc || null,
+    contentMarkdown: post.content,
+    coverImage: post.coverImage ?? null,
+    publishedAt: post.createdAt,
+    modifiedAt: post.updatedAt || null,
+    tags: post.tags,
+    breadcrumbs,
+    site,
+  });
+
+  // 探测最终 og:image 的真实尺寸（缓存 + 超时兜底，失败则省略尺寸 meta）
+  const imageSize = await probeImageSize(resolveOgImage(doc));
+  const renderDoc = imageSize ? { ...doc, ogImageSize: imageSize } : doc;
+
+  const metaParts = [post.createdAt?.slice(0, 10)].filter(Boolean) as string[];
+  if (settings.author_name?.trim()) metaParts.push(settings.author_name.trim());
+  const body = buildArticleBody({
+    title: post.title,
+    content: post.content || "",
+    meta: metaParts.length > 0 ? escapeHtml(metaParts.join(" · ")) : undefined,
+  });
+
+  let html = stripDefaultSeoTags(indexHtml);
+  html = renderHeadInto(html, `${renderSeoHead(renderDoc)}\n    ${renderJsonLdScript(renderDoc)}`);
+  const injected = injectRootHtml(html, body);
+  if (!injected) return spaFallback(context);
+  return botHtmlResponse(injected);
+}
+
 /** /posts/:slug — 完整文章正文 + 文章级 head */
-async function prerenderPost(context: PrerenderContext, url: URL, slug: string): Promise<Response> {
+async function prerenderPost(context: PrerenderContext, url: URL, rawSlug: string): Promise<Response> {
+  const slug = safeDecodePathParam(rawSlug);
+  if (!slug) return notFoundResponse(context);
+
   // 独立 IO 并发：文章、公开设置、静态 index.html 互不依赖
   const [apiResult, settingsResult, indexHtmlResult] = await Promise.allSettled([
-    fetchBackend(context.env, url, `/api/posts/${slug}`, { headers: BACKEND_FETCH_HEADERS }),
+    fetchBackend(context.env, url, `/api/posts/${encodeURIComponent(slug)}`, { headers: BACKEND_FETCH_HEADERS }),
     fetchBackend(context.env, url, "/api/settings/public", { headers: BACKEND_FETCH_HEADERS }),
     fetchIndexHtml(context),
   ]);
@@ -224,52 +304,111 @@ async function prerenderPost(context: PrerenderContext, url: URL, slug: string):
     return spaFallback(context);
   }
 
-  const post = (await apiRes.json()) as {
-    title: string;
-    excerpt: string;
-    content: string;
-    slug: string;
-    tags: string[];
-    createdAt: string;
-    updatedAt: string;
-    coverImage?: string | null;
-  };
+  const post = (await apiRes.json()) as BackendPostPayload;
   const settings: PublicSeoSettings = settingsResult.status === "fulfilled" && settingsResult.value.ok
     ? await settingsResult.value.json()
     : {};
 
-  const site = buildSiteContext(url, settings);
-
-  // 描述：摘要优先，回退正文剥离 Markdown 标记后的前 160 字
-  const description = post.excerpt?.trim() || stripMarkdown(post.content || "").slice(0, 160);
-
-  const doc = buildPageDocument({
-    path: `/posts/${post.slug}`,
+  return renderPostDocumentResponse({
+    context,
+    url,
+    post,
+    settings,
+    indexHtml: indexHtmlResult.value,
+    path: `/posts/${encodeURIComponent(post.slug)}`,
     title: post.title,
-    type: "article",
-    description: description || null,
-    contentMarkdown: post.content,
-    coverImage: post.coverImage ?? null,
-    publishedAt: post.createdAt,
-    modifiedAt: post.updatedAt || null,
-    tags: post.tags,
     breadcrumbs: [
       { name: "首页", url: "/" },
-      { name: post.title, url: `/posts/${post.slug}` },
+      { name: post.title, url: `/posts/${encodeURIComponent(post.slug)}` },
     ],
-    site,
+  });
+}
+
+/** /docs/:seriesSlug — 文档系列目录（及默认导读正文）+ collection 级 head */
+async function prerenderDocsSeries(context: PrerenderContext, url: URL, rawSeriesSlug: string): Promise<Response> {
+  const seriesSlug = safeDecodePathParam(rawSeriesSlug);
+  if (!seriesSlug) return notFoundResponse(context);
+
+  const [seriesResult, settingsResult, indexHtmlResult] = await Promise.allSettled([
+    fetchBackend(context.env, url, `/api/series/${encodeURIComponent(seriesSlug)}`, { headers: BACKEND_FETCH_HEADERS }),
+    fetchBackend(context.env, url, "/api/settings/public", { headers: BACKEND_FETCH_HEADERS }),
+    fetchIndexHtml(context),
+  ]);
+  if (seriesResult.status === "rejected" || indexHtmlResult.status === "rejected") return spaFallback(context);
+
+  const seriesRes = seriesResult.value;
+  if (!seriesRes.ok) {
+    if (seriesRes.status === 404) return notFoundResponse(context);
+    if (seriesRes.status === 401) return noIndexFallback(context);
+    return spaFallback(context);
+  }
+
+  const items = (await seriesRes.json()) as PrerenderSeriesItem[];
+  if (!Array.isArray(items) || items.length === 0) return notFoundResponse(context);
+
+  const settings: PublicSeoSettings = settingsResult.status === "fulfilled" && settingsResult.value.ok
+    ? await settingsResult.value.json()
+    : {};
+
+  // 可选拉取系列导读/首篇，丰富描述与爬虫可见正文；若单篇被锁/失败则仅输出安全目录
+  let leadPost: BackendPostPayload | null = null;
+  const leadItem = pickSeriesLeadItem(items);
+  if (leadItem) {
+    try {
+      const leadRes = await fetchBackend(
+        context.env,
+        url,
+        `/api/posts/${encodeURIComponent(leadItem.slug)}`,
+        { headers: BACKEND_FETCH_HEADERS },
+      );
+      if (leadRes.ok) {
+        const candidate = (await leadRes.json()) as BackendPostPayload;
+        if ((candidate.seriesSlug || "") === seriesSlug) {
+          leadPost = candidate;
+        }
+      }
+    } catch {
+      /* 导读拉取失败不影响目录页正常预渲染 */
+    }
+  }
+
+  const encodedSeries = encodeURIComponent(seriesSlug);
+  const seriesPath = `/docs/${encodedSeries}`;
+  const fallbackDesc = `文档系列「${seriesSlug}」，共 ${items.length} 篇：${items.slice(0, 5).map((item) => item.title).join("、")}`;
+  const description = leadPost
+    ? (leadPost.excerpt?.trim() || stripMarkdown(leadPost.content || "").slice(0, 160) || fallbackDesc)
+    : fallbackDesc;
+
+  const doc = buildPageDocument({
+    path: seriesPath,
+    title: `${seriesSlug} 文档系列`,
+    type: "collection",
+    description,
+    coverImage: leadPost?.coverImage ?? null,
+    breadcrumbs: [
+      { name: "首页", url: "/" },
+      { name: seriesSlug, url: seriesPath },
+    ],
+    site: buildSiteContext(url, settings),
   });
 
-  // 探测最终 og:image 的真实尺寸（缓存 + 超时兜底，失败则省略尺寸 meta）
-  const imageSize = await probeImageSize(resolveOgImage(doc));
+  const imageSize = doc.coverImage ? await probeImageSize(resolveOgImage(doc)) : null;
   const renderDoc = imageSize ? { ...doc, ogImageSize: imageSize } : doc;
 
-  const metaParts = [post.createdAt?.slice(0, 10)].filter(Boolean) as string[];
-  if (settings.author_name?.trim()) metaParts.push(settings.author_name.trim());
-  const body = buildArticleBody({
-    title: post.title,
-    content: post.content || "",
-    meta: metaParts.length > 0 ? escapeHtml(metaParts.join(" · ")) : undefined,
+  const leadMeta = leadPost
+    ? [leadPost.createdAt?.slice(0, 10), settings.author_name?.trim()].filter(Boolean).join(" · ")
+    : "";
+  const body = buildSeriesIndexBody({
+    seriesSlug,
+    title: `${seriesSlug} 文档系列`,
+    items,
+    leadArticle: leadPost
+      ? {
+          title: leadPost.title,
+          content: leadPost.content || "",
+          meta: leadMeta ? escapeHtml(leadMeta) : undefined,
+        }
+      : null,
   });
 
   let html = stripDefaultSeoTags(indexHtmlResult.value);
@@ -277,6 +416,61 @@ async function prerenderPost(context: PrerenderContext, url: URL, slug: string):
   const injected = injectRootHtml(html, body);
   if (!injected) return spaFallback(context);
   return botHtmlResponse(injected);
+}
+
+/** /docs/:seriesSlug/:slug — 文档章节正文 + 文章级 head（校验系列归属与锁状态） */
+async function prerenderDocsArticle(
+  context: PrerenderContext,
+  url: URL,
+  rawSeriesSlug: string,
+  rawSlug: string,
+): Promise<Response> {
+  const seriesSlug = safeDecodePathParam(rawSeriesSlug);
+  const slug = safeDecodePathParam(rawSlug);
+  if (!seriesSlug || !slug) return notFoundResponse(context);
+
+  const [apiResult, settingsResult, indexHtmlResult] = await Promise.allSettled([
+    fetchBackend(context.env, url, `/api/posts/${encodeURIComponent(slug)}`, { headers: BACKEND_FETCH_HEADERS }),
+    fetchBackend(context.env, url, "/api/settings/public", { headers: BACKEND_FETCH_HEADERS }),
+    fetchIndexHtml(context),
+  ]);
+  if (apiResult.status === "rejected" || indexHtmlResult.status === "rejected") return spaFallback(context);
+  const apiRes = apiResult.value;
+
+  if (!apiRes.ok) {
+    if (apiRes.status === 404) return notFoundResponse(context);
+    if (apiRes.status === 401) return noIndexFallback(context);
+    return spaFallback(context);
+  }
+
+  const post = (await apiRes.json()) as BackendPostPayload;
+  if ((post.seriesSlug || "") !== seriesSlug) {
+    return notFoundResponse(context);
+  }
+
+  const settings: PublicSeoSettings = settingsResult.status === "fulfilled" && settingsResult.value.ok
+    ? await settingsResult.value.json()
+    : {};
+
+  const encodedSeries = encodeURIComponent(seriesSlug);
+  const articlePath = `/docs/${encodedSeries}/${encodeURIComponent(post.slug)}`;
+  const fallbackDesc = post.excerpt?.trim() || stripMarkdown(post.content || "").slice(0, 160) || `${seriesSlug} 文档系列`;
+
+  return renderPostDocumentResponse({
+    context,
+    url,
+    post,
+    settings,
+    indexHtml: indexHtmlResult.value,
+    path: articlePath,
+    title: `${seriesSlug} · ${post.title}`,
+    description: fallbackDesc,
+    breadcrumbs: [
+      { name: "首页", url: "/" },
+      { name: "文档", url: `/docs/${encodedSeries}` },
+      { name: post.title, url: articlePath },
+    ],
+  });
 }
 
 /** /page/:slug — 独立页正文 + page 级 head */
@@ -378,9 +572,11 @@ const prerender: PagesFunction<Env> = async (context) => {
   // 预渲染覆盖的内容路由；其余路径直接放行
   const postMatch = pathname.match(/^\/posts\/([^/]+)$/);
   const pageMatch = pathname.match(/^\/page\/([^/]+)$/);
+  const docsArticleMatch = pathname.match(/^\/docs\/([^/]+)\/([^/]+)$/);
+  const docsSeriesMatch = pathname.match(/^\/docs\/([^/]+)$/);
   const isArchive = pathname === "/archive";
   const isHome = pathname === "/";
-  if (!postMatch && !pageMatch && !isArchive && !isHome) {
+  if (!postMatch && !pageMatch && !docsArticleMatch && !docsSeriesMatch && !isArchive && !isHome) {
     return context.next();
   }
 
@@ -398,6 +594,8 @@ const prerender: PagesFunction<Env> = async (context) => {
   try {
     if (postMatch) return await prerenderPost(context, url, postMatch[1]);
     if (pageMatch) return await prerenderPage(context, url, pageMatch[1]);
+    if (docsArticleMatch) return await prerenderDocsArticle(context, url, docsArticleMatch[1], docsArticleMatch[2]);
+    if (docsSeriesMatch) return await prerenderDocsSeries(context, url, docsSeriesMatch[1]);
     return await prerenderIndex(context, url, pathname);
   } catch {
     // 后端请求失败，回退到 SPA

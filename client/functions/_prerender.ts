@@ -70,3 +70,38 @@ export function buildArticleBody({ title, content, meta }: PrerenderArticleInput
   const metaHtml = meta ? `<p>${meta}</p>` : "";
   return `<article><h1>${escapeHtml(title)}</h1>${metaHtml}<div>${renderBotMarkdown(content)}</div></article>`;
 }
+
+export interface PrerenderSeriesItem {
+  slug: string;
+  title: string;
+  seriesOrder?: number;
+}
+
+export interface PrerenderSeriesInput {
+  seriesSlug: string;
+  title: string;
+  items: PrerenderSeriesItem[];
+  leadArticle?: PrerenderArticleInput | null;
+}
+
+/** 选出系列索引页的默认导读文章（优先 readme 约定 slug，否则回退首篇） */
+export function pickSeriesLeadItem(items: PrerenderSeriesItem[]): PrerenderSeriesItem | null {
+  if (items.length === 0) return null;
+  return items.find((item) => /(?:^|-)readme$/i.test(item.slug)) ?? items[0];
+}
+
+/** 文档系列索引页正文：系列标题 + 章节目录（/docs/:seriesSlug/:slug）+ 可选导读文章 */
+export function buildSeriesIndexBody({ seriesSlug, title, items, leadArticle }: PrerenderSeriesInput): string {
+  const encodedSeries = encodeURIComponent(seriesSlug);
+  const listItems = items
+    .map((item, idx) => {
+      const order = typeof item.seriesOrder === "number" ? item.seriesOrder : idx + 1;
+      const href = `/docs/${encodedSeries}/${encodeURIComponent(item.slug)}`;
+      return `<li><a href="${href}">${escapeHtml(String(order).padStart(2, "0"))} · ${escapeHtml(item.title)}</a></li>`;
+    })
+    .join("");
+
+  const directory = `<nav aria-label="${escapeHtml(title)} 目录"><ol>${listItems}</ol></nav>`;
+  const lead = leadArticle ? buildArticleBody(leadArticle) : "";
+  return `<section aria-label="${escapeHtml(title)}"><h1>${escapeHtml(title)}</h1>${directory}${lead}</section>`;
+}

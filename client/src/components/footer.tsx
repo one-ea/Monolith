@@ -35,7 +35,7 @@ function EdgeBadge() {
   if (!edge) return null;
   return (
     <p
-      className="font-mono text-[11px] tracking-normal text-foreground-tertiary"
+      className="font-mono text-[11px] tracking-normal text-muted-foreground"
       title="本页由 Cloudflare 边缘节点实时交付，节点代码与往返时延因你的位置而异"
     >
       Served from {edge.colo} · edge {edge.ms}ms

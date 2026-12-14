@@ -96,7 +96,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     <div className="space-y-[2px] border-t border-border/20 p-[12px]">
       <button
         onClick={handleLogout}
-        className="flex min-h-[44px] w-full items-center gap-[10px] rounded-md px-[12px] py-[8px] text-[13px] font-medium text-red-500/70 transition-colors hover:bg-red-500/10 hover:text-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex min-h-[44px] w-full items-center gap-[10px] rounded-md px-[12px] py-[8px] text-[13px] font-medium text-red-700 transition-colors hover:bg-red-500/12 hover:text-red-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-red-400 dark:hover:text-red-300"
       >
         <LogOut className="w-[14px] h-[14px]" />
         退出登录
