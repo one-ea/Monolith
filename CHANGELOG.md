@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.1](https://github.com/one-ea/Monolith/compare/v2.12.0...v2.12.1) (2026-12-14)
+
+
+### 🐛 Bug Fixes
+
+* **admin:** complete Design System Phase 7 admin UI migration, WCAG contrast fixes, and toolchain cleanup ([#230](https://github.com/one-ea/Monolith/issues/230)) ([e40ffe3](https://github.com/one-ea/Monolith/commit/e40ffe326fdfe8f3855f8ca08d16ce592df63ac8))
+
 ## [2.12.0](https://github.com/one-ea/Monolith/compare/v2.11.0...v2.12.0) (2026-12-14)
 
 
