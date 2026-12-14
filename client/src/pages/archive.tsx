@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { fetchPosts, type PostMeta } from "@/lib/api";
 import { AnimateIn } from "@/hooks/use-animate";
 import { SeoHead } from "@/components/seo-head";
+import { PublishingCadence } from "@/components/publishing-cadence";
 import { useSiteSettings } from "@/lib/site-settings";
-import { formatSiteDate, getSiteDateYear } from "@/lib/date-format";
+import { formatSiteDate, getSiteDateYear, getSiteDateYearMonth } from "@/lib/date-format";
 import { tagHueClass } from "@/lib/tag-color";
 
 export function ArchivePage() {
   const { dateSettings } = useSiteSettings();
+  const [, setLocation] = useLocation();
   const searchString = useSearch();
   const [posts, setPosts] = useState<PostMeta[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,11 +40,24 @@ export function ArchivePage() {
   const params = new URLSearchParams(searchString);
   const selectedCategory = params.get("category") || "";
   const selectedTag = params.get("tag") || "";
+  const selectedMonth = params.get("month") || "";
   const visiblePosts = posts.filter((post) => {
     if (selectedCategory && post.category !== selectedCategory) return false;
     if (selectedTag && !post.tags.includes(selectedTag)) return false;
+    if (selectedMonth && getSiteDateYearMonth(post.createdAt, dateSettings) !== selectedMonth) return false;
     return true;
   });
+
+  const handleSelectMonth = (monthKey: string) => {
+    const next = new URLSearchParams(searchString);
+    if (monthKey) {
+      next.set("month", monthKey);
+    } else {
+      next.delete("month");
+    }
+    const qs = next.toString();
+    setLocation(qs ? `/archive?${qs}` : "/archive");
+  };
 
   const grouped = new Map<string, PostMeta[]>();
   for (const post of visiblePosts) {
@@ -51,23 +66,19 @@ export function ArchivePage() {
     grouped.get(year)!.push(post);
   }
   const years = Array.from(grouped.keys()).sort((a, b) => Number(b) - Number(a));
-  const archiveTitle = selectedCategory && selectedTag
-    ? `分类：${selectedCategory} · 标签：${selectedTag}`
-    : selectedCategory
-      ? `分类：${selectedCategory}`
-      : selectedTag
-        ? `标签：${selectedTag}`
-        : "归档";
-  const archiveDescription = selectedCategory && selectedTag
-    ? `共 ${visiblePosts.length} 篇 ${selectedCategory} 分类下「${selectedTag}」标签文章，按时间倒序排列。`
-    : selectedCategory
-      ? `共 ${visiblePosts.length} 篇 ${selectedCategory} 分类文章，按时间倒序排列。`
-      : selectedTag
-        ? `共 ${visiblePosts.length} 篇「${selectedTag}」标签文章，按时间倒序排列。`
-        : `共 ${posts.length} 篇文章，按时间倒序排列。`;
+  const titleParts: string[] = [];
+  if (selectedCategory) titleParts.push(`分类：${selectedCategory}`);
+  if (selectedTag) titleParts.push(`标签：${selectedTag}`);
+  if (selectedMonth) titleParts.push(`月份：${selectedMonth}`);
+  const archiveTitle = titleParts.length > 0 ? titleParts.join(" · ") : "归档";
+
+  const archiveDescription = titleParts.length > 0
+    ? `共 ${visiblePosts.length} 篇符合筛选条件的已发布文章，按时间倒序排列。`
+    : `共 ${posts.length} 篇文章，按时间倒序排列。`;
   const queryParts: string[] = [];
   if (selectedCategory) queryParts.push(`category=${encodeURIComponent(selectedCategory)}`);
   if (selectedTag) queryParts.push(`tag=${encodeURIComponent(selectedTag)}`);
+  if (selectedMonth) queryParts.push(`month=${encodeURIComponent(selectedMonth)}`);
   const archiveUrl = queryParts.length > 0 ? `/archive?${queryParts.join("&")}` : "/archive";
   const categoryUrl = selectedCategory
     ? `/archive?category=${encodeURIComponent(selectedCategory)}`
@@ -89,7 +100,7 @@ export function ArchivePage() {
             <h1 className="font-heading text-[28px] font-semibold tracking-[-0.03em] sm:text-[36px]">{archiveTitle}</h1>
             <p className="mt-[8px] text-[14px] leading-[1.7] text-muted-foreground">{archiveDescription}</p>
           </div>
-          {(selectedCategory || selectedTag) && (
+          {(selectedCategory || selectedTag || selectedMonth) && (
             <Link href="/archive" className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-border/20 px-[12px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               查看全部
             </Link>
@@ -98,11 +109,21 @@ export function ArchivePage() {
       </div>
       <Separator className="my-[24px] bg-border/25" />
 
+      {!loading && !error && posts.length > 0 && (
+        <PublishingCadence
+          posts={posts}
+          dateSettings={dateSettings}
+          variant="full"
+          selectedMonth={selectedMonth}
+          onSelectMonth={handleSelectMonth}
+        />
+      )}
+
       {loading ? (
         <div className="space-y-[12px]">{[1, 2, 3, 4].map((i) => <div key={i} className="h-[44px] animate-pulse rounded bg-card/20" />)}</div>
       ) : error ? (
-        <div className="rounded-md border border-dashed border-red-400/25 bg-red-400/8 px-[20px] py-[52px] text-center">
-          <p className="text-[15px] font-medium text-red-400/90">{error}</p>
+        <div className="rounded-md border border-dashed border-red-600/25 bg-red-500/8 px-[20px] py-[52px] text-center dark:border-red-400/25 dark:bg-red-400/8">
+          <p className="text-[15px] font-medium text-red-700 dark:text-red-400">{error}</p>
           <button
             type="button"
             onClick={loadPosts}
@@ -114,10 +135,10 @@ export function ArchivePage() {
       ) : visiblePosts.length === 0 ? (
         <div className="rounded-md border border-dashed border-border/25 bg-background/20 px-[20px] py-[52px] text-center">
           <p className="text-[15px] font-medium text-foreground/80">
-            {selectedCategory || selectedTag ? "没有找到匹配文章" : "暂无文章"}
+            {selectedCategory || selectedTag || selectedMonth ? "没有找到匹配文章" : "暂无文章"}
           </p>
           <p className="mx-auto mt-[8px] max-w-[360px] text-[13px] leading-[1.7] text-muted-foreground">
-            {selectedCategory || selectedTag
+            {selectedCategory || selectedTag || selectedMonth
               ? "当前筛选条件下暂无可见文章，可以返回全部归档继续浏览。"
               : "博客暂无已发布文章，请稍后再来。"}
           </p>

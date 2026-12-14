@@ -1,6 +1,6 @@
 import type { SiteDateSettings } from "@/lib/site-settings";
 
-function parseSiteDate(value: string): Date {
+export function parseSiteDate(value: string): Date {
   // SQLite datetime('now') 返回 `YYYY-MM-DD HH:mm:ss`，语义是 UTC，
   // 但浏览器会把没有时区标记的日期时间误解为本地时间。
   const isSqliteDateTime = value.length === 19
@@ -66,5 +66,29 @@ export function getSiteDateYear(value: string | null | undefined, settings: Site
       timeZone: "Asia/Shanghai",
       year: "numeric",
     }).format(date);
+  }
+}
+
+export function getSiteDateYearMonth(value: string | Date | null | undefined, settings: SiteDateSettings): string {
+  if (!value) return "";
+
+  const date = value instanceof Date ? value : parseSiteDate(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const formatParts = (timeZone: string) => {
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(date);
+    const year = parts.find((part) => part.type === "year")?.value;
+    const month = parts.find((part) => part.type === "month")?.value;
+    return year && month ? `${year}-${month}` : "";
+  };
+
+  try {
+    return formatParts(settings.timezone || "Asia/Shanghai");
+  } catch {
+    return formatParts("Asia/Shanghai");
   }
 }

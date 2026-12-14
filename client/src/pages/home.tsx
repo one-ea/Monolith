@@ -10,6 +10,7 @@ import { SeoHead } from "@/components/seo-head";
 import { ExternalLink, Mail, Rss, Eye, FolderOpen, Hash, ChevronDown, Link2 } from "lucide-react";
 import { clampCardWidth, getArticleCardGridClass } from "@/lib/card-layout";
 import { useSiteSettings, type PublicSiteSettings } from "@/lib/site-settings";
+import { PublishingCadence } from "@/components/publishing-cadence";
 
 const DEFAULT_HERO_ACTIONS: HeroAction[] = [
   { label: "最新文章", href: "#latest-posts" },
@@ -273,7 +274,7 @@ function SparkLine({ data, width = 240, height = 48 }: { data: number[]; width?:
 }
 
 export function HomePage() {
-  const { settings } = useSiteSettings();
+  const { settings, dateSettings } = useSiteSettings();
   const [posts, setPosts] = useState<PostMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [traffic, setTraffic] = useState<TrafficData | null>(null);
@@ -348,6 +349,9 @@ export function HomePage() {
           </div>
         ))}
       </div>
+      {!loading && posts.length > 0 && (
+        <PublishingCadence posts={posts} dateSettings={dateSettings} variant="compact" />
+      )}
       {latestPost && (
         <AnimateIn>
           <Link
