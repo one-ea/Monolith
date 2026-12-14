@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.11.0](https://github.com/one-ea/Monolith/compare/v2.10.0...v2.11.0) (2026-12-14)
+
+
+### ✨ Features
+
+* **editor:** use readable slugs and stabilize image paste ([#218](https://github.com/one-ea/Monolith/issues/218)) ([90f22cb](https://github.com/one-ea/Monolith/commit/90f22cb615932657872f1a06464349f23847ecb1))
+* **ui:** command palette in the search overlay ([#217](https://github.com/one-ea/Monolith/issues/217)) ([65bdc73](https://github.com/one-ea/Monolith/commit/65bdc73ef01f377354908172d436b3e64722e624))
+
 ## [2.10.0](https://github.com/one-ea/Monolith/compare/v2.9.0...v2.10.0) (2026-12-08)
 
 
