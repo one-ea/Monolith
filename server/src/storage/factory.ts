@@ -31,7 +31,7 @@ export function createImgbedAdapter(env: Record<string, unknown>): ImgbedAdapter
     throw new Error(
       "imgbed 配置不完整，需要设置: IMGBED_UPLOAD_URL（可选: IMGBED_TOKEN, IMGBED_AUTH_STYLE, " +
       "IMGBED_AUTH_QUERY, IMGBED_FILE_FIELD, IMGBED_RESPONSE_TYPE, IMGBED_JSON_PATH, " +
-      "IMGBED_URL_TEMPLATE, IMGBED_UPLOAD_FIELDS, IMGBED_MANAGE_API）"
+      "IMGBED_URL_TEMPLATE, IMGBED_UPLOAD_FIELDS, IMGBED_MANAGE_API, IMGBED_PUBLIC_ORIGIN）"
     );
   }
 
@@ -56,6 +56,7 @@ export function createImgbedAdapter(env: Record<string, unknown>): ImgbedAdapter
     urlTemplate: env.IMGBED_URL_TEMPLATE as string | undefined,
     extraFields,
     manageApi: env.IMGBED_MANAGE_API as ImgbedManageApi | undefined,
+    publicOrigin: env.IMGBED_PUBLIC_ORIGIN as string | undefined,
   });
 }
 
