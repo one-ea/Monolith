@@ -97,30 +97,6 @@ export function PostPage() {
     };
   }, [readingMode]);
 
-  // 石碑阅读模式下跟踪实时阅读进度（%）
-  useEffect(() => {
-    if (!readingMode) {
-      setReadingProgress(0);
-      return;
-    }
-    const updateProgress = () => {
-      const scrollTop = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      if (docHeight <= 0) {
-        setReadingProgress(100);
-        return;
-      }
-      setReadingProgress(Math.max(0, Math.min(100, (scrollTop / docHeight) * 100)));
-    };
-    updateProgress();
-    window.addEventListener("scroll", updateProgress, { passive: true });
-    window.addEventListener("resize", updateProgress, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", updateProgress);
-      window.removeEventListener("resize", updateProgress);
-    };
-  }, [readingMode]);
-
   // 处理阅读模式样式与属性
   useEffect(() => {
     document.documentElement.classList.toggle("reading-mode", readingMode);
@@ -202,6 +178,49 @@ export function PostPage() {
 
   // 图片渐进淡入（Intersection Observer）
   const contentRef = useRef<HTMLDivElement>(null);
+
+  // 石碑阅读模式下跟踪实时阅读进度（%），并在正文加载 / 排版 / KaTeX 重排导致文档高度变化时同步重算
+  useEffect(() => {
+    if (!readingMode) {
+      setReadingProgress(0);
+      return;
+    }
+    const updateProgress = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight <= 0) {
+        setReadingProgress(100);
+        return;
+      }
+      setReadingProgress(Math.max(0, Math.min(100, (scrollTop / docHeight) * 100)));
+    };
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress, { passive: true });
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(updateProgress);
+      resizeObserver.observe(document.documentElement);
+      if (contentRef.current) {
+        resizeObserver.observe(contentRef.current);
+      }
+    }
+
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener("scroll", updateProgress);
+      window.removeEventListener("resize", updateProgress);
+    };
+  }, [
+    readingMode,
+    post?.slug,
+    htmlContent,
+    preferences.fontFamily,
+    preferences.fontSize,
+    preferences.lineHeight,
+    preferences.maxWidth,
+  ]);
   useEffect(() => {
     if (!contentRef.current) return;
     const imgs = contentRef.current.querySelectorAll<HTMLImageElement>("img[data-lazy-img]");

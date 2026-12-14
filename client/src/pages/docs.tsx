@@ -105,11 +105,11 @@ export function DocsPage() {
     fetchSeriesPosts(params.seriesSlug)
       .then(async (items) => {
         if (cancelled) return;
-        if (items.length === 0) throw new Error("文档系列不存在");
         setSeriesPosts(items);
 
         if (params.slug) {
-          // 章节阅读模式：即使文章在公开目录被单独加锁，也允许在解锁后按 seriesSlug 校验访问
+          // 章节阅读模式：即使系列下公开列表因单篇/标签加锁而为空，仍需继续请求目标文章，
+          // 由后端 resolvePostAccess 与 LockedPostError 触发解锁入口，并核验 seriesSlug 归属。
           const currentPost = await fetchPost(params.slug);
           if ((currentPost.seriesSlug || "") !== params.seriesSlug) {
             throw new Error("文章不存在");
@@ -117,6 +117,8 @@ export function DocsPage() {
           if (!cancelled) setPost(currentPost);
           return;
         }
+
+        if (items.length === 0) throw new Error("文档系列不存在");
 
         // 系列 README 概览模式（/docs/:seriesSlug）：若有专属 readme 文章则渲染正文；否则提取首篇摘要辅助展示
         const { readmeItem, chapters } = splitSeriesReadme(items);
@@ -202,10 +204,7 @@ export function DocsPage() {
   }, [post]);
 
   const { readmeItem, chapters } = useMemo(() => splitSeriesReadme(seriesPosts), [seriesPosts]);
-  const directoryPosts = useMemo(
-    () => (chapters.length > 0 ? chapters : seriesPosts),
-    [chapters, seriesPosts],
-  );
+  const directoryPosts = chapters;
   const currentIndex = useMemo(
     () => (post ? directoryPosts.findIndex((item) => item.slug === post.slug) : -1),
     [directoryPosts, post],

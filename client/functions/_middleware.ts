@@ -6,6 +6,7 @@ import {
   buildSeriesIndexBody,
   injectRootHtml,
   pickSeriesLeadItem,
+  splitPrerenderSeriesItems,
   stripDefaultSeoTags,
   type PrerenderPostItem,
   type PrerenderSeriesItem,
@@ -350,33 +351,36 @@ async function prerenderDocsSeries(context: PrerenderContext, url: URL, rawSerie
     ? await settingsResult.value.json()
     : {};
 
-  // 可选拉取系列导读/首篇，丰富描述与爬虫可见正文；若单篇被锁/失败则仅输出安全目录
-  let leadPost: BackendPostPayload | null = null;
-  const leadItem = pickSeriesLeadItem(items);
-  if (leadItem) {
+  const { readmeItem, chapters } = splitPrerenderSeriesItems(items);
+  // 只有匹配 README 约定的文章才渲染为概览正文；普通首章仅提取摘要与封面元数据（与客户端 docs.tsx 对齐）
+  let metaPost: BackendPostPayload | null = null;
+  const fetchSlug = readmeItem?.slug ?? chapters[0]?.slug ?? pickSeriesLeadItem(items)?.slug ?? null;
+  if (fetchSlug) {
     try {
       const leadRes = await fetchBackend(
         context.env,
         url,
-        `/api/posts/${encodeURIComponent(leadItem.slug)}`,
+        `/api/posts/${encodeURIComponent(fetchSlug)}`,
         { headers: BACKEND_FETCH_HEADERS },
       );
       if (leadRes.ok) {
         const candidate = (await leadRes.json()) as BackendPostPayload;
         if ((candidate.seriesSlug || "") === seriesSlug) {
-          leadPost = candidate;
+          metaPost = candidate;
         }
       }
     } catch {
       /* 导读拉取失败不影响目录页正常预渲染 */
     }
   }
+  const readmePost = readmeItem ? metaPost : null;
 
   const encodedSeries = encodeURIComponent(seriesSlug);
   const seriesPath = `/docs/${encodedSeries}`;
-  const fallbackDesc = `文档系列「${seriesSlug}」，共 ${items.length} 篇：${items.slice(0, 5).map((item) => item.title).join("、")}`;
-  const description = leadPost
-    ? (leadPost.excerpt?.trim() || stripMarkdown(leadPost.content || "").slice(0, 160) || fallbackDesc)
+  const fallbackList = chapters.length > 0 ? chapters : items;
+  const fallbackDesc = `文档系列「${seriesSlug}」，共 ${chapters.length} 篇：${fallbackList.slice(0, 5).map((item) => item.title).join("、")}`;
+  const description = metaPost
+    ? (metaPost.excerpt?.trim() || stripMarkdown(metaPost.content || "").slice(0, 160) || fallbackDesc)
     : fallbackDesc;
 
   const doc = buildPageDocument({
@@ -384,7 +388,7 @@ async function prerenderDocsSeries(context: PrerenderContext, url: URL, rawSerie
     title: `${seriesSlug} 文档系列`,
     type: "collection",
     description,
-    coverImage: leadPost?.coverImage ?? null,
+    coverImage: metaPost?.coverImage ?? null,
     breadcrumbs: [
       { name: "首页", url: "/" },
       { name: seriesSlug, url: seriesPath },
@@ -395,18 +399,18 @@ async function prerenderDocsSeries(context: PrerenderContext, url: URL, rawSerie
   const imageSize = doc.coverImage ? await probeImageSize(resolveOgImage(doc)) : null;
   const renderDoc = imageSize ? { ...doc, ogImageSize: imageSize } : doc;
 
-  const leadMeta = leadPost
-    ? [leadPost.createdAt?.slice(0, 10), settings.author_name?.trim()].filter(Boolean).join(" · ")
+  const readmeMeta = readmePost
+    ? [readmePost.createdAt?.slice(0, 10), settings.author_name?.trim()].filter(Boolean).join(" · ")
     : "";
   const body = buildSeriesIndexBody({
     seriesSlug,
     title: `${seriesSlug} 文档系列`,
     items,
-    leadArticle: leadPost
+    leadArticle: readmePost
       ? {
-          title: leadPost.title,
-          content: leadPost.content || "",
-          meta: leadMeta ? escapeHtml(leadMeta) : undefined,
+          title: readmePost.title,
+          content: readmePost.content || "",
+          meta: readmeMeta ? escapeHtml(readmeMeta) : undefined,
         }
       : null,
   });

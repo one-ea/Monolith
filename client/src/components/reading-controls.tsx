@@ -112,7 +112,7 @@ export function ReadingControls({
                 <button
                   type="button"
                   onClick={onReset}
-                  className="inline-flex h-[32px] items-center gap-[4px] rounded-md px-[8px] text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-[44px] items-center gap-[4px] rounded-md px-[10px] text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   title="恢复默认排版"
                   aria-label="恢复默认排版"
                 >
@@ -123,7 +123,7 @@ export function ReadingControls({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 aria-label="关闭阅读偏好"
               >
                 <X className="h-[14px] w-[14px]" />

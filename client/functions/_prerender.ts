@@ -84,24 +84,43 @@ export interface PrerenderSeriesInput {
   leadArticle?: PrerenderArticleInput | null;
 }
 
+/** 判断文章 slug 是否属于系列 README 约定（readme 或 *-readme） */
+export function isPrerenderReadmeSlug(slug: string): boolean {
+  return /(?:^|-)readme$/i.test(slug.trim());
+}
+
+/** 拆分系列文章为可选 README 导读与普通章节（排除 README，顺序沿用后端 seriesOrder 排序） */
+export function splitPrerenderSeriesItems(items: PrerenderSeriesItem[]): {
+  readmeItem: PrerenderSeriesItem | null;
+  chapters: PrerenderSeriesItem[];
+} {
+  const readmeItem = items.find((item) => isPrerenderReadmeSlug(item.slug)) ?? null;
+  if (!readmeItem) return { readmeItem: null, chapters: [...items] };
+  return {
+    readmeItem,
+    chapters: items.filter((item) => item.slug !== readmeItem.slug),
+  };
+}
+
 /** 选出系列索引页的默认导读文章（优先 readme 约定 slug，否则回退首篇） */
 export function pickSeriesLeadItem(items: PrerenderSeriesItem[]): PrerenderSeriesItem | null {
   if (items.length === 0) return null;
-  return items.find((item) => /(?:^|-)readme$/i.test(item.slug)) ?? items[0];
+  const { readmeItem, chapters } = splitPrerenderSeriesItems(items);
+  return readmeItem ?? chapters[0] ?? null;
 }
 
-/** 文档系列索引页正文：系列标题 + 章节目录（/docs/:seriesSlug/:slug）+ 可选导读文章 */
+/** 文档系列索引页正文：系列标题 + 有序章节目录（排除 README，1-based 序号）+ 可选专属导读正文 */
 export function buildSeriesIndexBody({ seriesSlug, title, items, leadArticle }: PrerenderSeriesInput): string {
   const encodedSeries = encodeURIComponent(seriesSlug);
-  const listItems = items
+  const { chapters } = splitPrerenderSeriesItems(items);
+  const listItems = chapters
     .map((item, idx) => {
-      const order = typeof item.seriesOrder === "number" ? item.seriesOrder : idx + 1;
       const href = `/docs/${encodedSeries}/${encodeURIComponent(item.slug)}`;
-      return `<li><a href="${href}">${escapeHtml(String(order).padStart(2, "0"))} · ${escapeHtml(item.title)}</a></li>`;
+      return `<li><a href="${href}">${escapeHtml(String(idx + 1).padStart(2, "0"))} · ${escapeHtml(item.title)}</a></li>`;
     })
     .join("");
 
-  const directory = `<nav aria-label="${escapeHtml(title)} 目录"><ol>${listItems}</ol></nav>`;
+  const directory = listItems ? `<nav aria-label="${escapeHtml(title)} 目录"><ol>${listItems}</ol></nav>` : "";
   const lead = leadArticle ? buildArticleBody(leadArticle) : "";
   return `<section aria-label="${escapeHtml(title)}"><h1>${escapeHtml(title)}</h1>${directory}${lead}</section>`;
 }

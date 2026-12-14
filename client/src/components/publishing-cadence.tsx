@@ -63,7 +63,7 @@ export function PublishingCadence({
             <button
               type="button"
               onClick={() => onSelectMonth("")}
-              className="inline-flex min-h-[28px] items-center gap-[4px] rounded border border-border/25 px-[8px] text-[11px] text-muted-foreground transition-colors hover:border-border/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-[44px] items-center gap-[4px] rounded border border-border/25 px-[10px] text-[11px] text-muted-foreground transition-colors hover:border-border/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <RotateCcw className="h-[11px] w-[11px]" />
               重置月份
@@ -72,7 +72,7 @@ export function PublishingCadence({
           {variant === "compact" && (
             <Link
               href="/archive"
-              className="inline-flex min-h-[28px] items-center gap-[4px] text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-[44px] items-center gap-[4px] px-[4px] text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               全部归档
               <ArrowRight className="h-[11px] w-[11px]" />
@@ -82,7 +82,7 @@ export function PublishingCadence({
       </div>
 
       <div
-        className="mt-[12px] grid grid-cols-6 gap-[6px] sm:grid-cols-12 sm:gap-[8px]"
+        className="mt-[12px] grid grid-cols-4 gap-[8px] sm:grid-cols-6 md:grid-cols-12"
         role="group"
         aria-label="近 12 个月发布分布"
       >
@@ -105,7 +105,7 @@ export function PublishingCadence({
               aria-pressed={interactive ? isSelected : undefined}
               aria-label={`${bucket.label}，发布 ${bucket.count} 篇${interactive ? "，点击筛选该月归档" : ""}`}
               title={`${bucket.label}：${bucket.count} 篇`}
-              className={`cadence-cell group flex min-h-[40px] flex-col justify-end rounded-[4px] border px-[6px] py-[5px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              className={`cadence-cell group flex min-h-[44px] flex-col justify-end rounded-[4px] border px-[6px] py-[6px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                 interactive ? "cursor-pointer" : "cursor-default"
               } ${
                 isSelected
