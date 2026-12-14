@@ -9,7 +9,7 @@ import { buildCommentReplyEmail, shouldNotifyCommentReply } from "./comment-noti
 import { toCommentReplyErrorResponse, toPublicCommentSubmissionErrorResponse } from "./comment-reply-errors";
 import { parsePublicCommentInput } from "./public-comment-input";
 import { cors } from "hono/cors";
-import { sign, verify } from "hono/jwt";
+import { sign } from "hono/jwt";
 import type { Context } from "hono";
 import { createDatabase, createObjectStorage, createImgbedAdapter } from "./storage/factory";
 import { ImgbedAdapter } from "./storage/object/imgbed";
@@ -24,6 +24,7 @@ import {
   verifyPassword,
 } from "./security/password";
 import { secretEquals } from "./security/secret-compare";
+import { authenticateAdminBearer, type AdminJwtPayload } from "./security/admin-auth";
 import {
   createUnlockToken,
   getUnlockSecret,
@@ -50,6 +51,7 @@ type Bindings = {
   AE?: AnalyticsEngineDataset; // Cloudflare Analytics Engine（CF 专属，可选）
   ADMIN_PASSWORD: string;
   JWT_SECRET: string;
+  MCP_API_TOKEN?: string; // 可选：非过期服务令牌（MCP / 无头自动化接入 /api/admin/*，建议高熵随机串）
   REACTION_SALT?: string;
   TURNSTILE_SECRET?: string; // Cloudflare Turnstile 服务端校验密钥（登录防爆破）
   DB_PROVIDER?: string;
@@ -70,7 +72,7 @@ type Bindings = {
 };
 
 type Variables = {
-  jwtPayload: { sub: string; scope?: string; exp: number };
+  jwtPayload: AdminJwtPayload;
   db: IDatabase;
   storage: IObjectStorage;
   requestSettings: Record<string, string>;
@@ -1111,17 +1113,8 @@ app.get("/api/posts/:slug/comments", async (c) => {
 
 // 提交评论（支持访客审核流程与博主免审直发）
 app.post("/api/posts/:slug/comments", async (c) => {
-  const authHeader = c.req.header("Authorization");
-  let isAdmin = false;
-  if (authHeader?.startsWith("Bearer ")) {
-    try {
-      const payload = await verify(authHeader.slice(7), c.env.JWT_SECRET, "HS256");
-      isAdmin = payload.sub === "admin"
-        && (payload.scope === undefined || payload.scope === "admin");
-    } catch {
-      isAdmin = false;
-    }
-  }
+  const auth = await authenticateAdminBearer(c.req.header("Authorization"), c.env);
+  const isAdmin = auth.ok;
 
   const slug = c.req.param("slug");
   const parsed = await readJson<Record<string, unknown>>(c);
@@ -2038,41 +2031,26 @@ app.post("/api/auth/login", async (c) => {
 // 验证当前登录状态
 app.get("/api/auth/me", async (c) => {
   c.header("Cache-Control", "no-store");
-  const authHeader = c.req.header("Authorization");
-  if (!authHeader?.startsWith("Bearer ")) {
+  const auth = await authenticateAdminBearer(c.req.header("Authorization"), c.env);
+  if (!auth.ok) {
     return c.json({ authenticated: false });
   }
-  try {
-    const payload = await verify(authHeader.slice(7), c.env.JWT_SECRET, "HS256");
-    if (payload.sub !== "admin") return c.json({ authenticated: false });
-    if (payload.scope !== undefined && payload.scope !== "admin") {
-      return c.json({ authenticated: false });
-    }
-    return c.json({ authenticated: true, user: "admin" });
-  } catch {
-    return c.json({ authenticated: false });
-  }
+  return c.json({ authenticated: true, user: "admin" });
 });
 
 /* ── 管理 API（需要认证）─────────────────── */
 
-// JWT 鉴权中间件
+// 管理员鉴权中间件（支持 MCP_API_TOKEN 恒时校验与 JWT_SECRET HS256 验签）
 app.use("/api/admin/*", async (c, next) => {
-  const authHeader = c.req.header("Authorization");
-  if (!authHeader?.startsWith("Bearer ")) {
-    return c.json({ error: "未认证" }, 401);
-  }
-  try {
-    const payload = await verify(authHeader.slice(7), c.env.JWT_SECRET, "HS256");
-    if (payload.sub !== "admin") return c.json({ error: "认证无效或已过期", code: "admin_unauthorized" }, 401);
-    if (payload.scope !== undefined && payload.scope !== "admin") {
-      return c.json({ error: "认证无效或已过期", code: "admin_unauthorized" }, 401);
+  const auth = await authenticateAdminBearer(c.req.header("Authorization"), c.env);
+  if (!auth.ok) {
+    if (auth.reason === "missing_header") {
+      return c.json({ error: "未认证" }, 401);
     }
-    c.set("jwtPayload", payload as Variables["jwtPayload"]);
-    await next();
-  } catch {
     return c.json({ error: "认证无效或已过期", code: "admin_unauthorized" }, 401);
   }
+  c.set("jwtPayload", auth.payload);
+  await next();
 });
 
 // 获取所有文章（含未发布，管理后台用）
