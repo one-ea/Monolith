@@ -23,10 +23,13 @@
 
 ---
 
-### 测试情况
+### 测试与质量门禁
 
-- [ ] 本地开发环境测试通过
-- [ ] 不影响现有功能
+- [ ] `npm run check:boundaries` 通过（无黑名单文件、无敏感凭据）
+- [ ] `npm run check`（含 `client/functions` 与 `packages/seo-core`）与 `npm run lint`（零警告）通过
+- [ ] `npm test` 与 `npm run build` 通过（Bug / 安全修复已补回归测试）
+- [ ] 涉及 UI 改动已核验暗色/亮色（`classic`/`apple`/`pixel`）与 375/768/1440px 布局
+- [ ] 涉及数据库/存储改动已同步 D1 / Turso / PostgreSQL 及 R2 / S3 / imgbed
 - [ ] 已更新相关文档（如适用）
 
 ---

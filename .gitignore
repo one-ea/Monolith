@@ -2,19 +2,29 @@
 #  Monolith .gitignore — 什么该推送，什么不该推送
 # ============================================================
 
-# ────────────────────── 依赖目录（不推送）──────────────────────
+# ────────────────────── 依赖与非权威锁文件（不推送）──────────────
 node_modules/
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
 
-# ────────────────────── 构建产出（不推送）──────────────────────
+# ────────────────────── 构建、运行态与扫描产物（不推送）──────────
 dist/
+build/
 .wrangler/
 .cache/
 .vite/
 coverage/
 playwright-report/
 test-results/
+eslint-*.sarif
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
 
-# ────────────────────── 环境变量与密钥（绝不推送）──────────────────
+# ────────────────────── 环境变量、密钥与证书（绝不推送）──────────
 # 所有 .env 文件都可能含密钥，禁止推送
 .env
 .env.*
@@ -24,12 +34,21 @@ test-results/
 .dev.vars
 .dev.vars.*
 
+# 私钥与证书文件
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
 # ────────────────────── 系统与编辑器临时文件（不推送）──────────────
 .DS_Store
 Thumbs.db
 *.swp
 *.swo
 *~
+*.bak
+*.orig
 
 # IDE 配置
 .idea/
@@ -39,21 +58,25 @@ Thumbs.db
 # ────────────────────── AI 工具私有数据（绝不推送）──────────────────
 # 通用 AI Agent 上下文与本机维护脚本，不入仓库
 .agents/
-.serena/
-scripts/maintain-agent-context.mjs
-
-# 历史工具私有上下文（兼容忽略，不入仓库）
+.claude/
 .codex/
+.cursor/
+.windsurf/
+.serena/
+.impeccable/
+scripts/maintain-agent-context.mjs
 scripts/maintain-codex-context.mjs
 
 # 各家 AI 编辑器的项目入口与全局配置（含个人偏好/上下文，不入仓库）
-GEMINI.md
 AGENTS.md
+CLAUDE.md
+GEMINI.md
 opencode.json
 
-# 临时调试目录
+# 临时调试与隔离目录
 .playwright-mcp/
 .wiki-tmp/
+.worktrees/
 
 # ────────────────────── 日志与调试产物（不推送）──────────────────
 *.log
@@ -64,20 +87,21 @@ pnpm-debug.log*
 
 # ────────────────────── 测试与临时输出（不推送）──────────────────
 tmp/
+tmp-pages-state/
 tests/output/
 
 # ────────────────────── 必须推送的重要文件（白名单提醒）─────────────
 # 以下文件虽然容易被误加 gitignore，但必须跟踪：
-# ✅ package-lock.json    — 锁定依赖版本，CI 的 npm ci 依赖它
-# ✅ client/functions/    — Pages Functions 反向代理，漏掉则 /api/* 回退为首页 HTML
-# ✅ scripts/             — 部署脚本 (deploy-cloudflare.mjs)
-# ✅ scripts/reconcile-d1-schema.mjs — 部署前 D1 schema 兼容补齐
-# ✅ server/src/migrations/ — D1 正式迁移，生产 schema 入口
-# ✅ .github/             — CI/CD workflows、Issue/PR 模板、分支保护
-# ✅ .coderabbit.yaml     — CodeRabbit 代码审查配置
-# ✅ SECURITY.md          — 安全政策
-# ✅ PRIVACY.md           — 隐私政策
-# ✅ README.md / LICENSE  — 项目门面
-
-# Claude Code 本机技能与运行时数据
-.claude/
+# ✅ package-lock.json              — 唯一依赖锁文件，CI 的 npm ci 依赖它
+# ✅ client/functions/              — Pages Functions 反向代理与爬虫预渲染
+# ✅ packages/seo-core/             — 共享 SEO / Markdown / 修订历史核心包
+# ✅ scripts/                       — 部署、迁移修复与推送边界守卫脚本
+# ✅ scripts/check-push-boundaries.mjs — 推送白/黑名单门禁校验脚本
+# ✅ scripts/reconcile-d1-schema.mjs   — 部署前 D1 schema 兼容补齐
+# ✅ server/src/migrations/         — D1 正式迁移，生产 schema 入口
+# ✅ .github/                       — CI/CD workflows、CodeQL、Issue/PR 模板
+# ✅ .coderabbit.yaml               — CodeRabbit 路径级代码审查规则
+# ✅ .gitleaks.toml                 — Gitleaks 密钥扫描自定义规则
+# ✅ .nvmrc / vitest.config.mts     — Node 22 与 Vitest 基准配置
+# ✅ release-please-config.json / .release-please-manifest.json — 自动发版配置
+# ✅ CONTRIBUTING.md / SECURITY.md / PRIVACY.md / README.md / LICENSE — 项目治理文档

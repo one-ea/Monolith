@@ -45,11 +45,16 @@ paths = [
   '''(^|/)\.wrangler/''',
   '''(^|/)dist/''',
   '''(^|/)tmp/''',
+  '''(^|/)tmp-pages-state/''',
   '''(^|/)tests/output/''',
   '''(^|/)\.dev\.vars$''',
   '''(^|/)\.agents/''',
   '''(^|/)\.claude/''',
   '''(^|/)\.codex/''',
+  '''(^|/)\.cursor/''',
+  '''(^|/)\.windsurf/''',
+  '''(^|/)\.impeccable/''',
+  '''(^|/)\.worktrees/''',
   '''(^|/)package-lock\.json$''',
 ]
 regexes = [
