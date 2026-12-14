@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.0](https://github.com/one-ea/Monolith/compare/v2.11.0...v2.12.0) (2026-12-14)
+
+
+### ✨ Features
+
+* promote MCP_API_TOKEN, docs prerender, contrast fixes, and P2 S4-S6 to main ([#226](https://github.com/one-ea/Monolith/issues/226)) ([334c46d](https://github.com/one-ea/Monolith/commit/334c46db0960fb4ac03bf32bdd3465f729738f2f))
+
 ## [2.11.0](https://github.com/one-ea/Monolith/compare/v2.10.0...v2.11.0) (2026-12-14)
 
 
