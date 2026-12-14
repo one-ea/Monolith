@@ -114,6 +114,8 @@ type SiteSettingsContextValue = {
   settings: PublicSiteSettings;
   dateSettings: SiteDateSettings;
   ready: boolean;
+  /** 仅当 /api/settings/public 实际请求成功时为 true；请求失败或超时时保持 false */
+  loaded: boolean;
 };
 
 const SiteSettingsContext = createContext<SiteSettingsContextValue | null>(null);
@@ -130,6 +132,7 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     return initial ? { ...cached, site_theme_mode: initial.mode, site_theme_design: initial.design } : cached;
   });
   const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,6 +154,7 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
           );
         } catch { /* ignore storage quota errors */ }
         setSettings(merged);
+        setLoaded(true);
       })
       .catch(() => {})
       .finally(() => {
@@ -172,7 +176,8 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       datePrecision: normalizeDatePrecision(settings.date_precision),
     },
     ready,
-  }), [ready, settings]);
+    loaded,
+  }), [ready, loaded, settings]);
 
   // 公共设置就绪后应用全站主题（控制台「主题外观」的站点级设置：明暗 × 设计语言）。
   // 明暗取值优先级：读者本机偏好 > 站点设置；设计语言始终跟随站点。
