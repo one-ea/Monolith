@@ -8,6 +8,7 @@ import {
   extractKeywords,
   stripMarkdown,
 } from "@monolith/seo-core";
+import { isValidSlug } from "./slug";
 
 export { countImagesWithoutAlt, estimateReadingMinutes, extractHeadingLevels, extractKeywords, stripMarkdown };
 
@@ -63,7 +64,7 @@ export function analyzePost(p: AnalyzeInput): PostSeoReport {
   const imgs = countImagesWithoutAlt(p.content);
   const internalLinks = (p.content.match(/\[[^\]]+\]\(\/[^)]*\)/g) || []).length;
   const externalLinks = (p.content.match(/\[[^\]]+\]\(https?:\/\/[^)]*\)/g) || []).length;
-  const slugOk = /^[a-z0-9-]+$/.test(p.slug) && !p.slug.includes("--") && !p.slug.startsWith("-") && !p.slug.endsWith("-");
+  const slugOk = isValidSlug(p.slug);
 
   // === Meta 元信息（4 项） ===
   checks.push({
@@ -85,7 +86,7 @@ export function analyzePost(p: AnalyzeInput): PostSeoReport {
     label: "URL Slug 规范",
     status: slugOk ? "pass" : "fail",
     score: slugOk ? 100 : 0,
-    detail: slugOk ? p.slug : "需为小写字母+数字+短横线",
+    detail: slugOk ? p.slug : "需为小写字母、数字、Unicode 字符与单连字符",
   });
   checks.push({
     id: "tags-coverage",
