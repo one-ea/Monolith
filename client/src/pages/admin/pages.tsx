@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { getToken } from "@/lib/api";
 import { Plus, Edit, Trash2, Eye, EyeOff, GripVertical, FileText, Navigation, Save } from "lucide-react";
-import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input, Textarea } from "@/components/ui/input";
 
 type PageItem = {
   id: number; slug: string; title: string; content: string;
@@ -105,40 +107,36 @@ export function AdminPages() {
     return title.toLowerCase().replace(/[\s]+/g, "-").replace(/[^\w-]/g, "").slice(0, 50) || "new-page";
   };
 
-  const inputClass = "h-[34px] w-full rounded-md border border-border/25 bg-background/20 px-[12px] text-[13px] text-foreground placeholder:text-muted-foreground outline-none focus:border-foreground/15 transition-colors";
-
   return (
-    <div className="mx-auto w-full max-w-[800px] py-[32px]">
+    <div className="mx-auto w-full max-w-[840px] px-[16px] py-[28px] sm:px-[20px] sm:py-[32px]">
       {/* 顶栏 */}
-      <div className="mb-[24px] flex items-center justify-between">
+      <div className="mb-[24px] flex flex-wrap items-center justify-between gap-[12px]">
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.02em]">页面管理</h1>
           <p className="text-[12px] text-muted-foreground mt-[2px]">管理"关于"、"友链"等自定义页面</p>
         </div>
         <div className="flex items-center gap-[8px]">
           {message.text && (
-            <span className={`text-[12px] px-[10px] py-[3px] rounded-md animate-fade-in ${message.type === "success" ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}>
+            <span className={`text-[12px] px-[10px] py-[4px] rounded-md animate-fade-in ${message.type === "success" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-red-500/10 text-red-700 dark:text-red-400"}`}>
               {message.type === "success" ? "✓" : "✕"} {message.text}
             </span>
           )}
-          <button onClick={startNew}
-            className="inline-flex items-center gap-[5px] h-[34px] px-[14px] rounded-md bg-foreground text-background text-[12px] font-medium hover:opacity-90 transition-opacity"
-          >
-            <Plus className="h-[13px] w-[13px]" />新建页面
-          </button>
+          <Button type="button" variant="primary" onClick={startNew} className="min-h-[44px] px-[14px] text-[12px] sm:min-h-[36px]">
+            <Plus className="size-3.5" />新建页面
+          </Button>
         </div>
       </div>
 
       {loadError && (
-        <div className="mb-[16px] rounded-lg border border-red-500/20 bg-red-500/10 px-[14px] py-[10px] text-[12px] text-red-400">
+        <div className="mb-[16px] rounded-lg border border-red-600/25 bg-red-500/10 px-[14px] py-[10px] text-[12px] text-red-700 dark:border-red-500/20 dark:text-red-400">
           {loadError}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-[16px] lg:grid-cols-[280px_1fr]">
         {/* 左侧：页面列表 */}
-        <div className="rounded-lg border border-border/25 overflow-hidden h-fit">
-          <div className="px-[14px] py-[10px] border-b border-border/15 bg-card/10">
+        <Card className="h-fit overflow-hidden bg-card/20 shadow-none">
+          <div className="px-[14px] py-[10px] border-b border-border/15 bg-card/30">
             <h3 className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
               <FileText className="inline h-[11px] w-[11px] mr-[4px]" />所有页面 ({pagesList.length})
             </h3>
@@ -153,116 +151,127 @@ export function AdminPages() {
           ) : (
             pagesList.map((page) => (
               <div key={page.slug}
-                className={`flex items-center gap-[10px] px-[14px] py-[10px] border-b border-border/8 cursor-pointer transition-colors ${editing?.slug === page.slug ? "bg-card/20" : "hover:bg-card/10"}`}
+                className={`flex items-center gap-[10px] px-[14px] py-[10px] border-b border-border/8 last:border-b-0 cursor-pointer transition-colors ${editing?.slug === page.slug ? "bg-card/45" : "hover:bg-card/25"}`}
                 onClick={() => startEdit(page)}
               >
-                <GripVertical className="h-[12px] w-[12px] text-muted-foreground/15 shrink-0" />
+                <GripVertical className="h-[12px] w-[12px] text-muted-foreground/25 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-[6px]">
                     <span className="text-[13px] font-medium text-foreground truncate">{page.title}</span>
-                    {!page.published && <Badge variant="outline" className="h-[14px] px-[4px] text-[8px] text-amber-400/60 border-amber-400/20">草稿</Badge>}
-                    {page.showInNav && <Badge variant="outline" className="h-[14px] px-[4px] text-[8px] text-foreground/75 border-foreground/18">导航</Badge>}
+                    {!page.published && <Badge variant="outline" className="h-[16px] px-[5px] text-[9px] border-amber-600/30 text-amber-800 dark:border-amber-400/25 dark:text-amber-300">草稿</Badge>}
+                    {page.showInNav && <Badge variant="outline" className="h-[16px] px-[5px] text-[9px] text-foreground/75 border-foreground/20">导航</Badge>}
                   </div>
                   <span className="text-[10px] text-muted-foreground font-mono">/{page.slug}</span>
                 </div>
-                <div className="flex items-center gap-[1px] shrink-0">
-                  <a href={`/page/${page.slug}`} target="_blank" onClick={(e) => e.stopPropagation()}
-                    className="p-[4px] rounded text-muted-foreground hover:text-foreground transition-colors">
-                    <Eye className="h-[11px] w-[11px]" />
+                <div className="flex items-center gap-[2px] shrink-0">
+                  <a href={`/page/${page.slug}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
+                    aria-label={`预览 ${page.title}`}
+                    title="预览"
+                    className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors sm:h-[30px] sm:w-[30px]">
+                    <Eye className="h-[13px] w-[13px]" />
                   </a>
-                  <button onClick={(e) => { e.stopPropagation(); deletePage(page.slug, page.title); }}
-                    className="p-[4px] rounded text-muted-foreground hover:text-red-400 transition-colors">
-                    <Trash2 className="h-[11px] w-[11px]" />
-                  </button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={(e) => { e.stopPropagation(); deletePage(page.slug, page.title); }}
+                    aria-label={`删除 ${page.title}`}
+                    title="删除"
+                    className="h-[36px] w-[36px] text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 sm:h-[30px] sm:w-[30px]"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
                 </div>
               </div>
             ))
           )}
-        </div>
+        </Card>
 
         {/* 右侧：编辑面板 */}
         {editing ? (
-          <div className="rounded-lg border border-border/25 bg-card/10 overflow-hidden animate-fade-in">
-            <div className="px-[16px] py-[12px] border-b border-border/15 flex items-center justify-between">
-              <h3 className="text-[13px] font-medium">{isNew ? "新建页面" : `编辑：${editing.title}`}</h3>
-              <button onClick={savePage} disabled={saving}
-                className="inline-flex items-center gap-[4px] h-[28px] px-[10px] rounded-md bg-foreground text-background text-[11px] font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
-              >
-                <Save className="h-[10px] w-[10px]" />{saving ? "保存中..." : "保存"}
-              </button>
+          <Card className="overflow-hidden bg-card/30 shadow-none animate-fade-in">
+            <div className="px-[16px] py-[12px] border-b border-border/15 flex items-center justify-between gap-[10px]">
+              <h3 className="truncate text-[13px] font-medium">{isNew ? "新建页面" : `编辑：${editing.title}`}</h3>
+              <Button type="button" variant="primary" size="sm" loading={saving} onClick={savePage} className="min-h-[36px] px-[12px] text-[12px]">
+                {!saving && <Save className="size-3.5" />}
+                {saving ? "保存中..." : "保存"}
+              </Button>
             </div>
             <div className="p-[16px] space-y-[12px]">
               {/* 标题 */}
               <div>
-                <label className="mb-[2px] block text-[10px] text-muted-foreground uppercase tracking-wider">页面标题</label>
-                <input
+                <label className="mb-[4px] block text-[10px] text-muted-foreground uppercase tracking-wider">页面标题</label>
+                <Input
                   value={editing.title}
                   onChange={(e) => {
                     const title = e.target.value;
                     setEditing((p) => p ? { ...p, title, slug: isNew && !p.slug ? generateSlug(title) : p.slug } : p);
                   }}
-                  placeholder="关于" className={inputClass}
+                  placeholder="关于"
+                  className="text-[13px]"
                 />
               </div>
               {/* Slug */}
               <div>
-                <label className="mb-[2px] block text-[10px] text-muted-foreground uppercase tracking-wider">URL Slug</label>
+                <label className="mb-[4px] block text-[10px] text-muted-foreground uppercase tracking-wider">URL Slug</label>
                 <div className="flex items-center gap-[8px]">
                   <span className="text-[12px] text-muted-foreground shrink-0">/page/</span>
-                  <input
+                  <Input
                     value={editing.slug}
                     onChange={(e) => setEditing((p) => p ? { ...p, slug: e.target.value } : p)}
-                    placeholder="about" className={inputClass}
+                    placeholder="about"
+                    className="font-mono text-[13px]"
                   />
                 </div>
               </div>
               {/* 内容（Markdown） */}
               <div>
-                <label className="mb-[2px] block text-[10px] text-muted-foreground uppercase tracking-wider">页面内容（Markdown）</label>
-                <textarea
+                <label className="mb-[4px] block text-[10px] text-muted-foreground uppercase tracking-wider">页面内容（Markdown）</label>
+                <Textarea
                   value={editing.content}
                   onChange={(e) => setEditing((p) => p ? { ...p, content: e.target.value } : p)}
                   placeholder="使用 Markdown 编写页面内容..."
                   rows={14}
-                  className="w-full rounded-md border border-border/25 bg-background/20 px-[12px] py-[10px] text-[13px] text-foreground font-mono leading-[1.7] placeholder:text-muted-foreground outline-none focus:border-foreground/15 transition-colors resize-y"
+                  className="min-h-[280px] [field-sizing:fixed] resize-y font-mono text-[13px] leading-[1.7]"
                 />
               </div>
               {/* 选项 */}
-              <div className="grid grid-cols-3 gap-[10px]">
+              <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-3 sm:items-end">
                 <div>
-                  <label className="mb-[2px] block text-[10px] text-muted-foreground uppercase tracking-wider">排序</label>
-                  <input
-                    type="number" value={editing.sortOrder}
+                  <label className="mb-[4px] block text-[10px] text-muted-foreground uppercase tracking-wider">排序</label>
+                  <Input
+                    type="number"
+                    value={editing.sortOrder}
                     onChange={(e) => setEditing((p) => p ? { ...p, sortOrder: parseInt(e.target.value) || 0 } : p)}
-                    className={inputClass}
+                    className="text-[13px]"
                   />
                 </div>
-                <button
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => setEditing((p) => p ? { ...p, published: !p.published } : p)}
-                  className={`rounded-md border px-[10px] py-[6px] text-left transition-all ${editing.published ? "border-emerald-400/20 bg-emerald-500/5" : "border-border/25 bg-background/10"}`}
+                  className={`min-h-[40px] justify-start text-[12px] sm:min-h-[36px] ${editing.published ? "border-emerald-600/30 bg-emerald-500/8 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-400" : "text-muted-foreground"}`}
                 >
-                  <div className="flex items-center gap-[5px]">
-                    {editing.published ? <Eye className="h-[11px] w-[11px] text-emerald-400/70" /> : <EyeOff className="h-[11px] w-[11px] text-muted-foreground" />}
-                    <span className="text-[11px] text-muted-foreground">{editing.published ? "已发布" : "草稿"}</span>
-                  </div>
-                </button>
-                <button
+                  {editing.published ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                  {editing.published ? "已发布" : "草稿"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => setEditing((p) => p ? { ...p, showInNav: !p.showInNav } : p)}
-                  className={`rounded-md border px-[10px] py-[6px] text-left transition-all ${editing.showInNav ? "border-foreground/20 bg-foreground/[0.04]" : "border-border/25 bg-background/10"}`}
+                  className={`min-h-[40px] justify-start text-[12px] sm:min-h-[36px] ${editing.showInNav ? "border-foreground/25 bg-foreground/[0.06] text-foreground" : "text-muted-foreground"}`}
                 >
-                  <div className="flex items-center gap-[5px]">
-                    <Navigation className={`h-[11px] w-[11px] ${editing.showInNav ? "text-foreground/70" : "text-muted-foreground/30"}`} />
-                    <span className="text-[11px] text-muted-foreground">{editing.showInNav ? "显示导航" : "隐藏导航"}</span>
-                  </div>
-                </button>
+                  <Navigation className="size-3.5" />
+                  {editing.showInNav ? "显示导航" : "隐藏导航"}
+                </Button>
               </div>
             </div>
-          </div>
+          </Card>
         ) : (
-          <div className="rounded-lg border border-dashed border-border/20 flex flex-col items-center justify-center py-[60px]">
-            <Edit className="h-[20px] w-[20px] text-muted-foreground/15 mb-[10px]" />
+          <Card variant="outline" className="flex flex-col items-center justify-center border-dashed py-[60px]">
+            <Edit className="h-[20px] w-[20px] text-muted-foreground/25 mb-[10px]" />
             <p className="text-[12px] text-muted-foreground">选择一个页面编辑，或创建新页面</p>
-          </div>
+          </Card>
         )}
       </div>
     </div>

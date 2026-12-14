@@ -9,6 +9,11 @@ import {
   type CustomSnippet,
 } from "@/lib/custom-injection";
 import { Save, Globe, User, Link2, ToggleLeft, ToggleRight, Code, Rss, Plus, Trash2, GripVertical, Home, Eye, Search, CheckCircle2, AlertTriangle, Clock3, Shield, Moon, Sun, Monitor, Palette, ChevronDown, ChevronRight, Bell, Send, Wand2, Apple, Smartphone, Shapes } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input, Textarea, inputVariants } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 type Settings = {
   site_title: string;
@@ -543,9 +548,9 @@ export function AdminSettings() {
         <div className="min-w-0">
           <div className="flex items-center gap-[10px]">
             <h1 className="text-[22px] sm:text-[28px] font-semibold tracking-[-0.02em]">站点配置</h1>
-            <span className="rounded-md border border-border/25 px-[8px] py-[3px] font-mono text-[10px] text-muted-foreground">
+            <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground">
               LIVE
-            </span>
+            </Badge>
           </div>
           <p className="mt-[6px] max-w-[680px] text-[13px] leading-[1.65] text-muted-foreground">
             统一管理前台首屏、SEO 摘要、作者名片、订阅入口和第三方注入，避免配置项和真实站点表现脱节。
@@ -559,9 +564,10 @@ export function AdminSettings() {
               {message.type === "success" ? "已保存 ✓" : "失败 ✕"}
             </span>
           )}
-          <button onClick={handleSave} disabled={saving || !!loadError} className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md bg-foreground px-[16px] text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50">
-            <Save className="h-[14px] w-[14px]" />{saving ? "保存中..." : "保存更改"}
-          </button>
+          <Button type="button" variant="primary" loading={saving} onClick={handleSave} disabled={!!loadError} className="min-h-[44px] px-[16px] text-[13px]">
+            {!saving && <Save className="size-3.5" />}
+            {saving ? "保存中..." : "保存更改"}
+          </Button>
         </div>
       </div>
 
@@ -575,9 +581,9 @@ export function AdminSettings() {
         <div className="mb-[20px] rounded-lg border border-red-600/25 bg-red-500/10 px-[14px] py-[12px] text-[12px] text-red-700 dark:border-red-500/20 dark:text-red-400">
           <div className="flex items-center justify-between gap-[12px]">
             <span>{loadError}</span>
-            <button onClick={fetchSettings} className="rounded-md border border-red-600/25 px-[10px] py-[4px] text-[11px] text-red-800 transition-colors hover:bg-red-500/10 dark:border-red-500/20 dark:text-red-300">
+            <Button type="button" variant="outline" size="xs" onClick={fetchSettings} className="border-red-600/30 text-red-800 hover:bg-red-500/10 dark:border-red-500/25 dark:text-red-300">
               重试
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -616,7 +622,7 @@ export function AdminSettings() {
               <div>
                 <h2 className="text-[16px] font-semibold mb-[4px]">站点身份</h2>
                 <p className="text-[12px] text-muted-foreground mb-[16px]">这些字段会影响首页标题、浏览器标题、Open Graph、RSS 和站点页脚。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[16px]">
+                <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[16px] shadow-none">
                   <SettingField label="站点标题" value={settings.site_title} onChange={(v) => updateSetting("site_title", v)} placeholder="Monolith" hint="用于首页 H1、SEO site_name 和 RSS 标题。" />
                   <SettingField label="站点域名 Origin" value={settings.site_origin} onChange={(v) => updateSetting("site_origin", v)} placeholder="https://example.com" mono hint={`sitemap、robots、RSS 绝对地址与邮件通知链接的基准域名；绑定自定义域名后改这里即可。留空回退部署变量（当前生效：${integrationStatus?.effectiveSiteOrigin || "请求域名"}）。`} />
                   <SettingField label="站点描述" value={settings.site_description} onChange={(v) => updateSetting("site_description", v)} placeholder="一句话描述你的博客（建议 80-160 字）" multiline hint={`${settings.site_description.length} 个字符，首页 Hero 未单独设置时也会使用它。`} />
@@ -627,7 +633,7 @@ export function AdminSettings() {
                   <div className="grid gap-[12px] sm:grid-cols-2">
                     <label className="block">
                       <span className="mb-[6px] flex items-center gap-[6px] text-[11px] font-medium text-muted-foreground"><Clock3 className="h-[12px] w-[12px]" />站点时区</span>
-                      <select value={settings.site_timezone} onChange={(e) => updateSetting("site_timezone", e.target.value)} className="settings-input h-[40px] w-full">
+                      <select value={settings.site_timezone} onChange={(e) => updateSetting("site_timezone", e.target.value)} className={cn(inputVariants(), "h-[40px]")}>
                         <option value="Asia/Shanghai">Asia/Shanghai（中国标准时间）</option>
                         <option value="UTC">UTC（协调世界时）</option>
                         <option value="Asia/Tokyo">Asia/Tokyo（日本标准时间）</option>
@@ -639,7 +645,7 @@ export function AdminSettings() {
                     </label>
                     <label className="block">
                       <span className="mb-[6px] flex items-center gap-[6px] text-[11px] font-medium text-muted-foreground">日期显示精度</span>
-                      <select value={settings.date_precision} onChange={(e) => updateSetting("date_precision", e.target.value)} className="settings-input h-[40px] w-full">
+                      <select value={settings.date_precision} onChange={(e) => updateSetting("date_precision", e.target.value)} className={cn(inputVariants(), "h-[40px]")}>
                         <option value="date">仅日期</option>
                         <option value="datetime">日期 + 时分</option>
                         <option value="datetime_seconds">日期 + 时分秒</option>
@@ -647,7 +653,7 @@ export function AdminSettings() {
                       <span className="mt-[6px] block text-[11px] leading-[1.5] text-muted-foreground">默认仅显示日期，适合保持当前首页与归档的密度。</span>
                     </label>
                   </div>
-                </div>
+                </Card>
               </div>
 
               <div className="rounded-md border border-border/18 bg-background/24 p-[16px]">
@@ -674,7 +680,7 @@ export function AdminSettings() {
               <div>
                 <h2 className="text-[16px] font-semibold mb-[4px]">主题外观</h2>
                 <p className="text-[12px] text-muted-foreground mb-[16px]">全站设计语言与明暗模式，对前台所有访客统一生效；前台不再提供主题切换入口。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[20px]">
+                <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[20px] shadow-none">
                   <div>
                     <label className="mb-[6px] block text-[11px] font-medium text-muted-foreground uppercase tracking-normal">设计语言</label>
                     <div className="grid grid-cols-1 gap-[8px] sm:grid-cols-3">
@@ -684,7 +690,7 @@ export function AdminSettings() {
                           type="button"
                           onClick={() => previewSiteTheme(themeMode, option.id)}
                           aria-pressed={themeDesign === option.id}
-                          className={`flex min-h-[44px] items-center gap-[10px] rounded-md border px-[12px] text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                          className={`flex min-h-[44px] items-center gap-[10px] rounded-lg border px-[12px] text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                             themeDesign === option.id
                               ? "border-border bg-accent/40"
                               : "border-border/50 hover:bg-accent/20"
@@ -710,7 +716,7 @@ export function AdminSettings() {
                           type="button"
                           onClick={() => previewSiteTheme(option.id, themeDesign)}
                           aria-pressed={themeMode === option.id}
-                          className={`flex min-h-[44px] items-center justify-center gap-[6px] rounded-md border px-[8px] text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                          className={`flex min-h-[44px] items-center justify-center gap-[6px] rounded-lg border px-[8px] text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                             themeMode === option.id
                               ? "border-border bg-accent/40 text-foreground"
                               : "border-border/50 text-muted-foreground hover:bg-accent/20"
@@ -724,7 +730,7 @@ export function AdminSettings() {
                     <p className="mt-[6px] text-[11px] leading-[1.55] text-muted-foreground">选择「跟随系统」时，按每位访客设备的系统偏好自动切换明暗。</p>
                   </div>
                   <p className="text-[11px] leading-[1.55] text-muted-foreground">点击即在本页即时预览；保存后对全站生效，未保存的改动刷新后会还原。</p>
-                </div>
+                </Card>
               </div>
             </div>
           )}
@@ -735,13 +741,13 @@ export function AdminSettings() {
               <div>
                 <h2 className="text-[16px] font-semibold mb-[4px]">首页呈现</h2>
                 <p className="text-[12px] text-muted-foreground mb-[16px]">这里直接驱动首页首屏，不再让 Hero 文案散落在代码里。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[16px]">
+                <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[16px] shadow-none">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-[16px]">
                     <SettingField label="首屏眉标" value={settings.hero_kicker} onChange={(v) => updateSetting("hero_kicker", v)} placeholder="EDGE JOURNAL / CODE ARCHIVE" mono />
                     <SettingField label="首屏副标题" value={settings.hero_subtitle} onChange={(v) => updateSetting("hero_subtitle", v)} placeholder="技术写作、系统设计与边缘实践的索引页" />
                   </div>
                   <SettingField label="首屏说明" value={settings.hero_description} onChange={(v) => updateSetting("hero_description", v)} placeholder="用一段话说明这个站点值得读者停留的原因" multiline hint="为空时回退到站点描述。" />
-                </div>
+                </Card>
               </div>
 
               <EditableListSection
@@ -751,12 +757,12 @@ export function AdminSettings() {
                 onAdd={addHeroAction}
               >
                 {heroActions.map((item) => (
-                  <div key={item.id} className="grid gap-[10px] rounded-md border border-border/16 bg-background/25 p-[12px] md:grid-cols-[minmax(120px,0.8fr)_minmax(160px,1fr)_44px] md:items-center">
-                    <input value={item.label} onChange={(e) => updateHeroAction(item.id, { label: e.target.value })} placeholder="入口名称" className="settings-input h-[40px]" />
-                    <input value={item.href} onChange={(e) => updateHeroAction(item.id, { href: e.target.value })} placeholder="/archive 或 #latest-posts" className="settings-input h-[40px] font-mono text-[12px]" />
-                    <button type="button" onClick={() => removeHeroAction(item.id)} aria-label={`删除 ${item.label || "入口"}`} className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-border/15 bg-background/25 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      <Trash2 className="h-[15px] w-[15px]" />
-                    </button>
+                  <div key={item.id} className="grid gap-[10px] rounded-lg border border-border/16 bg-background/25 p-[12px] md:grid-cols-[minmax(120px,0.8fr)_minmax(160px,1fr)_44px] md:items-center">
+                    <Input value={item.label} onChange={(e) => updateHeroAction(item.id, { label: e.target.value })} placeholder="入口名称" aria-label="入口名称" className="h-[40px]" />
+                    <Input value={item.href} onChange={(e) => updateHeroAction(item.id, { href: e.target.value })} placeholder="/archive 或 #latest-posts" aria-label="入口链接" className="h-[40px] font-mono text-[12px]" />
+                    <Button type="button" variant="outline" size="icon" onClick={() => removeHeroAction(item.id)} aria-label={`删除 ${item.label || "入口"}`} className="min-h-[44px] w-full text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 md:w-[44px]">
+                      <Trash2 className="size-4" />
+                    </Button>
                   </div>
                 ))}
               </EditableListSection>
@@ -768,12 +774,12 @@ export function AdminSettings() {
                 onAdd={addHeroTopic}
               >
                 {heroTopics.map((item) => (
-                  <div key={item.id} className="grid gap-[10px] rounded-md border border-border/16 bg-background/25 p-[12px] lg:grid-cols-[minmax(120px,0.7fr)_minmax(180px,1.3fr)_44px] lg:items-center">
-                    <input value={item.title} onChange={(e) => updateHeroTopic(item.id, { title: e.target.value })} placeholder="主题标题" className="settings-input h-[40px]" />
-                    <input value={item.desc} onChange={(e) => updateHeroTopic(item.id, { desc: e.target.value })} placeholder="一句话解释主题价值" className="settings-input h-[40px]" />
-                    <button type="button" onClick={() => removeHeroTopic(item.id)} aria-label={`删除 ${item.title || "主题"}`} className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-border/15 bg-background/25 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      <Trash2 className="h-[15px] w-[15px]" />
-                    </button>
+                  <div key={item.id} className="grid gap-[10px] rounded-lg border border-border/16 bg-background/25 p-[12px] lg:grid-cols-[minmax(120px,0.7fr)_minmax(180px,1.3fr)_44px] lg:items-center">
+                    <Input value={item.title} onChange={(e) => updateHeroTopic(item.id, { title: e.target.value })} placeholder="主题标题" aria-label="主题标题" className="h-[40px]" />
+                    <Input value={item.desc} onChange={(e) => updateHeroTopic(item.id, { desc: e.target.value })} placeholder="一句话解释主题价值" aria-label="主题描述" className="h-[40px]" />
+                    <Button type="button" variant="outline" size="icon" onClick={() => removeHeroTopic(item.id)} aria-label={`删除 ${item.title || "主题"}`} className="min-h-[44px] w-full text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 lg:w-[44px]">
+                      <Trash2 className="size-4" />
+                    </Button>
                   </div>
                 ))}
               </EditableListSection>
@@ -786,7 +792,7 @@ export function AdminSettings() {
               <div>
                 <h2 className="text-[16px] font-semibold mb-[4px]">个人资料</h2>
                 <p className="text-[12px] text-muted-foreground mb-[16px]">维护博主名片栏目，向访客展示个人特写。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[18px]">
+                <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[18px] shadow-none">
                   <div>
                     <label className="mb-[6px] block text-[11px] font-medium text-muted-foreground uppercase tracking-normal">头像</label>
                     <div className="flex items-start sm:items-center gap-[16px] flex-col sm:flex-row">
@@ -805,11 +811,12 @@ export function AdminSettings() {
                         )}
                       </div>
                       <div className="flex-1 w-full">
-                        <input
+                        <Input
                           value={settings.author_avatar}
                           onChange={(e) => updateSetting("author_avatar", e.target.value)}
                           placeholder="输入头像图片 URL，留空则显示简称"
-                          className="settings-input h-[40px] font-mono"
+                          aria-label="头像图片 URL"
+                          className="h-[40px] font-mono text-[12px]"
                         />
                         <p className="text-[11px] text-muted-foreground mt-[6px]">将图片上传至媒体资产后粘贴其 URL 地址。</p>
                       </div>
@@ -820,7 +827,7 @@ export function AdminSettings() {
                     <SettingField label="身份头衔" value={settings.author_title} onChange={(v) => updateSetting("author_title", v)} placeholder="例如：全栈工程师" />
                   </div>
                   <SettingField label="个人简介" value={settings.author_bio} onChange={(v) => updateSetting("author_bio", v)} placeholder="一段简短的自我介绍" multiline />
-                </div>
+                </Card>
               </div>
             </div>
           )}
@@ -834,16 +841,17 @@ export function AdminSettings() {
                     <h2 className="text-[16px] font-semibold mb-[4px]">友链与社交入口</h2>
                     <p className="text-[12px] text-muted-foreground">按需添加任意平台链接，启用后会展示在首页博主名片中。</p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={addSocialLink}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-[6px] rounded-lg border border-border/20 bg-background/40 px-[14px] text-[13px] font-medium text-foreground transition-all hover:-translate-y-[2px] hover:bg-accent/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="min-h-[44px] px-[14px] text-[13px]"
                   >
-                    <Plus className="h-[14px] w-[14px]" />
+                    <Plus className="size-3.5" />
                     添加链接
-                  </button>
+                  </Button>
                 </div>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[14px] sm:p-[20px]">
+                <Card className="bg-card/20 p-[14px] sm:p-[20px] shadow-none">
                   {socialLinks.length > 0 ? (
                     <div className="space-y-[10px]">
                       {socialLinks.map((link) => (
@@ -853,20 +861,20 @@ export function AdminSettings() {
                           </div>
                           <label className="block">
                             <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground lg:sr-only">名称</span>
-                            <input
+                            <Input
                               value={link.label}
                               onChange={(e) => updateSocialLink(link.id, { label: e.target.value })}
                               placeholder="平台名称"
-                            className="settings-input h-[40px]"
+                              className="h-[40px]"
                             />
                           </label>
                           <label className="block">
                             <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground lg:sr-only">地址</span>
-                            <input
+                            <Input
                               value={link.url}
                               onChange={(e) => updateSocialLink(link.id, { url: e.target.value })}
                               placeholder={link.icon === "mail" ? "you@example.com" : "https://example.com"}
-                              className="settings-input h-[40px] font-mono text-[12px]"
+                              className="h-[40px] font-mono text-[12px]"
                             />
                           </label>
                           <label className="block">
@@ -874,33 +882,37 @@ export function AdminSettings() {
                             <select
                               value={link.icon}
                               onChange={(e) => updateSocialLink(link.id, { icon: e.target.value as SocialIcon })}
-                              className="settings-input h-[40px]"
+                              className={cn(inputVariants(), "h-[40px]")}
                             >
                               {SOCIAL_ICON_OPTIONS.map((option) => (
                                 <option key={option.value} value={option.value}>{option.label}</option>
                               ))}
                             </select>
                           </label>
-                          <button
+                          <Button
                             type="button"
+                            variant="outline"
+                            size="icon"
                             onClick={() => updateSocialLink(link.id, { enabled: !link.enabled })}
                             aria-label={link.enabled ? `停用 ${link.label || "链接"}` : `启用 ${link.label || "链接"}`}
-                            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border/15 bg-background/25 text-muted-foreground transition-colors hover:bg-accent/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="min-h-[44px] w-full text-muted-foreground hover:text-foreground lg:w-[44px]"
                           >
                             {link.enabled ? (
-                              <ToggleRight className="h-[28px] w-[28px] text-foreground/75" />
+                              <ToggleRight className="size-6 text-foreground/80" />
                             ) : (
-                              <ToggleLeft className="h-[28px] w-[28px] text-muted-foreground/30" />
+                              <ToggleLeft className="size-6 text-muted-foreground/40" />
                             )}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            variant="outline"
+                            size="icon"
                             onClick={() => removeSocialLink(link.id)}
                             aria-label={`删除 ${link.label || "链接"}`}
-                            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border/15 bg-background/25 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="min-h-[44px] w-full text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 lg:w-[44px]"
                           >
-                            <Trash2 className="h-[15px] w-[15px]" />
-                          </button>
+                            <Trash2 className="size-4" />
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -914,7 +926,7 @@ export function AdminSettings() {
                     <div className="h-[12px] w-[2px] rounded-full bg-foreground/36" />
                     旧版 GitHub、X、邮箱字段会自动迁移为列表项，保存后继续兼容旧接口。
                   </div>
-                </div>
+                </Card>
               </div>
 
               <div>
@@ -994,13 +1006,13 @@ export function AdminSettings() {
               <div>
                 <h2 className="text-[16px] font-semibold mb-[4px]">Webhook 通知</h2>
                 <p className="text-[12px] text-muted-foreground mb-[16px]">文章发布 / 更新 / 批量操作、友链申请、留言提交时向目标地址推送 JSON 事件。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[14px]">
+                <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[14px] shadow-none">
                   <SettingField label="Webhook 目标地址" value={settings.webhook_urls} onChange={(v) => updateSetting("webhook_urls", v)} placeholder={"https://hooks.example.com/primary\nhttps://hooks.example.com/backup"} multiline mono hint="每行一个（也支持逗号分隔）；留空回退部署变量 WEBHOOK_URLS，两者皆空则不推送。" />
                   <div className="flex flex-wrap items-center gap-[10px]">
-                    <button type="button" onClick={testWebhook} disabled={webhookTesting} className="inline-flex min-h-[36px] items-center gap-[6px] rounded-md border border-border/25 bg-background/40 px-[12px] text-[12px] font-medium text-foreground transition-colors hover:bg-accent/45 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      <Send className="h-[13px] w-[13px]" />
+                    <Button type="button" variant="outline" loading={webhookTesting} onClick={testWebhook} className="min-h-[40px] px-[12px] text-[12px] sm:min-h-[36px]">
+                      {!webhookTesting && <Send className="size-3.5" />}
                       {webhookTesting ? "发送中..." : "发送测试请求"}
-                    </button>
+                    </Button>
                     <span className="text-[11px] text-muted-foreground">测试读取已保存的目标地址，修改后请先保存。</span>
                   </div>
                   {webhookResults && (
@@ -1008,7 +1020,7 @@ export function AdminSettings() {
                       {webhookResults.map((item) => (
                         <div key={item.url} className="flex items-center justify-between gap-[12px] text-[12px]">
                           <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{item.url}</span>
-                          <span className={`inline-flex shrink-0 items-center gap-[6px] font-mono ${item.ok ? "text-foreground/80" : "text-red-400"}`}>
+                          <span className={`inline-flex shrink-0 items-center gap-[6px] font-mono ${item.ok ? "text-foreground/80" : "text-red-700 dark:text-red-400"}`}>
                             {item.ok ? <CheckCircle2 className="h-[13px] w-[13px]" /> : <AlertTriangle className="h-[13px] w-[13px]" />}
                             {item.status > 0 ? `HTTP ${item.status}` : "连接失败"}
                           </span>
@@ -1016,13 +1028,13 @@ export function AdminSettings() {
                       ))}
                     </div>
                   )}
-                </div>
+                </Card>
               </div>
 
               <div>
                 <h2 className="text-[16px] font-semibold mb-[4px]">搜索引擎即时收录</h2>
                 <p className="text-[12px] text-muted-foreground mb-[16px]">文章发布、更新或批量发布时，通过 IndexNow 协议主动通知 Bing、Yandex 等搜索引擎抓取最新 URL。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[14px]">
+                <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[14px] shadow-none">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
@@ -1032,14 +1044,14 @@ export function AdminSettings() {
                         {indexNowEnabled ? "开启状态，已发布文章的变更会即时提交给搜索引擎" : "已关闭，搜索引擎仅靠自然抓取发现更新"}
                       </p>
                     </div>
-                    <button onClick={() => updateSetting("indexnow_enabled", indexNowEnabled ? "false" : "true")}
-                      className="inline-flex items-center transition-opacity hover:opacity-80"
+                    <button type="button" onClick={() => updateSetting("indexnow_enabled", indexNowEnabled ? "false" : "true")}
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       aria-label={indexNowEnabled ? "关闭 IndexNow 推送" : "开启 IndexNow 推送"}
                     >
                       {indexNowEnabled ? (
                         <ToggleRight className="h-[32px] w-[32px] text-foreground/75" />
                       ) : (
-                        <ToggleLeft className="h-[32px] w-[32px] text-muted-foreground/20" />
+                        <ToggleLeft className="h-[32px] w-[32px] text-muted-foreground/30" />
                       )}
                     </button>
                   </div>
@@ -1048,10 +1060,10 @@ export function AdminSettings() {
                     <>
                       <SettingField label="IndexNow Key" value={settings.indexnow_key} onChange={(v) => updateSetting("indexnow_key", v)} placeholder="8-128 位字母 / 数字 / 连字符" mono hint="非机密信息，留空则不推送；密钥文件会自动托管在站点根目录供搜索引擎校验。" />
                       <div className="flex flex-wrap items-center gap-[10px]">
-                        <button type="button" onClick={() => updateSetting("indexnow_key", generateIndexNowKey())} className="inline-flex min-h-[36px] items-center gap-[6px] rounded-md border border-border/25 bg-background/40 px-[12px] text-[12px] font-medium text-foreground transition-colors hover:bg-accent/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                          <Wand2 className="h-[13px] w-[13px]" />
+                        <Button type="button" variant="outline" onClick={() => updateSetting("indexnow_key", generateIndexNowKey())} className="min-h-[40px] px-[12px] text-[12px] sm:min-h-[36px]">
+                          <Wand2 className="size-3.5" />
                           生成随机密钥
-                        </button>
+                        </Button>
                         <span className="text-[11px] text-muted-foreground">生成后需点击保存才会生效，保存前旧密钥继续使用。</span>
                       </div>
                       {settings.indexnow_key.trim() && (
@@ -1064,13 +1076,13 @@ export function AdminSettings() {
                       <p className="text-[11px] leading-[1.55] text-muted-foreground">定时发布到期上线时暂不自动推送，可在编辑器重新保存以补推；站点域名（site_origin）留空时回退部署变量或当前请求域名。</p>
                     </>
                   )}
-                </div>
+                </Card>
               </div>
 
               <div>
                 <h2 className="text-[16px] font-semibold mb-[4px]">邮件通知（Resend）</h2>
                 <p className="text-[12px] text-muted-foreground mb-[16px]">新评论、友链申请与审核结果通过 Resend 发送邮件提醒。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[14px]">
+                <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[14px] shadow-none">
                   <ConfigStatusCard
                     icon={integrationStatus?.resendKeyConfigured === false ? AlertTriangle : CheckCircle2}
                     label="RESEND_API_KEY"
@@ -1080,7 +1092,7 @@ export function AdminSettings() {
                   <SettingField label="发件人地址" value={settings.resend_from} onChange={(v) => updateSetting("resend_from", v)} placeholder="Monolith Bot <blog@example.com>" mono hint="回退部署变量 RESEND_FROM；须为 Resend 已验证域名的地址。" />
                   <SettingField label="管理员收件邮箱" value={settings.admin_email} onChange={(v) => updateSetting("admin_email", v)} placeholder="admin@example.com" mono hint="接收新评论与友链申请提醒；回退部署变量 ADMIN_EMAIL。" />
                   <SettingField label="Cloudflare Account ID（AE 查询）" value={settings.cloudflare_account_id} onChange={(v) => updateSetting("cloudflare_account_id", v)} placeholder="32 位账户 ID" mono hint="非敏感配置，可从 Cloudflare Dashboard 账户概览复制；留空回退 Workers 变量 CLOUDFLARE_ACCOUNT_ID。" />
-                </div>
+                </Card>
               </div>
             </div>
           )}
@@ -1088,70 +1100,72 @@ export function AdminSettings() {
           {/* TAB: 安全防护 */}
           {activeTab === "security" && (
             <div className="space-y-[20px] animate-fade-in" role="tabpanel" id="settings-panel-security" aria-labelledby="settings-tab-security">
-              <div>
-                <h2 className="text-[16px] font-semibold mb-[4px]">登录防护</h2>
-                <p className="text-[12px] text-muted-foreground mb-[16px]">在管理登录页启用 Cloudflare Turnstile 人机验证（五秒盾），拦截自动化密码爆破。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[16px]">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
-                        <Shield className="h-[14px] w-[14px] text-foreground/60" /> 登录页人机验证
-                      </p>
-                      <p className="text-[12px] text-muted-foreground mt-[4px]">
-                        {turnstileEnabled ? "开启状态，登录前必须通过 Cloudflare 挑战" : "已关闭，仅保留基础速率限制（每 IP 15 分钟 5 次）"}
-                      </p>
-                    </div>
-                    <button onClick={() => updateSetting("turnstile_enabled", turnstileEnabled ? "false" : "true")}
-                      className="inline-flex items-center transition-opacity hover:opacity-80"
-                      aria-label={turnstileEnabled ? "关闭登录人机验证" : "开启登录人机验证"}
-                    >
-                      {turnstileEnabled ? (
-                        <ToggleRight className="h-[32px] w-[32px] text-foreground/75" />
-                      ) : (
-                        <ToggleLeft className="h-[32px] w-[32px] text-muted-foreground/20" />
-                      )}
-                    </button>
-                  </div>
-
-                  {turnstileEnabled && (
-                    <>
-                      <SettingField
-                        label="Turnstile Site Key"
-                        value={settings.turnstile_sitekey}
-                        onChange={(v) => updateSetting("turnstile_sitekey", v)}
-                        placeholder="0x4AAAAAAA..."
-                        mono
-                        hint="在 Cloudflare Dashboard → Turnstile 创建站点后获取，属于公开密钥，可安全保存在站点设置中。"
-                      />
-                      <div className="grid gap-[12px] sm:grid-cols-2">
-                        <ConfigStatusCard
-                          icon={turnstileSecretOk === false ? AlertTriangle : CheckCircle2}
-                          label="服务端密钥 TURNSTILE_SECRET"
-                          value={turnstileSecretOk === null ? "检测中" : turnstileSecretOk ? "已配置" : "未配置"}
-                          detail={turnstileSecretOk ? "Workers 已持有服务端校验密钥，令牌验证可用。" : "在仓库根目录执行 npx wrangler secret put TURNSTILE_SECRET --name monolith-server 完成配置。"}
-                        />
-                        <ConfigStatusCard
-                          icon={settings.turnstile_sitekey.trim() ? CheckCircle2 : AlertTriangle}
-                          label="Turnstile Site Key"
-                          value={settings.turnstile_sitekey.trim() ? "已填写" : "未填写"}
-                          detail={settings.turnstile_sitekey.trim() ? "保存后登录页将渲染人机验证组件。" : "缺少 Site Key 时人机验证不会生效。"}
-                        />
+              <div className="space-y-[16px]">
+                <div>
+                  <h2 className="text-[16px] font-semibold mb-[4px]">登录防护</h2>
+                  <p className="text-[12px] text-muted-foreground mb-[16px]">在管理登录页启用 Cloudflare Turnstile 人机验证（五秒盾），拦截自动化密码爆破。</p>
+                  <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[16px] shadow-none">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
+                          <Shield className="h-[14px] w-[14px] text-foreground/60" /> 登录页人机验证
+                        </p>
+                        <p className="text-[12px] text-muted-foreground mt-[4px]">
+                          {turnstileEnabled ? "开启状态，登录前必须通过 Cloudflare 挑战" : "已关闭，仅保留基础速率限制（每 IP 15 分钟 5 次）"}
+                        </p>
                       </div>
-                      {(!settings.turnstile_sitekey.trim() || turnstileSecretOk === false) && (
-                        <div className="flex gap-[8px] rounded-md border border-amber-500/20 bg-amber-500/5 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-400/80">
-                          <AlertTriangle className="mt-[1px] h-[13px] w-[13px] shrink-0" />
-                          <span>
-                            开启前需完成两项配置：在 Cloudflare Dashboard → Turnstile 创建站点拿到 Site Key 与 Secret Key；Site Key 填写在上方输入框，Secret Key 通过
-                            <code className="mx-[4px] rounded bg-amber-500/10 px-[4px] py-[1px] font-mono">npx wrangler secret put TURNSTILE_SECRET --name monolith-server</code>
-                            写入 Workers。任一项缺失时，登录页不会强制人机验证。
-                          </span>
+                      <button type="button" onClick={() => updateSetting("turnstile_enabled", turnstileEnabled ? "false" : "true")}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        aria-label={turnstileEnabled ? "关闭登录人机验证" : "开启登录人机验证"}
+                      >
+                        {turnstileEnabled ? (
+                          <ToggleRight className="h-[32px] w-[32px] text-foreground/75" />
+                        ) : (
+                          <ToggleLeft className="h-[32px] w-[32px] text-muted-foreground/30" />
+                        )}
+                      </button>
+                    </div>
+
+                    {turnstileEnabled && (
+                      <>
+                        <SettingField
+                          label="Turnstile Site Key"
+                          value={settings.turnstile_sitekey}
+                          onChange={(v) => updateSetting("turnstile_sitekey", v)}
+                          placeholder="0x4AAAAAAA..."
+                          mono
+                          hint="在 Cloudflare Dashboard → Turnstile 创建站点后获取，属于公开密钥，可安全保存在站点设置中。"
+                        />
+                        <div className="grid gap-[12px] sm:grid-cols-2">
+                          <ConfigStatusCard
+                            icon={turnstileSecretOk === false ? AlertTriangle : CheckCircle2}
+                            label="服务端密钥 TURNSTILE_SECRET"
+                            value={turnstileSecretOk === null ? "检测中" : turnstileSecretOk ? "已配置" : "未配置"}
+                            detail={turnstileSecretOk ? "Workers 已持有服务端校验密钥，令牌验证可用。" : "在仓库根目录执行 npx wrangler secret put TURNSTILE_SECRET --name monolith-server 完成配置。"}
+                          />
+                          <ConfigStatusCard
+                            icon={settings.turnstile_sitekey.trim() ? CheckCircle2 : AlertTriangle}
+                            label="Turnstile Site Key"
+                            value={settings.turnstile_sitekey.trim() ? "已填写" : "未填写"}
+                            detail={settings.turnstile_sitekey.trim() ? "保存后登录页将渲染人机验证组件。" : "缺少 Site Key 时人机验证不会生效。"}
+                          />
                         </div>
-                      )}
-                    </>
-                  )}
+                        {(!settings.turnstile_sitekey.trim() || turnstileSecretOk === false) && (
+                          <div className="flex gap-[8px] rounded-md border border-amber-600/30 bg-amber-500/8 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-300">
+                            <AlertTriangle className="mt-[1px] h-[13px] w-[13px] shrink-0" />
+                            <span>
+                              开启前需完成两项配置：在 Cloudflare Dashboard → Turnstile 创建站点拿到 Site Key 与 Secret Key；Site Key 填写在上方输入框，Secret Key 通过
+                              <code className="mx-[4px] rounded bg-amber-500/15 px-[4px] py-[1px] font-mono">npx wrangler secret put TURNSTILE_SECRET --name monolith-server</code>
+                              写入 Workers。任一项缺失时，登录页不会强制人机验证。
+                            </span>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </Card>
                 </div>
 
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[16px]">
+                <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[16px] shadow-none">
                   <div>
                     <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
                       <Clock3 className="h-[14px] w-[14px] text-foreground/60" /> 会话与防护策略
@@ -1160,7 +1174,7 @@ export function AdminSettings() {
                   </div>
                   <label className="block">
                     <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground">管理会话时长</span>
-                    <select value={settings.jwt_session_days} onChange={(e) => updateSetting("jwt_session_days", e.target.value)} className="settings-input h-[40px] w-full">
+                    <select value={settings.jwt_session_days} onChange={(e) => updateSetting("jwt_session_days", e.target.value)} className={cn(inputVariants(), "h-[40px]")}>
                       <option value="1">1 天（高安全）</option>
                       <option value="7">7 天（默认）</option>
                       <option value="30">30 天（长会话）</option>
@@ -1175,150 +1189,7 @@ export function AdminSettings() {
                     <NumberSettingField label="留言板上限" value={settings.guestbook_rate_limit} onChange={(v) => updateSetting("guestbook_rate_limit", v)} min={1} max={100} suffix="次" hint={`窗口 ${settings.guestbook_rate_window_hours} 小时`} />
                     <NumberSettingField label="留言板窗口" value={settings.guestbook_rate_window_hours} onChange={(v) => updateSetting("guestbook_rate_window_hours", v)} min={1} max={720} suffix="小时" hint="默认 1 小时 5 次" />
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB: 通知与集成 */}
-          {activeTab === "notify" && (
-            <div className="space-y-[20px] animate-fade-in" role="tabpanel" id="settings-panel-notify" aria-labelledby="settings-tab-notify">
-              <div>
-                <h2 className="text-[16px] font-semibold mb-[4px]">Webhook 通知</h2>
-                <p className="text-[12px] text-muted-foreground mb-[16px]">文章发布 / 更新 / 批量操作、友链申请、留言提交时向目标地址推送 JSON 事件。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[14px]">
-                  <SettingField label="Webhook 目标地址" value={settings.webhook_urls} onChange={(v) => updateSetting("webhook_urls", v)} placeholder={"https://hooks.example.com/primary\nhttps://hooks.example.com/backup"} multiline mono hint="每行一个（也支持逗号分隔）；留空回退部署变量 WEBHOOK_URLS，两者皆空则不推送。" />
-                  <div className="flex flex-wrap items-center gap-[10px]">
-                    <button type="button" onClick={testWebhook} disabled={webhookTesting} className="inline-flex min-h-[36px] items-center gap-[6px] rounded-md border border-border/25 bg-background/40 px-[12px] text-[12px] font-medium text-foreground transition-colors hover:bg-accent/45 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      <Send className="h-[13px] w-[13px]" />
-                      {webhookTesting ? "发送中..." : "发送测试请求"}
-                    </button>
-                    <span className="text-[11px] text-muted-foreground">测试读取已保存的目标地址，修改后请先保存。</span>
-                  </div>
-                  {webhookResults && (
-                    <div className="rounded-md border border-border/14 bg-background/20 px-[12px] py-[10px] space-y-[6px]">
-                      {webhookResults.map((item) => (
-                        <div key={item.url} className="flex items-center justify-between gap-[12px] text-[12px]">
-                          <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{item.url}</span>
-                          <span className={`inline-flex shrink-0 items-center gap-[6px] font-mono ${item.ok ? "text-foreground/80" : "text-red-400"}`}>
-                            {item.ok ? <CheckCircle2 className="h-[13px] w-[13px]" /> : <AlertTriangle className="h-[13px] w-[13px]" />}
-                            {item.status > 0 ? `HTTP ${item.status}` : "连接失败"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <h2 className="text-[16px] font-semibold mb-[4px]">邮件通知（Resend）</h2>
-                <p className="text-[12px] text-muted-foreground mb-[16px]">新评论、友链申请与审核结果通过 Resend 发送邮件提醒。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[14px]">
-                  <ConfigStatusCard
-                    icon={integrationStatus?.resendKeyConfigured === false ? AlertTriangle : CheckCircle2}
-                    label="RESEND_API_KEY"
-                    value={integrationStatus === null ? "检测中" : integrationStatus.resendKeyConfigured ? "已配置" : "未配置"}
-                    detail={integrationStatus?.resendKeyConfigured ? "Workers secret 就绪，填写收发件人即可发送。" : "在仓库根目录执行 npx wrangler secret put RESEND_API_KEY --name monolith-server 完成配置。"}
-                  />
-                  <SettingField label="发件人地址" value={settings.resend_from} onChange={(v) => updateSetting("resend_from", v)} placeholder="Monolith Bot <blog@example.com>" mono hint="回退部署变量 RESEND_FROM；须为 Resend 已验证域名的地址。" />
-                  <SettingField label="管理员收件邮箱" value={settings.admin_email} onChange={(v) => updateSetting("admin_email", v)} placeholder="admin@example.com" mono hint="接收新评论与友链申请提醒；回退部署变量 ADMIN_EMAIL。" />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB: 安全防护 */}
-          {activeTab === "security" && (
-            <div className="space-y-[20px] animate-fade-in" role="tabpanel" id="settings-panel-security" aria-labelledby="settings-tab-security">
-              <div>
-                <h2 className="text-[16px] font-semibold mb-[4px]">登录防护</h2>
-                <p className="text-[12px] text-muted-foreground mb-[16px]">在管理登录页启用 Cloudflare Turnstile 人机验证（五秒盾），拦截自动化密码爆破。</p>
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[16px]">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
-                        <Shield className="h-[14px] w-[14px] text-foreground/60" /> 登录页人机验证
-                      </p>
-                      <p className="text-[12px] text-muted-foreground mt-[4px]">
-                        {turnstileEnabled ? "开启状态，登录前必须通过 Cloudflare 挑战" : "已关闭，仅保留基础速率限制（每 IP 15 分钟 5 次）"}
-                      </p>
-                    </div>
-                    <button onClick={() => updateSetting("turnstile_enabled", turnstileEnabled ? "false" : "true")}
-                      className="inline-flex items-center transition-opacity hover:opacity-80"
-                      aria-label={turnstileEnabled ? "关闭登录人机验证" : "开启登录人机验证"}
-                    >
-                      {turnstileEnabled ? (
-                        <ToggleRight className="h-[32px] w-[32px] text-foreground/75" />
-                      ) : (
-                        <ToggleLeft className="h-[32px] w-[32px] text-muted-foreground/20" />
-                      )}
-                    </button>
-                  </div>
-
-                  {turnstileEnabled && (
-                    <>
-                      <SettingField
-                        label="Turnstile Site Key"
-                        value={settings.turnstile_sitekey}
-                        onChange={(v) => updateSetting("turnstile_sitekey", v)}
-                        placeholder="0x4AAAAAAA..."
-                        mono
-                        hint="在 Cloudflare Dashboard → Turnstile 创建站点后获取，属于公开密钥，可安全保存在站点设置中。"
-                      />
-                      <div className="grid gap-[12px] sm:grid-cols-2">
-                        <ConfigStatusCard
-                          icon={turnstileSecretOk === false ? AlertTriangle : CheckCircle2}
-                          label="服务端密钥 TURNSTILE_SECRET"
-                          value={turnstileSecretOk === null ? "检测中" : turnstileSecretOk ? "已配置" : "未配置"}
-                          detail={turnstileSecretOk ? "Workers 已持有服务端校验密钥，令牌验证可用。" : "在仓库根目录执行 npx wrangler secret put TURNSTILE_SECRET --name monolith-server 完成配置。"}
-                        />
-                        <ConfigStatusCard
-                          icon={settings.turnstile_sitekey.trim() ? CheckCircle2 : AlertTriangle}
-                          label="Turnstile Site Key"
-                          value={settings.turnstile_sitekey.trim() ? "已填写" : "未填写"}
-                          detail={settings.turnstile_sitekey.trim() ? "保存后登录页将渲染人机验证组件。" : "缺少 Site Key 时人机验证不会生效。"}
-                        />
-                      </div>
-                      {(!settings.turnstile_sitekey.trim() || turnstileSecretOk === false) && (
-                        <div className="flex gap-[8px] rounded-md border border-amber-500/20 bg-amber-500/5 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-400/80">
-                          <AlertTriangle className="mt-[1px] h-[13px] w-[13px] shrink-0" />
-                          <span>
-                            开启前需完成两项配置：在 Cloudflare Dashboard → Turnstile 创建站点拿到 Site Key 与 Secret Key；Site Key 填写在上方输入框，Secret Key 通过
-                            <code className="mx-[4px] rounded bg-amber-500/10 px-[4px] py-[1px] font-mono">npx wrangler secret put TURNSTILE_SECRET --name monolith-server</code>
-                            写入 Workers。任一项缺失时，登录页不会强制人机验证。
-                          </span>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                <div className="rounded-md border border-border/20 bg-card/5 p-[16px] sm:p-[20px] space-y-[16px]">
-                  <div>
-                    <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
-                      <Clock3 className="h-[14px] w-[14px] text-foreground/60" /> 会话与防护策略
-                    </p>
-                    <p className="text-[12px] text-muted-foreground mt-[4px]">调整管理会话时长与公开接口速率限制，保存后约 15 秒生效。</p>
-                  </div>
-                  <label className="block">
-                    <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground">管理会话时长</span>
-                    <select value={settings.jwt_session_days} onChange={(e) => updateSetting("jwt_session_days", e.target.value)} className="settings-input h-[40px] w-full">
-                      <option value="1">1 天（高安全）</option>
-                      <option value="7">7 天（默认）</option>
-                      <option value="30">30 天（长会话）</option>
-                    </select>
-                    <span className="mt-[6px] block text-[11px] leading-[1.5] text-muted-foreground">重新登录后按新时长签发令牌，已签发的令牌不受影响。</span>
-                  </label>
-                  <div className="grid gap-[12px] sm:grid-cols-2">
-                    <NumberSettingField label="登录失败上限" value={settings.login_rate_limit} onChange={(v) => updateSetting("login_rate_limit", v)} min={1} max={100} suffix="次" hint={`窗口 ${settings.login_rate_window_minutes} 分钟`} />
-                    <NumberSettingField label="登录窗口时长" value={settings.login_rate_window_minutes} onChange={(v) => updateSetting("login_rate_window_minutes", v)} min={1} max={1440} suffix="分钟" hint="超过上限后锁定该 IP 的时长" />
-                    <NumberSettingField label="友链申请上限" value={settings.friendlink_rate_limit} onChange={(v) => updateSetting("friendlink_rate_limit", v)} min={1} max={100} suffix="次" hint={`窗口 ${settings.friendlink_rate_window_hours} 小时`} />
-                    <NumberSettingField label="友链申请窗口" value={settings.friendlink_rate_window_hours} onChange={(v) => updateSetting("friendlink_rate_window_hours", v)} min={1} max={720} suffix="小时" hint="默认 1 小时 3 次" />
-                    <NumberSettingField label="留言板上限" value={settings.guestbook_rate_limit} onChange={(v) => updateSetting("guestbook_rate_limit", v)} min={1} max={100} suffix="次" hint={`窗口 ${settings.guestbook_rate_window_hours} 小时`} />
-                    <NumberSettingField label="留言板窗口" value={settings.guestbook_rate_window_hours} onChange={(v) => updateSetting("guestbook_rate_window_hours", v)} min={1} max={720} suffix="小时" hint="默认 1 小时 5 次" />
-                  </div>
-                </div>
+                </Card>
               </div>
             </div>
           )}
@@ -1328,31 +1199,32 @@ export function AdminSettings() {
             <div className="space-y-[20px] animate-fade-in" role="tabpanel" id="settings-panel-advanced" aria-labelledby="settings-tab-advanced">
               <div>
                 <h2 className="text-[16px] font-semibold mb-[4px] flex items-center gap-[6px]">
-                  危险操作区 <span className="text-[10px] px-[6px] py-[2px] rounded-md bg-amber-500/10 text-amber-500 border border-amber-500/20 font-mono">Expert</span>
+                  危险操作区 <Badge variant="outline" className="h-[18px] border-amber-600/30 bg-amber-500/10 px-[6px] font-mono text-[10px] text-amber-800 dark:border-amber-400/25 dark:text-amber-300">Expert</Badge>
                 </h2>
                 <p className="text-[12px] text-muted-foreground mb-[16px]">以片段方式向站点注入统计、验证或自定义代码，可独立控制位置、作用域与同意策略。</p>
-                <div className="mb-[16px] flex gap-[8px] rounded-md border border-amber-500/20 bg-amber-500/5 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-400/80">
+                <div className="mb-[16px] flex gap-[8px] rounded-md border border-amber-600/30 bg-amber-500/8 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-300">
                   <AlertTriangle className="mt-[1px] h-[13px] w-[13px] shrink-0" />
                   <span>隐私与安全：片段会在访客浏览器中执行。仅允许带 src 的外部脚本（透传 data-* 属性）与 meta/link 等标签，内联脚本与 iframe 会被过滤；开启「需访客同意」的片段只在访客接受 Cookie 后加载。</span>
                 </div>
 
                 {hasLegacyInjection && (
-                  <div className="mb-[16px] flex flex-col gap-[10px] rounded-md border border-border/20 bg-card/5 px-[14px] py-[12px] sm:flex-row sm:items-center sm:justify-between">
+                  <Card className="mb-[16px] flex flex-col gap-[10px] bg-card/20 px-[14px] py-[12px] shadow-none sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="text-[13px] font-medium text-foreground">检测到旧版注入代码</p>
                       <p className="mt-[4px] text-[12px] leading-[1.5] text-muted-foreground">可一键迁移为片段以获得独立开关与作用域控制；迁移并保存后旧字段会被清空。</p>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
                       onClick={importLegacyInjection}
-                      className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-border/25 bg-background/40 px-[14px] text-[13px] font-medium text-foreground transition-colors hover:bg-accent/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="min-h-[44px] shrink-0 px-[14px] text-[13px]"
                     >
                       导入为片段
-                    </button>
-                  </div>
+                    </Button>
+                  </Card>
                 )}
 
-                <section className="rounded-md border border-border/20 bg-card/5 p-[14px] sm:p-[20px]">
+                <Card className="bg-card/20 p-[14px] sm:p-[20px] shadow-none">
                   <div className="mb-[14px] flex flex-col gap-[12px]">
                     <div>
                       <h3 className="text-[14px] font-semibold text-foreground">注入片段</h3>
@@ -1360,16 +1232,18 @@ export function AdminSettings() {
                     </div>
                     <div className="flex flex-wrap gap-[8px]">
                       {SNIPPET_PRESETS.map((preset) => (
-                        <button
+                        <Button
                           key={preset.id}
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => addSnippetFromPreset(preset)}
                           title={preset.desc}
-                          className="inline-flex min-h-[36px] items-center gap-[6px] rounded-md border border-border/25 bg-background/35 px-[12px] text-[12px] font-medium text-foreground transition-all hover:-translate-y-[2px] hover:bg-card/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          className="min-h-[38px] px-[12px] text-[12px]"
                         >
-                          <Plus className="h-[13px] w-[13px]" />
+                          <Plus className="size-3.5" />
                           {preset.id === "blank" ? "空白片段" : preset.name}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </div>
@@ -1381,11 +1255,11 @@ export function AdminSettings() {
                           <div className="grid gap-[10px] md:grid-cols-[minmax(150px,1fr)_132px_132px_44px_44px] md:items-center">
                             <label className="block">
                               <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground md:sr-only">名称</span>
-                              <input
+                              <Input
                                 value={snippet.name}
                                 onChange={(e) => updateSnippet(snippet.id, { name: e.target.value })}
                                 placeholder="片段名称，如 Cloudflare 分析"
-                                className="settings-input h-[40px]"
+                                className="h-[40px]"
                               />
                             </label>
                             <label className="block">
@@ -1394,7 +1268,7 @@ export function AdminSettings() {
                                 value={snippet.position}
                                 onChange={(e) => updateSnippet(snippet.id, { position: e.target.value as CustomSnippet["position"] })}
                                 aria-label="注入位置"
-                                className="settings-input h-[40px]"
+                                className={cn(inputVariants(), "h-[40px]")}
                               >
                                 <option value="head">&lt;head&gt; 内</option>
                                 <option value="body-end">&lt;/body&gt; 前</option>
@@ -1406,7 +1280,7 @@ export function AdminSettings() {
                                 value={snippet.scope}
                                 onChange={(e) => updateSnippet(snippet.id, { scope: e.target.value as CustomSnippet["scope"] })}
                                 aria-label="作用域"
-                                className="settings-input h-[40px]"
+                                className={cn(inputVariants(), "h-[40px]")}
                               >
                                 <option value="all">全站</option>
                                 <option value="home">仅首页</option>
@@ -1415,78 +1289,87 @@ export function AdminSettings() {
                                 <option value="path">指定路径</option>
                               </select>
                             </label>
-                            <button
+                            <Button
                               type="button"
+                              variant="outline"
+                              size="icon"
                               onClick={() => updateSnippet(snippet.id, { enabled: !snippet.enabled })}
                               aria-label={snippet.enabled ? `停用 ${snippet.name || "片段"}` : `启用 ${snippet.name || "片段"}`}
-                              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border/15 bg-background/25 text-muted-foreground transition-colors hover:bg-accent/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className="min-h-[44px] w-full text-muted-foreground hover:text-foreground md:w-[44px]"
                             >
                               {snippet.enabled ? (
-                                <ToggleRight className="h-[28px] w-[28px] text-foreground/75" />
+                                <ToggleRight className="size-6 text-foreground/80" />
                               ) : (
-                                <ToggleLeft className="h-[28px] w-[28px] text-muted-foreground/30" />
+                                <ToggleLeft className="size-6 text-muted-foreground/40" />
                               )}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
+                              variant="outline"
+                              size="icon"
                               onClick={() => removeSnippet(snippet.id)}
                               aria-label={`删除 ${snippet.name || "片段"}`}
-                              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border/15 bg-background/25 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className="min-h-[44px] w-full text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 md:w-[44px]"
                             >
-                              <Trash2 className="h-[15px] w-[15px]" />
-                            </button>
+                              <Trash2 className="size-4" />
+                            </Button>
                           </div>
 
                           {snippet.scope === "path" && (
                             <label className="block">
                               <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground">路径前缀</span>
-                              <input
+                              <Input
                                 value={snippet.pathPrefix ?? ""}
                                 onChange={(e) => updateSnippet(snippet.id, { pathPrefix: e.target.value })}
                                 placeholder="/friends 或 /docs"
-                                className="settings-input h-[40px] font-mono text-[12px]"
+                                className="h-[40px] font-mono text-[12px]"
                               />
                               <span className="mt-[6px] block text-[11px] leading-[1.5] text-muted-foreground">匹配该前缀下的所有路由，如 /docs 匹配 /docs/a/b。</span>
                             </label>
                           )}
 
                           <div className="flex flex-wrap items-center justify-between gap-[10px]">
-                            <button
+                            <Button
                               type="button"
+                              variant="outline"
+                              size="sm"
                               onClick={() => updateSnippet(snippet.id, { requireConsent: !snippet.requireConsent })}
                               aria-pressed={snippet.requireConsent}
-                              className="inline-flex min-h-[36px] items-center gap-[6px] rounded-md border border-border/15 bg-background/25 px-[10px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className="min-h-[36px] px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
                             >
                               {snippet.requireConsent ? (
-                                <ToggleRight className="h-[20px] w-[20px] text-foreground/75" />
+                                <ToggleRight className="size-5 text-foreground/80" />
                               ) : (
-                                <ToggleLeft className="h-[20px] w-[20px] text-muted-foreground/35" />
+                                <ToggleLeft className="size-5 text-muted-foreground/40" />
                               )}
                               需访客同意后加载
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="sm"
                               onClick={() => setExpandedSnippetId(expandedSnippetId === snippet.id ? null : snippet.id)}
                               aria-expanded={expandedSnippetId === snippet.id}
-                              className="inline-flex min-h-[36px] items-center gap-[4px] rounded-md px-[8px] text-[12px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className="min-h-[36px] px-[8px] text-[12px] text-muted-foreground hover:text-foreground"
                             >
                               {expandedSnippetId === snippet.id ? (
-                                <ChevronDown className="h-[14px] w-[14px]" />
+                                <ChevronDown className="size-3.5" />
                               ) : (
-                                <ChevronRight className="h-[14px] w-[14px]" />
+                                <ChevronRight className="size-3.5" />
                               )}
                               代码
-                            </button>
+                            </Button>
                           </div>
 
                           {expandedSnippetId === snippet.id && (
                             <div>
-                              <textarea
+                              <Textarea
                                 value={snippet.code}
                                 onChange={(e) => updateSnippet(snippet.id, { code: e.target.value })}
                                 placeholder={'<script defer src="https://analytics.example/script.js" data-website-id="..."></script>'}
+                                aria-label={`${snippet.name || "片段"} 代码`}
                                 rows={6}
-                                className="settings-input min-h-[140px] resize-y py-[12px] font-mono text-[12px] leading-[1.6]"
+                                className="min-h-[140px] [field-sizing:fixed] resize-y py-[12px] font-mono text-[12px] leading-[1.6]"
                               />
                               <p className="mt-[6px] text-[11px] leading-[1.55] text-muted-foreground">仅支持外部脚本（src、async、defer、data-*、crossorigin）与 meta/link 等标签；内联脚本、style、iframe、form 会被过滤。</p>
                             </div>
@@ -1500,7 +1383,7 @@ export function AdminSettings() {
                       </div>
                     )}
                   </div>
-                </section>
+                </Card>
               </div>
             </div>
           )}
@@ -1518,14 +1401,14 @@ function ConfigStatusCard({ icon: Icon, label, value, detail }: {
   detail: string;
 }) {
   return (
-    <div className="rounded-md border border-border/20 bg-card/5 p-[14px]">
+    <Card className="bg-card/20 p-[14px] shadow-none">
       <div className="flex items-center gap-[8px] text-[11px] font-medium uppercase tracking-normal text-muted-foreground">
         <Icon className="h-[13px] w-[13px]" />
         {label}
       </div>
       <div className="mt-[8px] truncate font-heading text-[18px] font-semibold tracking-[-0.02em] text-foreground/90">{value}</div>
       <p className="mt-[6px] line-clamp-2 text-[12px] leading-[1.55] text-muted-foreground">{detail}</p>
-    </div>
+    </Card>
   );
 }
 
@@ -1537,41 +1420,40 @@ function EditableListSection({ title, detail, actionLabel, onAdd, children }: {
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-md border border-border/20 bg-card/5 p-[14px] sm:p-[20px]">
+    <Card className="bg-card/20 p-[14px] sm:p-[20px] shadow-none">
       <div className="mb-[14px] flex flex-col gap-[12px] sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 className="text-[14px] font-semibold text-foreground">{title}</h3>
           <p className="mt-[4px] text-[12px] text-muted-foreground">{detail}</p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="outline"
           onClick={onAdd}
-          className="inline-flex min-h-[44px] items-center justify-center gap-[6px] rounded-md border border-border/25 bg-background/35 px-[12px] text-[13px] font-medium text-foreground transition-all hover:-translate-y-[2px] hover:bg-card/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="min-h-[44px] px-[12px] text-[13px]"
         >
-          <Plus className="h-[14px] w-[14px]" />
+          <Plus className="size-3.5" />
           {actionLabel}
-        </button>
+        </Button>
       </div>
       <div className="space-y-[10px]">{children}</div>
-    </section>
+    </Card>
   );
 }
 
 function SettingField({ label, value, onChange, placeholder, multiline, hint, mono }: {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; hint?: string; mono?: boolean;
 }) {
-  const inputClass = `settings-input ${mono ? "font-mono text-[12px]" : ""}`;
-
   return (
-    <div>
-      <label className="mb-[6px] block text-[11px] font-medium text-muted-foreground uppercase tracking-normal">{label}</label>
+    <label className="block">
+      <span className="mb-[6px] block text-[11px] font-medium text-muted-foreground uppercase tracking-normal">{label}</span>
       {multiline ? (
-        <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={4} className={`${inputClass} py-[10px] resize-y leading-[1.6]`} />
+        <Textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={4} className={`min-h-[96px] [field-sizing:fixed] resize-y py-[10px] leading-[1.6] ${mono ? "font-mono text-[12px]" : "text-[13px]"}`} />
       ) : (
-        <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={`${inputClass} h-[40px]`} />
+        <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={`h-[40px] ${mono ? "font-mono text-[12px]" : "text-[13px]"}`} />
       )}
-      {hint ? <p className="mt-[6px] text-[11px] leading-[1.55] text-muted-foreground">{hint}</p> : null}
-    </div>
+      {hint ? <span className="mt-[6px] block text-[11px] leading-[1.55] text-muted-foreground">{hint}</span> : null}
+    </label>
   );
 }
 
@@ -1579,13 +1461,13 @@ function NumberSettingField({ label, value, onChange, min, max, suffix, hint }: 
   label: string; value: string; onChange: (v: string) => void; min: number; max: number; suffix?: string; hint?: string;
 }) {
   return (
-    <div>
-      <label className="mb-[6px] block text-[11px] font-medium text-muted-foreground uppercase tracking-normal">{label}</label>
+    <label className="block">
+      <span className="mb-[6px] block text-[11px] font-medium text-muted-foreground uppercase tracking-normal">{label}</span>
       <div className="relative">
-        <input type="number" min={min} max={max} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className="settings-input h-[40px] pr-[46px] font-mono" />
+        <Input type="number" min={min} max={max} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className="h-[40px] pr-[46px] font-mono text-[13px]" />
         {suffix && <span className="pointer-events-none absolute right-[10px] top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">{suffix}</span>}
       </div>
-      {hint ? <p className="mt-[6px] text-[11px] leading-[1.55] text-muted-foreground">{hint}</p> : null}
-    </div>
+      {hint ? <span className="mt-[6px] block text-[11px] leading-[1.55] text-muted-foreground">{hint}</span> : null}
+    </label>
   );
 }

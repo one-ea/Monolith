@@ -21,6 +21,18 @@ import { getToken } from "@/lib/api";
 import { platforms, type ImportResult, type PlatformInfo } from "@/lib/importers";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input, inputVariants } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 type RestoreMode = "merge" | "overwrite";
 type RiskLevel = "low" | "medium" | "high";
@@ -77,8 +89,7 @@ type RestoreWizard = {
 
 type Toast = { text: string; type: "" | "success" | "error" };
 
-const inputClass = "h-[36px] w-full rounded-md border border-border/35 bg-background/30 px-[12px] text-[13px] text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-foreground/40 focus:ring-2 focus:ring-foreground/10";
-const buttonClass = "inline-flex min-h-[44px] items-center justify-center gap-[8px] rounded-md px-[14px] text-[13px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-foreground/20 disabled:pointer-events-none disabled:opacity-45";
+const selectClass = cn(inputVariants(), "h-[40px] text-[13px] sm:h-[36px]");
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -98,8 +109,8 @@ function timeAgo(value: string, dateSettings: Parameters<typeof formatSiteDate>[
 }
 
 function riskCopy(riskLevel: RiskLevel): { label: string; className: string } {
-  if (riskLevel === "high") return { label: "高风险", className: "border-red-500/35 bg-red-500/10 text-red-300" };
-  if (riskLevel === "medium") return { label: "需确认", className: "border-amber-500/35 bg-amber-500/10 text-amber-300" };
+  if (riskLevel === "high") return { label: "高风险", className: "border-red-600/30 bg-red-500/10 text-red-700 dark:border-red-500/35 dark:text-red-300" };
+  if (riskLevel === "medium") return { label: "需确认", className: "border-amber-600/30 bg-amber-500/10 text-amber-800 dark:border-amber-500/35 dark:text-amber-300" };
   return { label: "低风险", className: "border-border/40 bg-card/30 text-foreground/72" };
 }
 
@@ -414,7 +425,7 @@ export function AdminBackup() {
           </p>
         </div>
         {message.text && (
-          <div className={`rounded-md border px-[12px] py-[8px] text-[12px] ${message.type === "success" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-red-500/30 bg-red-500/10 text-red-300"}`}>
+          <div className={`rounded-md border px-[12px] py-[8px] text-[12px] ${message.type === "success" ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300" : "border-red-600/30 bg-red-500/10 text-red-700 dark:border-red-500/30 dark:text-red-300"}`}>
             {message.text}
           </div>
         )}
@@ -428,65 +439,67 @@ export function AdminBackup() {
       </div>
 
       {lastResult && (
-        <div className="mb-[20px] rounded-md border border-border/22 bg-card/20 p-[14px]">
+        <Card className="mb-[20px] bg-card/35 p-[14px] shadow-none">
           <div className="flex items-start gap-[10px]">
-            <CheckCircle2 className="mt-[2px] h-[16px] w-[16px] shrink-0 text-emerald-300" />
+            <CheckCircle2 className="mt-[2px] h-[16px] w-[16px] shrink-0 text-emerald-700 dark:text-emerald-300" />
             <div>
               <p className="text-[13px] font-medium text-foreground">{lastResult.title}</p>
               <p className="mt-[2px] text-[12px] leading-[1.6] text-muted-foreground">{lastResult.detail}</p>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
-      <section className="mb-[20px] rounded-md border border-border/22 bg-card/16 p-[14px]">
-        <div className="mb-[12px] flex flex-col gap-[10px] md:flex-row md:items-center md:justify-between">
+      <Card className="mb-[20px] bg-card/30 p-[14px] shadow-none">
+        <div className="mb-[4px] flex flex-col gap-[10px] md:flex-row md:items-center md:justify-between">
           <SectionTitle icon={Shield} title="快速操作" desc="先创建恢复点，再执行导入或覆盖。" />
           <div className="flex flex-wrap gap-[8px]">
             <select
               value={restoreMode}
               onChange={(event) => setRestoreMode(event.target.value as RestoreMode)}
-              className="min-h-[44px] rounded-md border border-border/35 bg-background/30 px-[12px] text-[13px] text-foreground outline-none focus:border-foreground/40"
+              className={cn(inputVariants(), "min-h-[44px] w-auto text-[13px]")}
               aria-label="默认恢复模式"
             >
               <option value="merge">默认合并导入</option>
               <option value="overwrite">默认覆盖导入</option>
             </select>
-            <button className={`${buttonClass} bg-foreground text-background hover:opacity-90`} onClick={backupToR2} disabled={Boolean(busy)} type="button">
-              {busy === "r2" ? <Loader2 className="h-[15px] w-[15px] animate-spin" /> : <Cloud className="h-[15px] w-[15px]" />}
+            <Button variant="primary" className="min-h-[44px] px-[14px] text-[13px]" onClick={backupToR2} disabled={Boolean(busy)} loading={busy === "r2"} type="button">
+              {busy !== "r2" && <Cloud className="size-4" />}
               创建 R2 备份
-            </button>
-            <button className={`${buttonClass} border border-border/30 bg-background/25 text-foreground hover:bg-card/30`} onClick={backupToWebdav} disabled={Boolean(busy)} type="button">
-              {busy === "webdav" ? <Loader2 className="h-[15px] w-[15px] animate-spin" /> : <Globe className="h-[15px] w-[15px]" />}
+            </Button>
+            <Button variant="outline" className="min-h-[44px] px-[14px] text-[13px]" onClick={backupToWebdav} disabled={Boolean(busy)} loading={busy === "webdav"} type="button">
+              {busy !== "webdav" && <Globe className="size-4" />}
               WebDAV 备份
-            </button>
-            <button className={`${buttonClass} border border-border/30 bg-background/25 text-foreground hover:bg-card/30`} onClick={downloadLocal} disabled={Boolean(busy)} type="button">
-              {busy === "local" ? <Loader2 className="h-[15px] w-[15px] animate-spin" /> : <Download className="h-[15px] w-[15px]" />}
+            </Button>
+            <Button variant="outline" className="min-h-[44px] px-[14px] text-[13px]" onClick={downloadLocal} disabled={Boolean(busy)} loading={busy === "local"} type="button">
+              {busy !== "local" && <Download className="size-4" />}
               下载 JSON
-            </button>
+            </Button>
             <input ref={localFileRef} type="file" accept=".json,application/json" className="hidden" onChange={handleLocalImport} />
-            <button className={`${buttonClass} border border-border/30 bg-background/25 text-foreground hover:bg-card/30`} onClick={() => localFileRef.current?.click()} disabled={Boolean(busy)} type="button">
-              <Upload className="h-[15px] w-[15px]" />
+            <Button variant="outline" className="min-h-[44px] px-[14px] text-[13px]" onClick={() => localFileRef.current?.click()} disabled={Boolean(busy)} type="button">
+              <Upload className="size-4" />
               导入 JSON
-            </button>
+            </Button>
           </div>
         </div>
-      </section>
+      </Card>
 
       <div className="grid gap-[20px] xl:grid-cols-[1fr_360px]">
         <main className="space-y-[20px]">
-          <section className="rounded-md border border-border/22 bg-card/16">
+          <Card className="overflow-hidden bg-card/30 shadow-none">
             <div className="flex items-center justify-between border-b border-border/14 px-[14px] py-[12px]">
               <SectionTitle icon={Cloud} title="R2 备份历史" desc="预检后再恢复，删除需要二次确认。" compact />
-              <button
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card/30 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
+              <Button
+                variant="ghost"
+                size="icon"
+                className="min-h-[44px] min-w-[44px] text-muted-foreground hover:text-foreground"
                 onClick={loadR2Backups}
                 disabled={r2Loading}
                 type="button"
                 aria-label="刷新 R2 备份历史"
               >
-                <RefreshCw className={`h-[15px] w-[15px] ${r2Loading ? "animate-spin" : ""}`} />
-              </button>
+                <RefreshCw className={`size-4 ${r2Loading ? "animate-spin" : ""}`} />
+              </Button>
             </div>
             <div className="overflow-x-auto">
               <div className="min-w-[720px]">
@@ -502,7 +515,7 @@ export function AdminBackup() {
                   <EmptyRow text="还没有 R2 备份。建议先创建一个远程恢复点。" />
                 ) : (
                   r2Backups.map((backup) => (
-                    <div key={backup.key} className="grid grid-cols-[1.5fr_120px_110px_170px] items-center gap-[12px] border-b border-border/10 px-[14px] py-[12px] last:border-b-0 hover:bg-card/18">
+                    <div key={backup.key} className="grid grid-cols-[1.5fr_120px_110px_170px] items-center gap-[12px] border-b border-border/10 px-[14px] py-[12px] last:border-b-0 hover:bg-card/25">
                       <div className="min-w-0">
                         <p className="truncate font-mono text-[12px] text-foreground/80">{backup.name}</p>
                         <p className="mt-[2px] text-[11px] text-muted-foreground">{backup.key}</p>
@@ -523,18 +536,18 @@ export function AdminBackup() {
                 )}
               </div>
             </div>
-          </section>
+          </Card>
 
-          <section className="rounded-md border border-border/22 bg-card/16 p-[14px]">
+          <Card className="bg-card/30 p-[14px] shadow-none">
             <SectionTitle icon={Database} title="多平台迁移" desc="选择来源平台，解析后进入同一个恢复向导。" />
             <div className="mt-[12px] grid gap-[8px] sm:grid-cols-2 lg:grid-cols-3">
               {platforms.map((platform) => (
                 <button
                   key={platform.id}
-                  className={`min-h-[64px] rounded-md border p-[12px] text-left transition-colors focus:outline-none focus:ring-2 focus:ring-foreground/20 ${
+                  className={`min-h-[64px] rounded-lg border p-[12px] text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                     selectedPlatform?.id === platform.id
-                      ? "border-foreground/35 bg-foreground/[0.05]"
-                      : "border-border/24 bg-background/18 hover:border-border/45 hover:bg-card/24"
+                      ? "border-foreground/35 bg-foreground/[0.06]"
+                      : "border-border/24 bg-background/25 hover:border-border/45 hover:bg-card/30"
                   }`}
                   onClick={() => setSelectedPlatform(platform)}
                   type="button"
@@ -544,7 +557,7 @@ export function AdminBackup() {
                 </button>
               ))}
             </div>
-            <div className="mt-[12px] flex flex-col gap-[10px] rounded-md border border-border/18 bg-background/18 p-[12px] sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-[12px] flex flex-col gap-[10px] rounded-lg border border-border/18 bg-background/25 p-[12px] sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-[13px] font-medium text-foreground">{selectedPlatform ? `从 ${selectedPlatform.name} 导入` : "选择迁移平台"}</p>
                 <p className="mt-[2px] text-[11px] text-muted-foreground">
@@ -559,53 +572,55 @@ export function AdminBackup() {
                 className="hidden"
                 onChange={handleMigrationImport}
               />
-              <button
-                className={`${buttonClass} bg-foreground text-background hover:opacity-90`}
+              <Button
+                variant="primary"
+                className="min-h-[44px] px-[14px] text-[13px]"
                 onClick={() => migrationFileRef.current?.click()}
                 disabled={!selectedPlatform || Boolean(busy)}
+                loading={busy === "migration-parse"}
                 type="button"
               >
-                {busy === "migration-parse" ? <Loader2 className="h-[15px] w-[15px] animate-spin" /> : <FileUp className="h-[15px] w-[15px]" />}
+                {busy !== "migration-parse" && <FileUp className="size-4" />}
                 解析并预检
-              </button>
+              </Button>
             </div>
-          </section>
+          </Card>
         </main>
 
         <aside className="space-y-[20px]">
-          <section className="rounded-md border border-border/22 bg-card/16 p-[14px]">
-            <button className="flex w-full items-center justify-between text-left" onClick={() => setWebdavExpanded((value) => !value)} type="button">
+          <Card className="bg-card/30 p-[14px] shadow-none">
+            <button className="flex min-h-[44px] w-full items-center justify-between rounded-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setWebdavExpanded((value) => !value)} type="button" aria-expanded={webdavExpanded}>
               <SectionTitle icon={Globe} title="WebDAV 连接" desc="用于第二远程副本和跨平台备份。" compact />
               {webdavExpanded ? <ChevronUp className="h-[16px] w-[16px] text-muted-foreground" /> : <ChevronDown className="h-[16px] w-[16px] text-muted-foreground" />}
             </button>
             {webdavExpanded && (
               <div className="mt-[12px] space-y-[10px]">
                 <Field label="服务器地址">
-                  <input value={webdavConfig.url} onChange={(event) => setWebdavConfig((prev) => ({ ...prev, url: event.target.value }))} placeholder="https://dav.example.com/dav/" className={inputClass} />
+                  <Input value={webdavConfig.url} onChange={(event) => setWebdavConfig((prev) => ({ ...prev, url: event.target.value }))} placeholder="https://dav.example.com/dav/" className="text-[13px]" />
                 </Field>
                 <Field label="用户名">
-                  <input value={webdavConfig.username} onChange={(event) => setWebdavConfig((prev) => ({ ...prev, username: event.target.value }))} placeholder="you@example.com" className={inputClass} />
+                  <Input value={webdavConfig.username} onChange={(event) => setWebdavConfig((prev) => ({ ...prev, username: event.target.value }))} placeholder="you@example.com" className="text-[13px]" />
                 </Field>
                 <Field label="密码 / 应用密钥">
-                  <input type="password" value={webdavConfig.password} onChange={(event) => setWebdavConfig((prev) => ({ ...prev, password: event.target.value }))} placeholder="应用专用密码" className={inputClass} />
+                  <Input type="password" value={webdavConfig.password} onChange={(event) => setWebdavConfig((prev) => ({ ...prev, password: event.target.value }))} placeholder="应用专用密码" className="text-[13px]" />
                 </Field>
                 <Field label="远程路径">
-                  <input value={webdavConfig.path} onChange={(event) => setWebdavConfig((prev) => ({ ...prev, path: event.target.value }))} placeholder="/monolith-backups" className={inputClass} />
+                  <Input value={webdavConfig.path} onChange={(event) => setWebdavConfig((prev) => ({ ...prev, path: event.target.value }))} placeholder="/monolith-backups" className="text-[13px]" />
                 </Field>
                 <div className="grid gap-[8px] sm:grid-cols-2 xl:grid-cols-1">
-                  <button className={`${buttonClass} border border-border/30 bg-background/25 text-foreground hover:bg-card/30`} onClick={testWebdavConfig} disabled={Boolean(busy)} type="button">
-                    {busy === "webdav-test" ? <Loader2 className="h-[15px] w-[15px] animate-spin" /> : <Shield className="h-[15px] w-[15px]" />}
+                  <Button variant="outline" className="min-h-[44px] text-[13px]" onClick={testWebdavConfig} disabled={Boolean(busy)} loading={busy === "webdav-test"} type="button">
+                    {busy !== "webdav-test" && <Shield className="size-4" />}
                     测试连接
-                  </button>
-                  <button className={`${buttonClass} bg-foreground text-background hover:opacity-90`} onClick={saveWebdavConfig} disabled={Boolean(busy)} type="button">
+                  </Button>
+                  <Button variant="primary" className="min-h-[44px] text-[13px]" onClick={saveWebdavConfig} disabled={Boolean(busy)} loading={busy === "webdav-save"} type="button">
                     保存配置
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
-          </section>
+          </Card>
 
-          <section className="rounded-md border border-border/22 bg-card/16 p-[14px]">
+          <Card className="bg-card/30 p-[14px] shadow-none">
             <SectionTitle icon={AlertTriangle} title="恢复守则" desc="恢复操作的防误触规则。" />
             <ul className="mt-[10px] space-y-[8px] text-[12px] leading-[1.6] text-muted-foreground">
               <li>合并模式会跳过已有 slug，适合迁移或追加。</li>
@@ -613,7 +628,7 @@ export function AdminBackup() {
               <li>设置项恢复会影响站点配置、SEO 和第三方注入。</li>
               <li>恢复完成后建议立即创建新的恢复点。</li>
             </ul>
-          </section>
+          </Card>
         </aside>
       </div>
 
@@ -656,11 +671,11 @@ function SectionTitle({ icon: Icon, title, desc, compact = false }: { icon: Reac
 
 function StatusCard({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <div className="rounded-md border border-border/22 bg-card/16 p-[12px]">
+    <Card className="bg-card/30 p-[12px] shadow-none">
       <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className="mt-[6px] font-mono text-[20px] font-semibold tracking-[-0.02em] text-foreground">{value}</p>
       <p className="mt-[4px] truncate text-[11px] text-muted-foreground">{detail}</p>
-    </div>
+    </Card>
   );
 }
 
@@ -685,17 +700,22 @@ function IconButton({ label, icon: Icon, onClick, busy = false, danger = false }
   danger?: boolean;
 }) {
   return (
-    <button
-      className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-foreground/20 ${
-        danger ? "text-muted-foreground hover:bg-red-500/10 hover:text-red-300" : "text-muted-foreground hover:bg-card/30 hover:text-foreground"
-      }`}
+    <Button
+      variant="ghost"
+      size="icon"
+      className={cn(
+        "min-h-[44px] min-w-[44px]",
+        danger
+          ? "text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300"
+          : "text-muted-foreground hover:text-foreground",
+      )}
       onClick={onClick}
       type="button"
       aria-label={label}
       title={label}
     >
-      {busy ? <Loader2 className="h-[15px] w-[15px] animate-spin" /> : <Icon className="h-[15px] w-[15px]" />}
-    </button>
+      {busy ? <Loader2 className="size-4 animate-spin" /> : <Icon className="size-4" />}
+    </Button>
   );
 }
 
@@ -722,23 +742,24 @@ function RestoreWizardDialog({
   const canRestore = wizard.mode !== "overwrite" || wizard.confirmText === "OVERWRITE";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/80 px-[12px] py-[12px] backdrop-blur-sm sm:items-center">
-      <div className="max-h-[92vh] w-full max-w-[880px] overflow-hidden rounded-md border border-border/35 bg-background shadow-2xl">
-        <div className="flex items-start justify-between border-b border-border/18 px-[16px] py-[14px]">
-          <div>
+    <Dialog open onOpenChange={(open) => { if (!open && busy !== "restore") onClose(); }}>
+      <DialogContent showCloseButton={false} className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-[880px]">
+        <DialogHeader className="flex-row items-start justify-between border-b border-border/18 px-[16px] py-[14px] text-left">
+          <div className="min-w-0">
             <p className="text-[11px] font-medium text-muted-foreground">RESTORE WIZARD</p>
-            <h3 className="mt-[3px] text-[18px] font-semibold tracking-[-0.02em] text-foreground">{wizard.source.title}</h3>
+            <DialogTitle className="mt-[3px] truncate text-[18px] tracking-[-0.02em]">{wizard.source.title}</DialogTitle>
+            <DialogDescription className="sr-only">备份预检与恢复向导</DialogDescription>
           </div>
-          <button className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground hover:bg-card/30 hover:text-foreground" onClick={onClose} type="button" aria-label="关闭恢复向导">
-            <X className="h-[16px] w-[16px]" />
-          </button>
-        </div>
+          <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] shrink-0 text-muted-foreground hover:text-foreground" onClick={onClose} disabled={busy === "restore"} type="button" aria-label="关闭恢复向导">
+            <X className="size-4" />
+          </Button>
+        </DialogHeader>
 
-        <div className="max-h-[calc(92vh-156px)] overflow-y-auto p-[16px]">
+        <div className="max-h-[calc(92vh-160px)] overflow-y-auto p-[16px]">
           {wizard.step === "done" ? (
-            <div className="rounded-md border border-emerald-500/25 bg-emerald-500/10 p-[16px]">
+            <div className="rounded-lg border border-emerald-600/30 bg-emerald-500/10 p-[16px] dark:border-emerald-500/25">
               <div className="flex gap-[10px]">
-                <CheckCircle2 className="mt-[2px] h-[18px] w-[18px] shrink-0 text-emerald-300" />
+                <CheckCircle2 className="mt-[2px] h-[18px] w-[18px] shrink-0 text-emerald-700 dark:text-emerald-300" />
                 <div>
                   <p className="text-[14px] font-medium text-foreground">恢复已完成</p>
                   <p className="mt-[4px] text-[12px] leading-[1.7] text-muted-foreground">建议检查文章列表、站点配置和 SEO 面板，然后创建一个新的恢复点。</p>
@@ -753,12 +774,12 @@ function RestoreWizardDialog({
                   <MiniStat label="标签" value={String(wizard.preview.summary.tagCount)} />
                   <MiniStat label="设置项" value={String(wizard.preview.summary.settingsCount)} />
                   <div className={`rounded-md border p-[10px] ${risk.className}`}>
-                    <p className="text-[11px] opacity-75">风险</p>
+                    <p className="text-[11px] opacity-80">风险</p>
                     <p className="mt-[4px] text-[16px] font-semibold">{risk.label}</p>
                   </div>
                 </div>
 
-                <div className="rounded-md border border-border/20 bg-card/16 p-[12px]">
+                <div className="rounded-lg border border-border/20 bg-card/30 p-[12px]">
                   <p className="mb-[10px] text-[13px] font-medium text-foreground">恢复差异</p>
                   <div className="grid gap-[8px] sm:grid-cols-3">
                     <DiffItem label="新增文章" value={wizard.preview.diff.willCreate} />
@@ -771,15 +792,15 @@ function RestoreWizardDialog({
                 </div>
 
                 {wizard.preview.warnings.length > 0 && (
-                  <div className="rounded-md border border-amber-500/25 bg-amber-500/10 p-[12px]">
-                    <p className="mb-[8px] text-[13px] font-medium text-amber-200">预检提醒</p>
-                    <ul className="space-y-[6px] text-[12px] leading-[1.6] text-amber-100/75">
+                  <div className="rounded-lg border border-amber-600/30 bg-amber-500/10 p-[12px] dark:border-amber-500/25">
+                    <p className="mb-[8px] text-[13px] font-medium text-amber-900 dark:text-amber-200">预检提醒</p>
+                    <ul className="space-y-[6px] text-[12px] leading-[1.6] text-amber-900/85 dark:text-amber-100/80">
                       {wizard.preview.warnings.map((warning) => <li key={warning}>{warning}</li>)}
                     </ul>
                   </div>
                 )}
 
-                <div className="rounded-md border border-border/20 bg-card/16">
+                <div className="rounded-lg border border-border/20 bg-card/30">
                   <div className="border-b border-border/14 px-[12px] py-[10px] text-[13px] font-medium text-foreground">样本文章</div>
                   <div className="max-h-[260px] overflow-y-auto">
                     {wizard.preview.sample.length === 0 ? (
@@ -788,7 +809,7 @@ function RestoreWizardDialog({
                       wizard.preview.sample.map((post) => (
                         <div key={`${post.slug}-${post.status}`} className="flex items-center justify-between gap-[12px] border-b border-border/10 px-[12px] py-[9px] last:border-b-0">
                           <div className="min-w-0">
-                            <p className="truncate text-[12px] text-foreground/78">{post.title}</p>
+                            <p className="truncate text-[12px] text-foreground/82">{post.title}</p>
                             <p className="mt-[2px] truncate font-mono text-[10px] text-muted-foreground">{post.slug}</p>
                           </div>
                           <span className="shrink-0 rounded-md border border-border/20 px-[7px] py-[3px] text-[10px] text-muted-foreground">{sampleStatusCopy(post.status)}</span>
@@ -800,17 +821,17 @@ function RestoreWizardDialog({
               </div>
 
               <aside className="space-y-[12px]">
-                <div className="rounded-md border border-border/20 bg-card/16 p-[12px]">
+                <div className="rounded-lg border border-border/20 bg-card/30 p-[12px]">
                   <p className="mb-[8px] text-[13px] font-medium text-foreground">恢复策略</p>
                   <label className="mb-[8px] block">
                     <span className="mb-[4px] block text-[11px] text-muted-foreground">导入模式</span>
-                    <select className={inputClass} value={wizard.mode} onChange={(event) => onModeChange(event.target.value as RestoreMode)} disabled={busy === "preview-refresh"}>
+                    <select className={selectClass} value={wizard.mode} onChange={(event) => onModeChange(event.target.value as RestoreMode)} disabled={busy === "preview-refresh"}>
                       <option value="merge">合并，跳过已有文章</option>
                       <option value="overwrite">覆盖，更新已有文章</option>
                     </select>
                   </label>
                   {wizard.preview.summary.settingsCount > 0 && (
-                    <label className="flex min-h-[44px] items-center gap-[8px] rounded-md border border-border/18 bg-background/20 px-[10px] text-[12px] text-foreground">
+                    <label className="flex min-h-[44px] items-center gap-[8px] rounded-md border border-border/18 bg-background/25 px-[10px] text-[12px] text-foreground">
                       <input type="checkbox" checked={wizard.includeSettings} onChange={(event) => onIncludeSettingsChange(event.target.checked)} />
                       恢复站点设置
                     </label>
@@ -818,9 +839,9 @@ function RestoreWizardDialog({
                 </div>
 
                 {wizard.mode === "overwrite" && (
-                  <div className="rounded-md border border-red-500/25 bg-red-500/10 p-[12px]">
-                    <p className="text-[12px] leading-[1.6] text-red-100/80">覆盖导入会更新已有文章。请输入 OVERWRITE 解锁最终操作。</p>
-                    <input className={`${inputClass} mt-[8px] border-red-500/30`} value={wizard.confirmText} onChange={(event) => onConfirmTextChange(event.target.value)} placeholder="OVERWRITE" />
+                  <div className="rounded-lg border border-red-600/30 bg-red-500/10 p-[12px] dark:border-red-500/25">
+                    <p className="text-[12px] leading-[1.6] text-red-800 dark:text-red-100/85">覆盖导入会更新已有文章。请输入 OVERWRITE 解锁最终操作。</p>
+                    <Input className="mt-[8px] border-red-600/35 dark:border-red-500/35" value={wizard.confirmText} onChange={(event) => onConfirmTextChange(event.target.value)} placeholder="OVERWRITE" aria-label="输入 OVERWRITE 确认覆盖" />
                   </div>
                 )}
               </aside>
@@ -828,30 +849,30 @@ function RestoreWizardDialog({
           )}
         </div>
 
-        <div className="flex flex-col gap-[8px] border-t border-border/18 px-[16px] py-[12px] sm:flex-row sm:justify-end">
-          <button className={`${buttonClass} border border-border/30 bg-background/25 text-foreground hover:bg-card/30`} onClick={onClose} type="button">
+        <DialogFooter className="border-t border-border/18 px-[16px] py-[12px]">
+          <Button variant="outline" className="min-h-[44px] px-[14px] text-[13px]" onClick={onClose} disabled={busy === "restore"} type="button">
             {wizard.step === "done" ? "关闭" : "取消"}
-          </button>
+          </Button>
           {wizard.step === "preview" && (
-            <button className={`${buttonClass} bg-foreground text-background hover:opacity-90`} onClick={() => onStepChange("confirm")} type="button">
+            <Button variant="primary" className="min-h-[44px] px-[14px] text-[13px]" onClick={() => onStepChange("confirm")} type="button">
               进入最终确认
-            </button>
+            </Button>
           )}
           {wizard.step === "confirm" && (
-            <button className={`${buttonClass} bg-foreground text-background hover:opacity-90`} onClick={onRestore} disabled={!canRestore || busy === "restore"} type="button">
-              {busy === "restore" ? <Loader2 className="h-[15px] w-[15px] animate-spin" /> : <Database className="h-[15px] w-[15px]" />}
+            <Button variant="primary" className="min-h-[44px] px-[14px] text-[13px]" onClick={onRestore} disabled={!canRestore} loading={busy === "restore"} type="button">
+              {busy !== "restore" && <Database className="size-4" />}
               确认恢复
-            </button>
+            </Button>
           )}
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-border/18 bg-background/20 p-[10px]">
+    <div className="rounded-md border border-border/18 bg-background/25 p-[10px]">
       <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className="mt-[4px] font-mono text-[17px] font-semibold tracking-[-0.02em] text-foreground">{value}</p>
     </div>
@@ -860,7 +881,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
 
 function DiffItem({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-md bg-background/20 px-[10px] py-[8px]">
+    <div className="rounded-md bg-background/25 px-[10px] py-[8px]">
       <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className="mt-[3px] font-mono text-[16px] font-semibold text-foreground">{value}</p>
     </div>
@@ -874,24 +895,28 @@ function ConfirmDeleteDialog({ backup, busy, onCancel, onConfirm }: {
   onConfirm: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/80 px-[12px] py-[12px] backdrop-blur-sm sm:items-center">
-      <div className="w-full max-w-[440px] rounded-md border border-border/35 bg-background p-[16px] shadow-2xl">
-        <div className="flex gap-[10px]">
-          <AlertTriangle className="mt-[2px] h-[18px] w-[18px] shrink-0 text-red-300" />
-          <div>
-            <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-foreground">删除远程备份</h3>
-            <p className="mt-[6px] text-[12px] leading-[1.7] text-muted-foreground">将删除 R2 中的备份文件，操作不可撤销。</p>
-            <p className="mt-[8px] break-all rounded-md border border-border/18 bg-card/18 p-[8px] font-mono text-[11px] text-muted-foreground">{backup.name}</p>
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
+      <DialogContent showCloseButton={false} className="p-[18px] sm:max-w-[440px]">
+        <DialogHeader className="text-left">
+          <div className="flex gap-[10px]">
+            <AlertTriangle className="mt-[2px] h-[18px] w-[18px] shrink-0 text-red-700 dark:text-red-400" />
+            <div className="min-w-0">
+              <DialogTitle className="text-[16px] tracking-[-0.02em]">删除远程备份</DialogTitle>
+              <DialogDescription className="mt-[6px] text-[12px] leading-[1.7]">
+                将删除 R2 中的备份文件，操作不可撤销。
+              </DialogDescription>
+              <p className="mt-[8px] break-all rounded-md border border-border/18 bg-card/30 p-[8px] font-mono text-[11px] text-muted-foreground">{backup.name}</p>
+            </div>
           </div>
-        </div>
-        <div className="mt-[16px] flex flex-col gap-[8px] sm:flex-row sm:justify-end">
-          <button className={`${buttonClass} border border-border/30 bg-background/25 text-foreground hover:bg-card/30`} onClick={onCancel} type="button">取消</button>
-          <button className={`${buttonClass} bg-red-500/14 text-red-100 hover:bg-red-500/20`} onClick={onConfirm} disabled={busy} type="button">
-            {busy ? <Loader2 className="h-[15px] w-[15px] animate-spin" /> : <Trash2 className="h-[15px] w-[15px]" />}
+        </DialogHeader>
+        <DialogFooter className="mt-[4px]">
+          <Button variant="outline" className="min-h-[44px] px-[14px] text-[13px]" onClick={onCancel} disabled={busy} type="button">取消</Button>
+          <Button variant="destructive" className="min-h-[44px] px-[14px] text-[13px]" onClick={onConfirm} loading={busy} type="button">
+            {!busy && <Trash2 className="size-4" />}
             删除备份
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

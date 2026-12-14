@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { login, checkAuth, fetchPublicSettings } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 type TurnstileRenderOptions = {
   sitekey: string;
@@ -135,7 +138,7 @@ export function AdminLogin() {
 
   return (
     <div className="flex flex-1 items-center justify-center px-[16px] py-[64px] sm:py-[80px]">
-      <div className="w-full max-w-[280px] rounded-md border border-border/30 bg-background/35 p-[24px] sm:max-w-[360px] sm:p-[32px]">
+      <Card className="w-full max-w-[320px] bg-card/85 p-[24px] sm:max-w-[360px] sm:p-[32px]">
         <div className="mb-[24px] text-center">
           <img src="/monolith-logo.svg" alt="" aria-hidden="true" className="mx-auto mb-[16px] h-[48px] w-[48px] object-contain" />
           <h1 className="text-[20px] font-semibold tracking-[-0.01em]">管理后台</h1>
@@ -153,7 +156,7 @@ export function AdminLogin() {
             tabIndex={-1}
             aria-hidden="true"
           />
-          <input
+          <Input
             id="admin-login-password"
             name="password"
             type="password"
@@ -163,7 +166,7 @@ export function AdminLogin() {
             autoComplete="current-password"
             aria-label="管理员密码"
             autoFocus
-            className="h-[44px] w-full min-w-0 rounded-md border border-border/60 bg-background/50 px-[12px] pr-[48px] text-[14px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/30"
+            className="h-[44px] pr-[48px] text-[14px]"
           />
           {turnstileRequired && (
             <div className="mx-[-8px] flex min-h-[65px] items-center justify-center" aria-label="人机验证">
@@ -173,16 +176,18 @@ export function AdminLogin() {
           {turnstileRequired && widgetError && (
             <p className="text-[12px] text-muted-foreground">人机验证组件加载失败，请检查网络后刷新重试。</p>
           )}
-          {error && <p className="text-[13px] text-destructive">{error}</p>}
-          <button
+          {error && <p className="text-[13px] text-red-700 dark:text-red-400">{error}</p>}
+          <Button
             type="submit"
-            disabled={loading || !password || (turnstileRequired && !turnstileToken)}
-            className="h-[44px] w-full rounded-md bg-foreground text-[14px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+            variant="primary"
+            loading={loading}
+            disabled={!password || (turnstileRequired && !turnstileToken)}
+            className="h-[44px] w-full text-[14px]"
           >
             {loading ? "登录中..." : "登录"}
-          </button>
+          </Button>
         </form>
-      </div>
+      </Card>
     </div>
   );
 }

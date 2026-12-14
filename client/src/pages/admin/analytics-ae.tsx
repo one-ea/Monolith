@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import type { AEAnalyticsData } from "@/lib/api";
 import { getToken } from "@/lib/api";
 import { Activity, AlertTriangle, CalendarClock, CheckCircle2, Clock, ExternalLink, Gauge, Globe, Hourglass, Languages, LogIn, LogOut, Monitor, MonitorSmartphone, Repeat, Save, Shield, TrendingDown, TrendingUp, UserPlus, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
 
 function formatDuration(ms: number): string {
   if (!ms || ms <= 0) return "-";
@@ -81,15 +83,17 @@ export function AnalyticsAEConfigCard() {
         AE 采集配置
         <span className="ml-auto flex items-center gap-[10px]">
           {message && <span className="text-[11px] font-normal text-muted-foreground">{message}</span>}
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
+            loading={saving}
             onClick={save}
-            disabled={saving}
-            className="inline-flex min-h-[32px] items-center gap-[6px] rounded-md bg-foreground px-[10px] text-[12px] font-medium text-background disabled:opacity-50"
+            className="min-h-[34px] px-[12px] text-[12px]"
           >
-            <Save className="h-[12px] w-[12px]" />
+            {!saving && <Save className="size-3.5" />}
             {saving ? "保存中..." : "保存"}
-          </button>
+          </Button>
         </span>
       </div>
 
@@ -112,7 +116,7 @@ export function AnalyticsAEConfigCard() {
       </div>
 
       {credentialsMissing && (
-        <div className="mb-[14px] flex gap-[8px] rounded-md border border-amber-500/20 bg-amber-500/5 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-400/80">
+        <div className="mb-[14px] flex gap-[8px] rounded-md border border-amber-600/30 bg-amber-500/8 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-300">
           <AlertTriangle className="mt-[1px] h-[13px] w-[13px] shrink-0" />
           <span>AE 查询凭据未配置时，下方高级维度无法展示（采集不受影响）。出于安全红线，查询令牌只通过 Workers secret 注入，控制台不保存任何密钥明文。</span>
         </div>
@@ -123,23 +127,25 @@ export function AnalyticsAEConfigCard() {
           <div className="text-[12px] font-medium text-foreground/85">访客统计采集</div>
           <div className="mt-[2px] text-[11px] text-muted-foreground">{tracking ? "开启状态，/api/track 正常上报 AE" : "已关闭，/api/track 静默返回 204"}</div>
         </div>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => setTracking((prev) => !prev)}
-          className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
+          className="min-h-[36px] px-[12px] text-[12px]"
         >
           {tracking ? "关闭" : "开启"}
-        </button>
+        </Button>
       </div>
 
       <div className="mt-[12px]">
         <label className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground">采集站点白名单</label>
-        <textarea
+        <Textarea
           value={whitelist}
           onChange={(e) => setWhitelist(e.target.value)}
           placeholder={"example.com\nblog.example.org"}
           rows={3}
-          className="settings-input min-h-[88px] resize-y py-[10px] font-mono text-[12px] leading-[1.6]"
+          className="min-h-[88px] [field-sizing:fixed] resize-y font-mono text-[12px] leading-[1.6]"
         />
         <p className="mt-[6px] text-[11px] leading-[1.55] text-muted-foreground">每行一个域名，主域自动匹配子域；留空时回退部署变量 ANALYTICS_WEBSITE_WHITELIST，两者皆空则放行所有站点。</p>
       </div>

@@ -32,6 +32,8 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { Textarea } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { AnalyticsAEAdvancedView, AnalyticsAEConfigCard } from "./analytics-ae";
 
 type AEStatus = "loading" | "ready" | "unavailable" | "error";
@@ -433,7 +435,7 @@ function ReportSection({ report }: { report: AnalyticsData["derived"]["report"] 
             {report.nextActions.length > 0 ? report.nextActions.map((item) => <span key={item}>{item}</span>) : <span>暂无明确动作</span>}
           </div>
         </div>
-        <textarea readOnly value={report.markdown} aria-label="运营周报 Markdown" />
+        <Textarea readOnly value={report.markdown} aria-label="运营周报 Markdown" className="min-h-[180px] [field-sizing:fixed] font-mono text-[12px] leading-[1.6]" />
       </div>
     </section>
   );
@@ -557,19 +559,18 @@ export function AdminAnalytics() {
             </h1>
             <p className="mt-[4px] text-[13px] text-muted-foreground">从流量、内容和受众结构里提取下一步动作。</p>
           </div>
-          <div className="flex min-h-[44px] items-center gap-[4px] rounded-md border border-border/50 bg-foreground/[0.03] p-[4px]">
-            {[7, 14, 30].map((d) => (
-              <button
-                key={d}
-                onClick={() => setDays(d)}
-                className={`min-h-[36px] rounded-md px-[12px] text-[12px] transition-colors ${
-                  days === d ? "bg-foreground text-background" : "text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
-                }`}
-              >
-                {d}天
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            aria-label="统计时间范围"
+            size="md"
+            value={String(days)}
+            onValueChange={(value) => setDays(Number(value))}
+            className="w-auto min-w-[204px]"
+            items={[
+              { value: "7", label: "7天" },
+              { value: "14", label: "14天" },
+              { value: "30", label: "30天" },
+            ]}
+          />
         </div>
 
         <AnalyticsSourceStrip status={aeStatus} error={aeError} />

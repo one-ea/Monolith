@@ -3,6 +3,9 @@ import { Link } from "wouter";
 import { fetchAdminPosts, deletePost, batchOperatePosts, fetchViewStats, type Post, type ViewStats } from "@/lib/api";
 import { Plus, Edit, Trash2, Eye, FileText, Clock, Search, ExternalLink, Globe, CheckSquare, Square, EyeOff, TrendingUp, ArrowRight, BarChart3 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
 import { isValidSlug } from "@/lib/slug";
@@ -157,7 +160,7 @@ export function AdminDashboard() {
     <div className="mx-auto w-full max-w-[1100px] px-[16px] py-[18px] sm:px-[20px] sm:py-[28px]">
 
       {/* ═══════════ 顶栏：标题 + 操作 ═══════════ */}
-      <div className="mb-[18px] rounded-md border border-border/18 bg-card/[0.16] p-[16px] shadow-[0_18px_60px_oklch(0_0_0_/_10%)] sm:p-[18px]">
+      <Card className="mb-[18px] bg-card/35 p-[16px] shadow-[0_18px_60px_oklch(0_0_0_/_10%)] sm:p-[18px]">
         <div className="flex flex-col gap-[16px] lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-[12px] text-muted-foreground">今日工作台</p>
@@ -193,12 +196,12 @@ export function AdminDashboard() {
                 <ArrowRight className="h-[12px] w-[12px] shrink-0 text-muted-foreground/40 transition-transform group-hover:translate-x-[2px] group-hover:text-foreground/70" />
               </Link>
             )}
-            <Link href="/admin/editor" className="inline-flex min-h-[44px] items-center justify-center gap-[6px] rounded-md bg-foreground px-[16px] text-[13px] font-medium text-background transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]">
+            <Link href="/admin/editor" className="inline-flex min-h-[44px] items-center justify-center gap-[6px] rounded-lg bg-primary px-[16px] text-[13px] font-medium text-primary-foreground transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]">
               <Plus className="h-[14px] w-[14px]" />写文章
             </Link>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* ═══════════ 数据概览行 ═══════════ */}
       <div className="mb-[18px] grid grid-cols-2 gap-[8px] sm:grid-cols-4 sm:gap-[10px]">
@@ -207,8 +210,8 @@ export function AdminDashboard() {
           { key: "published" as FilterType, label: "已发布", value: publishedCount, icon: Eye },
           { key: "draft" as FilterType, label: "草稿", value: draftCount, icon: Clock },
         ] as const).map((stat) => (
-          <button key={stat.key} onClick={() => { setFilter(stat.key); setSelectedTag(""); }}
-            className={`min-h-[88px] rounded-md border p-[12px] text-left transition-all hover:-translate-y-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-[14px] ${filter === stat.key && !selectedTag ? "border-foreground/22 bg-foreground/[0.04]" : "border-border/15 bg-background/20 hover:border-border/30 hover:bg-card/12"}`}
+          <button key={stat.key} type="button" onClick={() => { setFilter(stat.key); setSelectedTag(""); }}
+            className={`min-h-[88px] rounded-xl border p-[12px] text-left transition-all hover:-translate-y-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-[14px] ${filter === stat.key && !selectedTag ? "border-foreground/25 bg-card/55" : "border-border/20 bg-card/20 hover:border-border/35 hover:bg-card/35"}`}
           >
             <div className="flex items-center justify-between mb-[6px]">
               <span className="text-[10px] font-medium tracking-normal text-muted-foreground sm:text-[11px]">{stat.label}</span>
@@ -217,23 +220,25 @@ export function AdminDashboard() {
             <p className="font-mono text-[22px] font-semibold leading-none tracking-[-0.02em] sm:text-[26px]">{stat.value}</p>
           </button>
         ))}
-        <div className="min-h-[88px] rounded-md border border-border/15 bg-background/20 p-[12px] text-left sm:p-[14px]">
+        <Card className="min-h-[88px] bg-card/20 p-[12px] text-left shadow-none sm:p-[14px]">
           <div className="flex items-center justify-between mb-[6px]">
             <span className="text-[10px] font-medium tracking-normal text-muted-foreground sm:text-[11px]">浏览量</span>
-            <TrendingUp className="h-[12px] w-[12px] text-muted-foreground/25" />
+            <TrendingUp className="h-[12px] w-[12px] text-muted-foreground/35" />
           </div>
           <p className="font-mono text-[22px] font-semibold leading-none tracking-[-0.02em] sm:text-[26px]">{viewStats?.totalViews?.toLocaleString() ?? "—"}</p>
-        </div>
+        </Card>
       </div>
 
       {/* ═══════════ 搜索框 ═══════════ */}
       <div className="mb-[16px]">
         <div className="relative">
-          <Search className="absolute left-[12px] top-1/2 -translate-y-1/2 h-[14px] w-[14px] text-muted-foreground/25" />
-          <input
-            value={search} onChange={(e) => setSearch(e.target.value)}
+          <Search className="pointer-events-none absolute left-[12px] top-1/2 -translate-y-1/2 h-[14px] w-[14px] text-muted-foreground/50" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             placeholder="搜索标题、Slug 或标签..."
-            className="h-[36px] w-full rounded-md border border-border/20 bg-background/35 pl-[36px] pr-[14px] text-[13px] text-foreground outline-none transition-all placeholder:text-muted-foreground focus:border-foreground/25 focus:bg-background/55"
+            aria-label="搜索文章标题、Slug 或标签"
+            className="h-[40px] pl-[36px] pr-[14px] text-[13px] sm:h-[36px]"
           />
         </div>
       </div>
@@ -253,47 +258,47 @@ export function AdminDashboard() {
 
           {/* 批量操作工具栏 */}
           {filteredPosts.length > 0 && (
-            <div className={`mb-[10px] flex min-h-[40px] flex-wrap items-center justify-between gap-[8px] rounded-md border border-border/15 bg-background/25 px-[14px] py-[4px] transition-all shrink-0 ${selectedSlugs.size > 0 ? "border-foreground/20 bg-foreground/[0.03]" : ""}`}>
+            <div className={`mb-[10px] flex min-h-[40px] flex-wrap items-center justify-between gap-[8px] rounded-lg border border-border/20 bg-card/20 px-[14px] py-[4px] transition-all shrink-0 ${selectedSlugs.size > 0 ? "border-foreground/25 bg-card/40" : ""}`}>
               <div className="flex items-center gap-[10px]">
-                <button onClick={toggleSelectAll} className="flex min-h-[32px] items-center gap-[6px] rounded-md text-muted-foreground transition-colors hover:text-foreground/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  {selectedSlugs.size === filteredPosts.length ? <CheckSquare className="h-[14px] w-[14px] text-foreground/75" /> : <Square className="h-[14px] w-[14px]" />}
+                <Button type="button" variant="ghost" size="sm" onClick={toggleSelectAll} className="min-h-[32px] px-[6px] text-muted-foreground hover:text-foreground">
+                  {selectedSlugs.size === filteredPosts.length ? <CheckSquare className="size-3.5 text-foreground/80" /> : <Square className="size-3.5" />}
                   <span className="text-[12px]">{selectedSlugs.size > 0 ? `已选 ${selectedSlugs.size} 项` : "全选"}</span>
-                </button>
+                </Button>
               </div>
-              
+
               {selectedSlugs.size > 0 && (
                 <div className="flex items-center gap-[6px] animate-fade-in">
-                  <button onClick={() => handleBatchOperate("publish")} disabled={batchOperating} className="flex h-[28px] items-center gap-[4px] rounded-md border border-border/20 px-[10px] text-[11px] text-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50">
-                    <Eye className="h-[11px] w-[11px]" /> 发布
-                  </button>
-                  <button onClick={() => handleBatchOperate("unpublish")} disabled={batchOperating} className="flex h-[28px] items-center gap-[4px] rounded-md border border-border/20 px-[10px] text-[11px] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50">
-                    <EyeOff className="h-[11px] w-[11px]" /> 撤回
-                  </button>
-                  <button onClick={() => handleBatchOperate("delete")} disabled={batchOperating} className="flex h-[28px] items-center gap-[4px] rounded-md border border-red-500/30 px-[10px] text-[11px] text-red-400 transition-colors hover:bg-red-400/10 disabled:opacity-50">
-                    <Trash2 className="h-[11px] w-[11px]" /> 删除
-                  </button>
+                  <Button type="button" variant="outline" size="xs" onClick={() => handleBatchOperate("publish")} disabled={batchOperating} className="h-[28px] px-[10px] text-[11px]">
+                    <Eye className="size-3" /> 发布
+                  </Button>
+                  <Button type="button" variant="outline" size="xs" onClick={() => handleBatchOperate("unpublish")} disabled={batchOperating} className="h-[28px] px-[10px] text-[11px]">
+                    <EyeOff className="size-3" /> 撤回
+                  </Button>
+                  <Button type="button" variant="destructive" size="xs" onClick={() => handleBatchOperate("delete")} disabled={batchOperating} className="h-[28px] px-[10px] text-[11px]">
+                    <Trash2 className="size-3" /> 删除
+                  </Button>
                 </div>
               )}
             </div>
           )}
 
           {loading ? (
-            <div className="space-y-[6px] shrink-0">{[1, 2, 3].map((i) => <div key={i} className="h-[72px] animate-pulse rounded-lg border border-border/10 bg-card/5" />)}</div>
+            <div className="space-y-[6px] shrink-0">{[1, 2, 3].map((i) => <div key={i} className="h-[72px] animate-pulse rounded-xl border border-border/10 bg-card/5" />)}</div>
           ) : filteredPosts.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border/20 py-[52px] text-center shrink-0">
-              <FileText className="mx-auto mb-[12px] h-[24px] w-[24px] text-muted-foreground/10" />
+            <Card variant="outline" className="shrink-0 border-dashed py-[52px] text-center">
+              <FileText className="mx-auto mb-[12px] h-[24px] w-[24px] text-muted-foreground/20" />
               <p className="text-[13px] text-muted-foreground mb-[12px]">
                 {search || selectedTag ? "没有符合条件的文章" : "暂无文章"}
               </p>
               {!search && !selectedTag && (
-                <Link href="/admin/editor" className="inline-flex items-center gap-[4px] h-[30px] px-[12px] rounded-md bg-foreground/8 text-[12px] text-foreground/70 hover:bg-foreground/15 transition-all">
+                <Link href="/admin/editor" className="inline-flex items-center gap-[4px] h-[34px] px-[12px] rounded-md bg-foreground/8 text-[12px] text-foreground/80 hover:bg-foreground/15 transition-all">
                   写第一篇 <ArrowRight className="h-[11px] w-[11px]" />
                 </Link>
               )}
-            </div>
+            </Card>
           ) : (
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-[4px] -mr-[4px] scrollbar-thin">
-              <div className="overflow-hidden rounded-md border border-border/12 bg-background/18">
+              <Card className="overflow-hidden bg-card/20 shadow-none">
                 <div className="hidden h-[32px] items-center border-b border-border/8 bg-foreground/[0.02] px-[14px] text-[11px] text-muted-foreground sm:grid sm:grid-cols-[44px_1fr_96px_112px]">
                   <span />
                   <span>文章</span>
@@ -301,12 +306,12 @@ export function AdminDashboard() {
                   <span className="text-right">操作</span>
                 </div>
               {filteredPosts.map((post) => (
-                <div key={post.slug} className={`group relative flex min-h-[64px] items-center gap-[12px] border-b border-border/8 px-[12px] py-[10px] transition-all last:border-b-0 sm:px-[14px] ${selectedSlugs.has(post.slug) ? "bg-foreground/[0.035]" : "hover:bg-card/16"}`}>
-                  
+                <div key={post.slug} className={`group relative flex min-h-[64px] items-center gap-[12px] border-b border-border/8 px-[12px] py-[10px] transition-all last:border-b-0 sm:px-[14px] ${selectedSlugs.has(post.slug) ? "bg-foreground/[0.035]" : "hover:bg-card/25"}`}>
+
                   {/* 复选框 */}
-                  <button onClick={() => toggleSelect(post.slug)} className={`flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${selectedSlugs.has(post.slug) ? "text-foreground/75" : "text-muted-foreground group-hover:text-muted-foreground"}`} aria-label={`选择 ${post.title}`}>
-                    {selectedSlugs.has(post.slug) ? <CheckSquare className="h-[14px] w-[14px]" /> : <Square className="h-[14px] w-[14px]" />}
-                  </button>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => toggleSelect(post.slug)} className={`h-[36px] w-[36px] shrink-0 ${selectedSlugs.has(post.slug) ? "text-foreground/80" : "text-muted-foreground"}`} aria-label={`选择 ${post.title}`}>
+                    {selectedSlugs.has(post.slug) ? <CheckSquare className="size-3.5" /> : <Square className="size-3.5" />}
+                  </Button>
 
                   {/* 状态指示点 */}
                   <div className={`h-[6px] w-[6px] rounded-full shrink-0 ${post.published ? "bg-foreground/55" : "bg-muted-foreground/30"}`} />
@@ -323,21 +328,21 @@ export function AdminDashboard() {
                     </div>
                   </div>
 
-                  {/* 操作按钮 — hover 显现 */}
-                  <div className="flex shrink-0 items-center gap-[2px] opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
-                    <a href={`/posts/${post.slug}`} target="_blank" title="预览" aria-label={`预览 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-foreground/[0.06] hover:text-foreground/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  {/* 操作按钮 — hover/focus 显现 */}
+                  <div className="flex shrink-0 items-center gap-[2px] opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                    <a href={`/posts/${post.slug}`} target="_blank" rel="noopener noreferrer" title="预览" aria-label={`预览 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-foreground/[0.06] hover:text-foreground/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                       <ExternalLink className="h-[12px] w-[12px]" />
                     </a>
                     <Link href={`/admin/editor/${post.slug}`} title="编辑" aria-label={`编辑 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-amber-500/10 hover:text-amber-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:bg-amber-400/10 dark:hover:text-amber-300">
                       <Edit className="h-[12px] w-[12px]" />
                     </Link>
-                    <button onClick={() => handleDelete(post.slug, post.title)} disabled={deleting === post.slug} title="删除" aria-label={`删除 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-red-500/10 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-30 dark:hover:bg-red-400/10 dark:hover:text-red-300">
-                      <Trash2 className={`h-[12px] w-[12px] ${deleting === post.slug ? "animate-pulse" : ""}`} />
-                    </button>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => handleDelete(post.slug, post.title)} disabled={deleting === post.slug} title="删除" aria-label={`删除 ${post.title}`} className="h-[36px] w-[36px] text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:bg-red-400/10 dark:hover:text-red-300">
+                      <Trash2 className={`size-3.5 ${deleting === post.slug ? "animate-pulse" : ""}`} />
+                    </Button>
                   </div>
                 </div>
               ))}
-              </div>
+              </Card>
             </div>
           )}
         </div>

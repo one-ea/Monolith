@@ -9,6 +9,9 @@ import {
   ExternalLink, Reply,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/input";
 import { useSiteSettings } from "@/lib/site-settings";
 import { removeCommentThread } from "@/lib/comments-state";
 import { formatSiteDate } from "@/lib/date-format";
@@ -106,7 +109,7 @@ export function AdminComments() {
   const commentsById = new Map(comments.map((c) => [c.id, c] as const));
 
   return (
-    <div className="mx-auto w-full max-w-[960px] py-[32px]">
+    <div className="mx-auto w-full max-w-[960px] px-[16px] py-[28px] sm:px-[20px] sm:py-[32px]">
       {/* ─── 顶栏 ─── */}
       <div className="mb-[24px] flex items-center justify-between">
         <div>
@@ -116,7 +119,7 @@ export function AdminComments() {
       </div>
 
       {error && (
-        <div className="mb-[16px] rounded-lg border border-red-500/20 bg-red-500/10 px-[14px] py-[10px] text-[12px] text-red-400">
+        <div className="mb-[16px] rounded-lg border border-red-600/25 bg-red-500/10 px-[14px] py-[10px] text-[12px] text-red-700 dark:border-red-500/20 dark:text-red-400">
           {error}
         </div>
       )}
@@ -124,11 +127,12 @@ export function AdminComments() {
       {/* ─── 统计卡片 ─── */}
       <div className="mb-[20px] grid grid-cols-3 gap-[10px]">
         <button
+          type="button"
           onClick={() => setFilter("all")}
-          className={`rounded-md border p-[16px] text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${filter === "all" ? "border-foreground/20 bg-card/30" : "border-border/25 bg-card/10 hover:bg-card/20"}`}
+          className={`rounded-xl border p-[14px] text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-[16px] ${filter === "all" ? "border-foreground/25 bg-card/55" : "border-border/25 bg-card/20 hover:bg-card/35"}`}
         >
           <div className="flex items-center gap-[8px]">
-            <div className="flex h-[32px] w-[32px] items-center justify-center rounded-md bg-foreground/[0.06]">
+            <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-foreground/[0.06]">
               <MessageCircle className="h-[14px] w-[14px] text-foreground/62" />
             </div>
             <div>
@@ -138,12 +142,13 @@ export function AdminComments() {
           </div>
         </button>
         <button
+          type="button"
           onClick={() => setFilter("pending")}
-          className={`rounded-md border p-[16px] text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${filter === "pending" ? "border-foreground/20 bg-card/30" : "border-border/25 bg-card/10 hover:bg-card/20"}`}
+          className={`rounded-xl border p-[14px] text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-[16px] ${filter === "pending" ? "border-foreground/25 bg-card/55" : "border-border/25 bg-card/20 hover:bg-card/35"}`}
         >
           <div className="flex items-center gap-[8px]">
-            <div className="flex h-[32px] w-[32px] items-center justify-center rounded-md bg-amber-500/10">
-              <Clock className="h-[14px] w-[14px] text-amber-400" />
+            <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-amber-500/10">
+              <Clock className="h-[14px] w-[14px] text-amber-700 dark:text-amber-400" />
             </div>
             <div>
               <p className="text-[20px] font-semibold leading-none">{pendingCount}</p>
@@ -152,12 +157,13 @@ export function AdminComments() {
           </div>
         </button>
         <button
+          type="button"
           onClick={() => setFilter("approved")}
-          className={`rounded-md border p-[16px] text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${filter === "approved" ? "border-foreground/20 bg-card/30" : "border-border/25 bg-card/10 hover:bg-card/20"}`}
+          className={`rounded-xl border p-[14px] text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-[16px] ${filter === "approved" ? "border-foreground/25 bg-card/55" : "border-border/25 bg-card/20 hover:bg-card/35"}`}
         >
           <div className="flex items-center gap-[8px]">
-            <div className="flex h-[32px] w-[32px] items-center justify-center rounded-md bg-emerald-500/10">
-              <CheckCircle2 className="h-[14px] w-[14px] text-emerald-400" />
+            <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-emerald-500/10">
+              <CheckCircle2 className="h-[14px] w-[14px] text-emerald-700 dark:text-emerald-400" />
             </div>
             <div>
               <p className="text-[20px] font-semibold leading-none">{approvedCount}</p>
@@ -178,35 +184,35 @@ export function AdminComments() {
       {loading ? (
         <div className="space-y-[6px]">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-[80px] animate-pulse rounded-lg bg-card/15" />
+            <div key={i} className="h-[80px] animate-pulse rounded-xl bg-card/15" />
           ))}
         </div>
       ) : filteredComments.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/25 py-[48px] text-center">
+        <Card variant="outline" className="border-dashed py-[48px] text-center">
           <MessageCircle className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
           <p className="text-[13px] text-muted-foreground">
             {filter === "pending" ? "没有待审核的评论" : filter === "approved" ? "没有已通过的评论" : "还没有评论"}
           </p>
-        </div>
+        </Card>
       ) : (
-        <div className="rounded-lg border border-border/25 overflow-hidden">
+        <Card className="overflow-hidden bg-card/20 shadow-none">
           {filteredComments.map((comment, i) => (
             <div
               key={comment.id}
-              className={`group px-[18px] py-[14px] ${i < filteredComments.length - 1 ? "border-b border-border/12" : ""} hover:bg-card/15 transition-colors`}
+              className={`group px-[16px] py-[14px] sm:px-[18px] ${i < filteredComments.length - 1 ? "border-b border-border/12" : ""} hover:bg-card/20 transition-colors`}
             >
               <div className="flex items-start gap-[12px]">
                 {/* 状态指示 */}
-                <div className={`mt-[4px] h-[8px] w-[8px] rounded-full shrink-0 ${comment.approved ? "bg-emerald-400/60" : "bg-amber-400/60 animate-pulse"}`} />
+                <div className={`mt-[4px] h-[8px] w-[8px] rounded-full shrink-0 ${comment.approved ? "bg-emerald-600/70 dark:bg-emerald-400/70" : "bg-amber-600/75 dark:bg-amber-400/75 animate-pulse"}`} />
 
                 <div className="flex-1 min-w-0">
                   {/* 头部信息 */}
-                  <div className="flex items-center gap-[8px] mb-[4px]">
+                  <div className="flex flex-wrap items-center gap-[8px] mb-[4px]">
                     <span className="text-[13px] font-medium text-foreground">{comment.authorName}</span>
                     {comment.isAdmin && (
-                      <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary/15 px-[7px] py-[1px] text-[10px] font-semibold text-primary">
+                      <Badge variant="outline" className="h-[18px] border-primary/40 bg-primary/12 px-[7px] text-[10px] font-semibold text-primary">
                         博主
-                      </span>
+                      </Badge>
                     )}
                     <ReplyContext parentId={comment.parentId} commentsById={commentsById} />
                     {comment.authorEmail && (
@@ -214,10 +220,10 @@ export function AdminComments() {
                     )}
                     <Badge
                       variant="outline"
-                      className={`h-[16px] rounded-[3px] px-[5px] text-[9px] font-normal ${
+                      className={`h-[18px] rounded-[4px] px-[6px] text-[10px] font-normal ${
                         comment.approved
-                          ? "text-emerald-400/70 border-emerald-400/20"
-                          : "text-amber-400/70 border-amber-400/20"
+                          ? "border-emerald-600/30 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-400"
+                          : "border-amber-600/30 text-amber-800 dark:border-amber-400/25 dark:text-amber-300"
                       }`}
                     >
                       {comment.approved ? "已通过" : "待审核"}
@@ -231,12 +237,27 @@ export function AdminComments() {
 
                   {replyingTo === comment.id && (
                     <div className="mb-[8px] flex gap-[6px]">
-                      <textarea value={replyContent} onChange={(e) => setReplyContent(e.target.value)} placeholder="以博主身份回复（直接公开）" aria-label="回复内容" maxLength={2000} className="min-h-[72px] flex-1 rounded-md border border-border/30 bg-background/50 px-[10px] py-[8px] text-[13px]" />
-                      <button onClick={() => handleReply(comment)} disabled={!replyContent.trim() || processing === comment.id} className="min-h-[44px] self-end rounded-md bg-foreground px-[10px] py-[7px] text-[12px] text-background disabled:opacity-40 sm:min-h-[36px]">发送</button>
+                      <Textarea
+                        value={replyContent}
+                        onChange={(e) => setReplyContent(e.target.value)}
+                        placeholder="以博主身份回复（直接公开）"
+                        aria-label="回复内容"
+                        maxLength={2000}
+                        className="min-h-[72px] flex-1 text-[13px]"
+                      />
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() => handleReply(comment)}
+                        disabled={!replyContent.trim() || processing === comment.id}
+                        className="min-h-[44px] self-end px-[12px] text-[12px] sm:min-h-[36px]"
+                      >
+                        发送
+                      </Button>
                     </div>
                   )}
                   {/* 底部：文章链接 + 时间 */}
-                  <div className="flex items-center gap-[8px] text-[11px] text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-[8px] text-[11px] text-muted-foreground">
                     <Link
                       href={`/posts/${comment.postSlug}`}
                       className="inline-flex items-center gap-[3px] hover:text-foreground/75 transition-colors"
@@ -252,35 +273,49 @@ export function AdminComments() {
                 {/* 操作按钮：触屏常驻；仅在支持 hover 的指针上隐藏到悬停/聚焦时 */}
                 <div className="flex items-center gap-[4px] shrink-0 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
                   {comment.approved && (
-                    <button onClick={() => { setReplyingTo(replyingTo === comment.id ? null : comment.id); setReplyContent(""); }} title="回复" aria-label="回复" className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground hover:text-foreground sm:h-[36px] sm:w-[36px]">
-                      <Reply className="h-[14px] w-[14px]" />
-                    </button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => { setReplyingTo(replyingTo === comment.id ? null : comment.id); setReplyContent(""); }}
+                      title="回复"
+                      aria-label="回复"
+                      className="h-[44px] w-[44px] text-muted-foreground hover:text-foreground sm:h-[36px] sm:w-[36px]"
+                    >
+                      <Reply className="size-3.5" />
+                    </Button>
                   )}
                   {!comment.approved && (
-                    <button
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={() => handleApprove(comment.id)}
                       disabled={processing === comment.id}
                       title="通过审核"
                       aria-label="通过审核"
-                      className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground hover:text-emerald-400 hover:bg-emerald-400/8 transition-colors disabled:opacity-30 sm:h-[36px] sm:w-[36px]"
+                      className="h-[44px] w-[44px] text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-400 sm:h-[36px] sm:w-[36px]"
                     >
-                      <Check className={`h-[14px] w-[14px] ${processing === comment.id ? "animate-pulse" : ""}`} />
-                    </button>
+                      <Check className={`size-3.5 ${processing === comment.id ? "animate-pulse" : ""}`} />
+                    </Button>
                   )}
-                  <button
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => handleDelete(comment.id)}
                     disabled={processing === comment.id}
                     title="删除"
                     aria-label="删除"
-                    className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground hover:text-red-400 hover:bg-red-400/8 transition-colors disabled:opacity-30 sm:h-[36px] sm:w-[36px]"
+                    className="h-[44px] w-[44px] text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 sm:h-[36px] sm:w-[36px]"
                   >
-                    <Trash2 className={`h-[13px] w-[13px] ${processing === comment.id ? "animate-pulse" : ""}`} />
-                  </button>
+                    <Trash2 className={`size-3.5 ${processing === comment.id ? "animate-pulse" : ""}`} />
+                  </Button>
                 </div>
               </div>
             </div>
           ))}
-        </div>
+        </Card>
       )}
     </div>
   );
