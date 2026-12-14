@@ -565,8 +565,8 @@ export function AdminMedia() {
       {/* ─── 图片预览灯箱 ─── */}
       <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
         {preview && (
-          <DialogContent showCloseButton={false} className="max-h-[92vh] gap-[12px] overflow-hidden p-[16px] sm:max-w-[780px]">
-            <DialogHeader className="flex-row items-start justify-between gap-[12px] text-left">
+          <DialogContent showCloseButton={false} className="flex max-h-[92vh] flex-col gap-[12px] overflow-hidden p-[16px] sm:max-w-[780px]">
+            <DialogHeader className="shrink-0 flex-row items-start justify-between gap-[12px] text-left">
               <div className="min-w-0">
                 <DialogTitle className="truncate text-[15px]">{preview.name}</DialogTitle>
                 <DialogDescription className="mt-[2px] text-[12px]">
@@ -577,12 +577,12 @@ export function AdminMedia() {
                 <X className="size-4" />
               </Button>
             </DialogHeader>
-            <div className="flex max-h-[65vh] items-center justify-center overflow-hidden rounded-lg bg-background/40">
+            <div className="flex min-h-0 flex-1 max-h-[calc(92vh-204px)] items-center justify-center overflow-hidden rounded-lg bg-background/40 sm:max-h-[calc(92vh-148px)]">
               {isImageFile(preview.name) ? (
                 <img
                   src={preview.url}
                   alt={preview.name}
-                  className="max-h-[65vh] max-w-full rounded-lg object-contain"
+                  className="max-h-[calc(92vh-204px)] max-w-full rounded-lg object-contain sm:max-h-[calc(92vh-148px)]"
                 />
               ) : (
                 <div className="flex h-[200px] w-full items-center justify-center">
@@ -590,7 +590,7 @@ export function AdminMedia() {
                 </div>
               )}
             </div>
-            <DialogFooter>
+            <DialogFooter className="shrink-0">
               <Button
                 type="button"
                 variant="outline"
