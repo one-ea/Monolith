@@ -47,6 +47,7 @@ paths = [
   '''(^|/)tmp/''',
   '''(^|/)tests/output/''',
   '''(^|/)\.dev\.vars$''',
+  '''(^|/)\.agents/''',
   '''(^|/)\.claude/''',
   '''(^|/)\.codex/''',
   '''(^|/)package-lock\.json$''',
