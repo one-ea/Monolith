@@ -120,7 +120,7 @@ function splitByQuery(text: string, query: string) {
 }
 
 export function SearchOverlay() {
-  const { settings, ready } = useSiteSettings();
+  const { settings, ready, loaded } = useSiteSettings();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -194,9 +194,9 @@ export function SearchOverlay() {
     return () => window.removeEventListener(THEME_EVENT, onThemeChange);
   }, []);
 
-  // 站点设置就绪后核对在 ready 前执行的 /theme 命令：若恰与站点默认一致则清除读者偏好
+  // 仅在站点设置实际成功拉取（loaded）后核对：若请求失败，ready 虽为 true 但本地缓存可能过期，保留显式偏好不清除
   useEffect(() => {
-    if (!ready) return;
+    if (!loaded) return;
     const pending = pendingThemeModeRef.current;
     if (!pending) return;
     pendingThemeModeRef.current = null;
@@ -212,7 +212,7 @@ export function SearchOverlay() {
     } finally {
       applyingThemeRef.current = false;
     }
-  }, [ready, settings.site_theme_mode, settings.site_theme_design]);
+  }, [loaded, settings.site_theme_mode, settings.site_theme_design]);
 
   // 全局快捷键 Ctrl+K / ⌘K
   useEffect(() => {
@@ -304,7 +304,7 @@ export function SearchOverlay() {
         // cookie 始终只缓存站点值
         const siteMode = normalizeSiteThemeMode(settings.site_theme_mode);
         const design = normalizeTheme(settings.site_theme_design);
-        const plan = planThemeCommand(item.themeMode, siteMode, effectiveThemeMode(siteMode), ready);
+        const plan = planThemeCommand(item.themeMode, siteMode, effectiveThemeMode(siteMode), loaded);
         pendingThemeModeRef.current = plan.pendingMode;
         writeReaderThemePreference(plan.preference);
         applyingThemeRef.current = true;
@@ -322,6 +322,7 @@ export function SearchOverlay() {
           const randomState = getRandomCommandState(paletteStatus, palette.slugs.length);
           if (randomState.action === "retry") {
             fetchPaletteData();
+            inputRef.current?.focus();
             return;
           }
           if (randomState.action !== "navigate") return;
@@ -332,7 +333,7 @@ export function SearchOverlay() {
         window.location.href = href;
       }
     },
-    [settings.site_theme_mode, settings.site_theme_design, ready, paletteStatus, palette.slugs, fetchPaletteData],
+    [settings.site_theme_mode, settings.site_theme_design, loaded, paletteStatus, palette.slugs, fetchPaletteData],
   );
 
   // 键盘导航：命令模式下在命令项之间移动，搜索模式下在结果之间移动
@@ -448,6 +449,7 @@ export function SearchOverlay() {
                       onMouseEnter={() => setSelectedIndex(index)}
                       onClick={() => {
                         if (!isDisabled) executePaletteItem(item);
+                        else inputRef.current?.focus();
                       }}
                       className={`flex min-h-[48px] w-full items-center gap-[12px] px-[14px] text-left transition-colors duration-150 sm:px-[20px] ${
                         isDisabled ? "cursor-not-allowed" : "cursor-pointer"
