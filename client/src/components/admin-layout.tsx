@@ -18,6 +18,7 @@ import {
   X,
   ShieldCheck,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -94,13 +95,15 @@ export function AdminLayout({ children }: AdminLayoutProps) {
 
   const SidebarFooter = () => (
     <div className="space-y-[2px] border-t border-border/20 p-[12px]">
-      <button
+      <Button
+        type="button"
+        variant="ghost"
         onClick={handleLogout}
-        className="flex min-h-[44px] w-full items-center gap-[10px] rounded-md px-[12px] py-[8px] text-[13px] font-medium text-red-700 transition-colors hover:bg-red-500/12 hover:text-red-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-red-400 dark:hover:text-red-300"
+        className="min-h-[44px] w-full justify-start gap-[10px] px-[12px] text-[13px] font-medium text-red-700 hover:bg-red-500/12 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
       >
-        <LogOut className="w-[14px] h-[14px]" />
+        <LogOut className="size-3.5" />
         退出登录
-      </button>
+      </Button>
     </div>
   );
 
@@ -220,15 +223,18 @@ export function AdminLayout({ children }: AdminLayoutProps) {
             >
               <ExternalLink className="w-[16px] h-[16px]" />
             </a>
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setMobileMenuOpen(true)}
-              className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="h-[44px] w-[44px] text-muted-foreground hover:text-foreground"
               aria-label="打开导航菜单"
               aria-expanded={mobileMenuOpen}
               aria-controls="admin-mobile-navigation"
             >
-              <Menu className="w-[18px] h-[18px]" />
-            </button>
+              <Menu className="size-[18px]" />
+            </Button>
           </div>
         </header>
 
