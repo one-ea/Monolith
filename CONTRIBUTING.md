@@ -93,7 +93,7 @@ npm run deploy:cloudflare   # 远程迁移 + Workers + Pages 一键发布
 
 ## 代码质量与审查准则
 
-- **自动化门禁**：所有 PR 须通过 Push Boundaries、Gitleaks、ESLint（`--max-warnings 0`）+ 安全扫描、全仓 Typecheck（含 `client/functions` 与 `packages/seo-core`）、Vitest、Build 与 CodeQL（GitHub Default Setup `extended` 套件）。
+- **自动化门禁**：所有 PR 须通过 Push Boundaries、Gitleaks、ESLint（`--max-warnings 0`）+ 安全扫描、全仓 Typecheck（含 `client/functions` 与 `packages/seo-core`）、Vitest 与 Build；同仓分支 PR 与 `dev`/`main` 推送同时接受 CodeQL（GitHub Default Setup `extended` 套件，GitHub Default Setup 限制不扫描外部 fork PR）。
 - **回归测试**：Bug 修复、安全修复与核心纯函数改动必须附带对应 Vitest 测试，不得跳过或弱化已有断言。
 - **审查分级**：`Blocker/Critical`（密钥、注入、越权、黑名单文件）与 `High`（CI 失败、三适配器失同步、WCAG AA 大面积不达标）强制在合并前修复；所有外部审查评论须回到代码与命令核验后再回复并正常解决，不得绕过 `required_conversation_resolution`。
 

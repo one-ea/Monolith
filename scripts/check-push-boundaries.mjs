@@ -103,7 +103,12 @@ export const FORBIDDEN_RULES = [
 ];
 
 export function normalizeRepoPath(rawPath) {
-  return String(rawPath).replaceAll("\\", "/").replace(/^\.\//, "").trim();
+  // Git 在各平台内部统一使用 "/" 作为目录分隔符；保留字面反斜杠，防止 POSIX 根目录文件（如 "docs\\note.md"）被误判为允许目录路径。
+  return String(rawPath).replace(/^\.\//, "").trim();
+}
+
+export function normalizeWindowsInputPath(rawPath) {
+  return normalizeRepoPath(String(rawPath).replaceAll("\\", "/"));
 }
 
 export function evaluateTrackedPaths(paths) {

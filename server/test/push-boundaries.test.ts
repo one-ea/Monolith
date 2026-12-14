@@ -6,6 +6,7 @@ import {
   evaluateTrackedPaths,
   findEmptyDirectories,
   normalizeRepoPath,
+  normalizeWindowsInputPath,
   parseGitNullSeparatedPaths,
 } from "../../scripts/check-push-boundaries.mjs";
 
@@ -31,13 +32,20 @@ describe("check-push-boundaries", () => {
     expect(ALLOWED_TOP_LEVEL_DIRS.has("server")).toBe(true);
   });
 
-  it("normalizes Windows backslashes and leading ./ prefixes", () => {
-    expect(normalizeRepoPath(".\\client\\src\\App.tsx")).toBe("client/src/App.tsx");
-    expect(evaluateTrackedPaths(["client\\src\\App.tsx"])).toEqual([]);
+  it("preserves literal backslashes in Git paths while offering explicit Windows path normalization", () => {
+    expect(normalizeRepoPath("./client/src/App.tsx")).toBe("client/src/App.tsx");
+    expect(normalizeWindowsInputPath(".\\client\\src\\App.tsx")).toBe("client/src/App.tsx");
+    expect(evaluateTrackedPaths([normalizeWindowsInputPath("client\\src\\App.tsx")])).toEqual([]);
 
-    const violations = evaluateTrackedPaths([".vscode\\settings.json"]);
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.rule).toBe("ide-os-clutter");
+    // POSIX 下根目录中含字面反斜杠的文件名（如 docs\note.md）不得被误判为 docs/ 下的合法路径
+    const literalBackslash = evaluateTrackedPaths(["docs\\note.md"]);
+    expect(literalBackslash).toEqual([
+      expect.objectContaining({ path: "docs\\note.md", rule: "unregistered-root-file" }),
+    ]);
+
+    const normalizedIde = evaluateTrackedPaths([normalizeWindowsInputPath(".vscode\\settings.json")]);
+    expect(normalizedIde).toHaveLength(1);
+    expect(normalizedIde[0]?.rule).toBe("ide-os-clutter");
   });
 
   it("blocks secrets, certs, AI local contexts, IDE files, and non-npm lockfiles", () => {
