@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 
 permissions:
   contents: read
@@ -30,13 +30,17 @@ jobs:
       - name: Install SARIF formatter
         run: npm install --no-save @microsoft/eslint-formatter-sarif
 
-      - name: Run ESLint on client (SARIF)
+      - name: Run ESLint on client & Pages Functions (SARIF)
         working-directory: client
-        run: npx eslint "src/**/*.{ts,tsx}" --format @microsoft/eslint-formatter-sarif --output-file ../eslint-client.sarif
+        run: npx eslint "src/**/*.{ts,tsx}" "functions/**/*.ts" --format @microsoft/eslint-formatter-sarif --output-file ../eslint-client.sarif
 
       - name: Run ESLint on server (SARIF)
         working-directory: server
         run: npx eslint "src/**/*.ts" --format @microsoft/eslint-formatter-sarif --output-file ../eslint-server.sarif
+
+      - name: Run ESLint on packages/seo-core (SARIF)
+        working-directory: packages/seo-core
+        run: npx eslint "src/**/*.ts" --format @microsoft/eslint-formatter-sarif --output-file ../../eslint-seo-core.sarif
 
       - name: Upload client SARIF
         uses: github/codeql-action/upload-sarif@v4
@@ -52,4 +56,12 @@ jobs:
         with:
           sarif_file: eslint-server.sarif
           category: eslint-server
+        continue-on-error: true
+
+      - name: Upload seo-core SARIF
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: eslint-seo-core.sarif
+          category: eslint-seo-core
         continue-on-error: true

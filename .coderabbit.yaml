@@ -107,9 +107,20 @@ reviews:
     - "!.agents/**"
     - "!.claude/**"
     - "!.codex/**"
+    - "!.cursor/**"
+    - "!.windsurf/**"
+    - "!.impeccable/**"
+    - "!.worktrees/**"
+    - "!AGENTS.md"
+    - "!CLAUDE.md"
+    - "!GEMINI.md"
+    - "!pnpm-lock.yaml"
+    - "!yarn.lock"
     # 排除临时脚本与测试输出（AGENTS.md 约定目录）
     - "!tmp/**"
+    - "!tmp-pages-state/**"
     - "!tests/output/**"
+    - "!eslint-*.sarif"
     # 排除数据库迁移文件（由 drizzle 工具链生成，schema 一致性走 drizzle-sync-check 流程）
     - "!server/src/migrations/**"
     # 排除二进制资源（审查无意义）
@@ -125,13 +136,14 @@ reviews:
     # 全局规则：适用于所有路径
     - path: "**"
       instructions: >
-        Monolith 是部署在 Cloudflare Workers/Pages 的全栈边缘博客（React 19 + Hono + D1/R2/Turso/PostgreSQL）。全局审查红线：
+        Monolith 是部署在 Cloudflare Workers/Pages 的全栈边缘博客（React 19 + Hono + D1/R2/Turso/PostgreSQL/imgbed）。全局审查红线：
         1. 密码、token、cookie、私钥、连接串等真实 secret 不得写入代码、配置、迁移、种子或日志输出；发现即标记为严重问题。
-        2. SQL 必须参数化，禁止字符串拼接查询。
-        3. Cloudflare Workers 环境不得引入 Node 原生模块。
-        4. 行为配置应进 D1 settings 键值（控制台可管理）；Workers env/secret 仅放凭据与基础设施拓扑，新增 env 变量需说明为何不能进控制台设置。
-        5. 数据库 schema、查询语义变化必须同步 D1/Turso/PostgreSQL 三个适配器以及 R2/S3 抽象，单适配器改动需标记提醒。
-        6. 独立 IO 应并发处理（Promise.all）；提交信息遵循 Conventional Commits。
+        2. 禁止推送黑名单目录或非权威锁文件（.env* 除 .env.example、.dev.vars、.vscode/、.agents/、.claude/、.codex/、pnpm-lock.yaml、yarn.lock、tmp/ 等）。
+        3. SQL 必须参数化，禁止 sql.raw() 或字符串拼接查询；口令/Token 比对必须使用恒时比较（secretEquals）。
+        4. Cloudflare Workers 与 Pages Functions 环境不得引入 Node 原生模块。
+        5. 行为配置应进 D1 settings 键值（控制台可管理）；Workers env/secret 仅放凭据与基础设施拓扑，新增 env 变量需说明为何不能进控制台设置。
+        6. 数据库 schema、查询语义或存储行为变化必须同步 D1/Turso/PostgreSQL 三个适配器以及 R2/S3/imgbed 抽象，单适配器改动需标记提醒。
+        7. 独立 IO 应并发处理（Promise.all）；变更涉及 Bug 或安全修复需配套回归测试；提交信息遵循 Conventional Commits。
 
     - path: "client/src/components/**"
       instructions: >
@@ -152,10 +164,18 @@ reviews:
     - path: "client/src/pages/**"
       instructions: >
         页面级组件。审查时请关注：
-        1. 数据加载和错误处理是否完善
+        1. 数据加载、竞态请求取消和错误处理是否完善
         2. SEO 相关（页面标题、meta 标签）
         3. 导航和路由是否正确
         4. admin/ 下的控制台页面修改设置时，注意 PUT /api/admin/settings 是全量合并语义，新增设置键要同步加入 Settings 类型和默认值
+
+    - path: "client/src/pages/admin/**"
+      instructions: >
+        管理后台页面（已完成 Design System Phase 7 迁移）。审查时请重点关注：
+        1. 优先复用 client/src/components/ui/ 原语（Button/Input/Textarea/Card/Badge/SegmentedControl/Dialog），避免手写裸按钮或固定全屏浮层
+        2. 弹窗（Dialog）在 375x568 等窄屏视口下不得裁剪头部或底部操作按钮
+        3. 在 classic / apple / pixel 三种预设与 light / dark 双模式下均需满足 WCAG AA 对比度（正文 ≥4.5:1），禁止裸用硬编码亮/暗色或双重降透明
+        4. 避免重复渲染 Tab 面板或产生重复 DOM ID
 
     - path: "client/src/globals.css"
       instructions: >
@@ -167,10 +187,10 @@ reviews:
     - path: "server/src/index.ts"
       instructions: >
         Hono Workers API 路由总入口。审查时请关注：
-        1. JWT 认证中间件是否正确保护管理接口；公开端点（track/friends/guestbook）的限流与白名单校验
-        2. CORS 配置是否安全
-        3. 请求参数验证（clampIntSetting 白名单、normalizeSettings 字段校验）
-        4. 新增管理端点（*-status 类）只返回布尔状态，不得暴露 secret 值
+        1. JWT 认证中间件是否正确保护管理接口；管理员口令、访问锁与 MCP_API_TOKEN 均须走恒时比较（secretEquals），禁止裸 ===
+        2. 公开端点（login/track/comments/friends/guestbook）的速率限制、反垃圾与白名单校验
+        3. CORS 动态反射白名单配置是否与 Pages Functions 一致；出站抓取是否具备 HTTPS-only 与内网段 SSRF 防护
+        4. 请求参数验证（clampIntSetting 白名单、normalizeSettings 字段校验）与响应脱敏（剥离 authorEmail、*-status 仅返回布尔状态）
 
     - path: "server/src/storage/**"
       instructions: >
@@ -202,10 +222,26 @@ reviews:
 
     - path: "client/functions/**"
       instructions: >
-        Cloudflare Pages Functions（API 反向代理层）。审查时请关注：
-        1. 代理目标 URL 是否正确构建
-        2. 请求头的传递和清理
-        3. 错误响应处理
+        Cloudflare Pages Functions（API 反向代理、安全头与爬虫正文预渲染）。审查时请重点关注：
+        1. 代理目标 URL 构建、origin 校验与请求头传递/清理；禁止透传敏感内部头或绕过 CORS 白名单
+        2. 安全响应头一致性：/api/* 强制 X-Frame-Options: DENY，仅 /cdn/* 豁免以支持 PDF iframe 嵌入
+        3. 爬虫预渲染（_markdown.ts / _prerender.ts）必须拦截 javascript:/data: 与控制字符绕过，并正确设置 Vary: User-Agent
+        4. sitemap.xml / robots.txt / rss.xml 必须保留公开 Pages origin，不得泄漏 workers.dev 源站地址
+        5. 改动必须通过独立类型检查 npx tsc -p client/functions --noEmit
+
+    - path: "packages/seo-core/**"
+      instructions: >
+        共享纯函数核心包（SEO 评分、Markdown 净化、RSS、修订对比）。审查时请关注：
+        1. 严禁引入 DOM 或 Node 原生模块，保持 Cloudflare Workers 与浏览器双端可运行
+        2. 字符串/正则解析须防 ReDoS 与未代理对（lone surrogate）碰撞，修订对比保持块上限保护
+        3. 所有新增逻辑或 Bug 修复必须附带 Vitest 单元测试
+
+    - path: ".github/workflows/**"
+      instructions: >
+        GitHub Actions 工作流配置。审查时请关注：
+        1. 每个 workflow 必须声明最小 permissions（默认 contents: read）
+        2. 第三方 Action 优先 pin 到完整 commit SHA；Node 版本与 .nvmrc（22）一致
+        3. 严禁在步骤日志或输出中打印任何 secret 或 token
 
   # ── 自动审查 ──
   auto_review:

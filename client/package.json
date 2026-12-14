@@ -7,7 +7,7 @@
     "dev": "vite --port 5173",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc -p functions/tsconfig.json --noEmit",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {

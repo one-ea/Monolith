@@ -28,6 +28,7 @@
     "db:seed:local": "npm -w monolith-server run db:seed:local",
     "db:seed:test-posts:local": "npm -w monolith-server run db:seed:test-posts:local",
     "check": "npm --workspaces run check",
+    "check:boundaries": "node scripts/check-push-boundaries.mjs",
     "lint": "npm --workspaces run lint",
     "test": "vitest run"
   },
