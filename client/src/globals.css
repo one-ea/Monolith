@@ -352,36 +352,40 @@
   --analytics-section-title-border: oklch(0.42 0 0 / 36%);
   --analytics-bar-bg: linear-gradient(to top, oklch(0.5 0 0), oklch(0.74 0 0));
   --analytics-bar-track-bg: oklch(0.25 0 0 / 50%);
-  --analytics-list-name: oklch(0.7 0 0);
-  --analytics-list-count: oklch(0.65 0 0);
-  --analytics-explain: oklch(0.64 0 0);
-  --analytics-insight-desc: oklch(0.63 0 0);
-  --analytics-list-meaning: oklch(0.52 0 0);
-  --analytics-empty-detail: oklch(0.55 0 0);
+  --analytics-list-name: oklch(0.76 0 0);
+  --analytics-list-count: oklch(0.72 0 0);
+  --analytics-explain: oklch(0.72 0 0);
+  --analytics-insight-desc: oklch(0.72 0 0);
+  --analytics-list-meaning: oklch(0.7 0 0);
+  --analytics-empty-detail: oklch(0.7 0 0);
   --analytics-surface-bg: oklch(0.14 0 0 / 48%);
   --analytics-surface-border: oklch(0.38 0 0 / 42%);
-  --analytics-insight-title: oklch(0.84 0 0);
-  --analytics-empty-title: oklch(0.78 0 0);
-  --analytics-insight-action: oklch(0.76 0 0);
+  --analytics-insight-title: oklch(0.86 0 0);
+  --analytics-empty-title: oklch(0.82 0 0);
+  --analytics-insight-action: oklch(0.78 0 0);
   --analytics-skeleton-border: oklch(0.42 0 0 / 32%);
   --analytics-skeleton-bg: linear-gradient(90deg, oklch(0.2 0 0 / 60%), oklch(0.28 0 0 / 60%), oklch(0.2 0 0 / 60%));
   --analytics-filter-hover-bg: oklch(0.24 0 0 / 62%);
   --analytics-filter-hover-border: oklch(0.78 0 0 / 62%);
-  --analytics-strong-text: oklch(0.82 0 0);
-  --analytics-search-name: oklch(0.78 0 0);
-  --analytics-big-value: oklch(0.9 0 0);
-  --analytics-filter-detail: oklch(0.58 0 0);
-  --analytics-lifecycle-meta: oklch(0.56 0 0);
-  --analytics-lifecycle-desc: oklch(0.66 0 0);
+  --analytics-strong-text: oklch(0.84 0 0);
+  --analytics-search-name: oklch(0.8 0 0);
+  --analytics-big-value: oklch(0.92 0 0);
+  --analytics-filter-detail: oklch(0.7 0 0);
+  --analytics-lifecycle-meta: oklch(0.7 0 0);
+  --analytics-lifecycle-desc: oklch(0.72 0 0);
   --analytics-empty-bg: oklch(0.2 0 0 / 42%);
-  --analytics-empty-text: oklch(0.52 0 0);
+  --analytics-empty-text: oklch(0.7 0 0);
   --analytics-action-bg: oklch(0.22 0 0 / 52%);
-  --analytics-action-text: oklch(0.7 0 0);
+  --analytics-action-text: oklch(0.76 0 0);
   --analytics-textarea-bg: oklch(0.12 0 0 / 78%);
   --analytics-textarea-border: oklch(0.38 0 0 / 42%);
-  --analytics-textarea-text: oklch(0.76 0 0);
-  --analytics-concentration-label: oklch(0.58 0 0);
-  --analytics-concentration-explain: oklch(0.68 0 0);
+  --analytics-textarea-text: oklch(0.8 0 0);
+  --analytics-concentration-label: oklch(0.72 0 0);
+  --analytics-concentration-explain: oklch(0.74 0 0);
+  --analytics-delta-up: oklch(0.78 0.12 145);
+  --analytics-delta-down: oklch(0.75 0.16 25);
+  --analytics-priority-high: oklch(0.84 0.12 78);
+  --analytics-error-text: oklch(0.78 0.15 25);
 
   color-scheme: dark;
 }
@@ -619,6 +623,10 @@
   --analytics-textarea-text: oklch(0.26 0 0);
   --analytics-concentration-label: oklch(0.38 0 0);
   --analytics-concentration-explain: oklch(0.38 0 0);
+  --analytics-delta-up: oklch(0.42 0.13 150);
+  --analytics-delta-down: oklch(0.46 0.18 25);
+  --analytics-priority-high: oklch(0.46 0.13 65);
+  --analytics-error-text: oklch(0.46 0.18 25);
 
   color-scheme: light;
 }
@@ -1831,7 +1839,7 @@
 
 .analytics-card__label {
   font-size: 11px;
-  color: oklch(0.5 0 0);
+  color: var(--analytics-concentration-label);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -1846,7 +1854,7 @@
 .analytics-card__unit {
   margin-left: 2px;
   font-size: 13px;
-  color: oklch(0.58 0 0);
+  color: var(--analytics-concentration-label);
 }
 
 .analytics-card__explain {
@@ -1881,22 +1889,22 @@
   min-height: 22px;
   padding: 2px 6px;
   border-radius: 6px;
-  border: 1px solid oklch(0.38 0 0 / 50%);
+  border: 1px solid var(--analytics-surface-border);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: oklch(0.68 0 0);
+  color: var(--analytics-concentration-label);
 }
 
 .analytics-delta--up {
-  color: oklch(0.78 0.08 125);
-  border-color: oklch(0.78 0.08 125 / 30%);
-  background: oklch(0.78 0.08 125 / 8%);
+  color: var(--analytics-delta-up);
+  border-color: color-mix(in oklch, var(--analytics-delta-up) 35%, transparent);
+  background: color-mix(in oklch, var(--analytics-delta-up) 10%, transparent);
 }
 
 .analytics-delta--down {
-  color: oklch(0.72 0.16 25);
-  border-color: oklch(0.72 0.16 25 / 30%);
-  background: oklch(0.72 0.16 25 / 8%);
+  color: var(--analytics-delta-down);
+  border-color: color-mix(in oklch, var(--analytics-delta-down) 35%, transparent);
+  background: color-mix(in oklch, var(--analytics-delta-down) 10%, transparent);
 }
 
 .analytics-skeleton {
@@ -1944,10 +1952,10 @@
   justify-content: center;
   gap: 8px;
   min-height: 112px;
-  border: 1px solid oklch(0.62 0.18 25 / 36%);
+  border: 1px solid color-mix(in oklch, var(--analytics-error-text) 36%, transparent);
   border-radius: 8px;
-  background: oklch(0.62 0.18 25 / 10%);
-  color: oklch(0.78 0.14 25);
+  background: color-mix(in oklch, var(--analytics-error-text) 10%, transparent);
+  color: var(--analytics-error-text);
   font-size: 13px;
 }
 
@@ -2019,33 +2027,33 @@
   white-space: nowrap;
   font-family: "SF Mono", "Fira Code", monospace;
   font-size: 12px;
-  color: oklch(0.82 0 0);
+  color: var(--analytics-strong-text);
 }
 
 .analytics-priority {
   min-width: 44px;
   border-radius: 6px;
-  border: 1px solid oklch(0.4 0 0 / 50%);
+  border: 1px solid var(--analytics-surface-border);
   padding: 3px 6px;
   text-align: center;
   font-family: "SF Mono", "Fira Code", monospace;
   font-size: 10px;
   text-transform: uppercase;
-  color: oklch(0.66 0 0);
+  color: var(--analytics-concentration-label);
 }
 
 .analytics-priority--high {
-  color: oklch(0.84 0.11 78);
-  border-color: oklch(0.84 0.11 78 / 34%);
-  background: oklch(0.84 0.11 78 / 8%);
+  color: var(--analytics-priority-high);
+  border-color: color-mix(in oklch, var(--analytics-priority-high) 35%, transparent);
+  background: color-mix(in oklch, var(--analytics-priority-high) 10%, transparent);
 }
 
 .analytics-priority--medium {
-  color: oklch(0.74 0 0);
+  color: var(--analytics-strong-text);
 }
 
 .analytics-priority--low {
-  color: oklch(0.54 0 0);
+  color: var(--analytics-concentration-label);
 }
 
 .analytics-legend {
@@ -2147,7 +2155,7 @@
   padding: 24px 16px;
   text-align: center;
   font-size: 12px;
-  color: oklch(0.4 0 0);
+  color: var(--analytics-empty-text);
 }
 
 .analytics-list__row {
@@ -2442,7 +2450,7 @@
 .analytics-quality-grid small {
   margin-left: 2px;
   font-size: 13px;
-  color: oklch(0.58 0 0);
+  color: var(--analytics-concentration-label);
 }
 
 .analytics-concentration__label,

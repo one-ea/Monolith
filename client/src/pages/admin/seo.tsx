@@ -4,6 +4,10 @@ import { fetchAdminPosts, updatePost, getToken, type Post } from "@/lib/api";
 import { AlertTriangle, CheckCircle2, ClipboardList, Edit, ExternalLink, FileText, Globe, Image, RefreshCw, Save, Search, Sparkles, Wand2, XCircle } from "lucide-react";
 import { buildOverview, extractKeywords, stripMarkdown, type PostSeoReport, type SeoCheckResult, type SeoOverview, type SiteInfraSignal } from "@/lib/seo-analyzer";
 import { buildPageDocument, runAudit, summarizeAudit, type SiteContext } from "@monolith/seo-core";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input, Textarea } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 
 type FilterTab = "all" | "warn" | "poor" | "drafts";
 
@@ -50,8 +54,8 @@ const defaultSeoSettings: SeoSettings = {
 function scoreTone(score: number) {
   if (score >= 90) return "text-foreground bg-foreground/10 border-border/30";
   if (score >= 75) return "text-foreground/78 bg-foreground/[0.06] border-border/20";
-  if (score >= 60) return "text-amber-400 bg-amber-400/10 border-amber-400/20";
-  return "text-red-400 bg-red-400/10 border-red-400/20";
+  if (score >= 60) return "text-amber-800 bg-amber-500/12 border-amber-600/30 dark:text-amber-300 dark:bg-amber-400/10 dark:border-amber-400/25";
+  return "text-red-700 bg-red-500/12 border-red-600/30 dark:text-red-400 dark:bg-red-400/10 dark:border-red-400/25";
 }
 
 // GEO 审计维度中文名（seo-core rules.ts 的 dimension 字段）
@@ -67,8 +71,8 @@ function ScoreRing({ score, size = 136, stroke = 10, label }: { score: number; s
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const dash = (score / 100) * c;
-  const strokeColor = score >= 75 ? "stroke-foreground/78" : score >= 60 ? "stroke-amber-400" : "stroke-red-400";
-  const textColor = score >= 75 ? "text-foreground" : score >= 60 ? "text-amber-400" : "text-red-400";
+  const strokeColor = score >= 75 ? "stroke-foreground/78" : score >= 60 ? "stroke-amber-700 dark:stroke-amber-400" : "stroke-red-700 dark:stroke-red-400";
+  const textColor = score >= 75 ? "text-foreground" : score >= 60 ? "text-amber-800 dark:text-amber-300" : "text-red-700 dark:text-red-400";
   return (
     <div className="flex flex-col items-center gap-[8px]">
       <div className="relative" style={{ width: size, height: size }}>
@@ -98,8 +102,8 @@ function ScoreRing({ score, size = 136, stroke = 10, label }: { score: number; s
 
 function StatusIcon({ status }: { status: SeoCheckResult["status"] }) {
   if (status === "pass") return <CheckCircle2 className="h-[14px] w-[14px] text-foreground/70" />;
-  if (status === "warn") return <AlertTriangle className="h-[14px] w-[14px] text-amber-400" />;
-  return <XCircle className="h-[14px] w-[14px] text-red-400" />;
+  if (status === "warn") return <AlertTriangle className="h-[14px] w-[14px] text-amber-700 dark:text-amber-400" />;
+  return <XCircle className="h-[14px] w-[14px] text-red-700 dark:text-red-400" />;
 }
 
 function normalizeSettings(input: Record<string, string>): SeoSettings {
@@ -145,19 +149,19 @@ function SettingsField({ label, value, onChange, placeholder, multiline, mono, h
     <label className="block">
       <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground">{label}</span>
       {multiline ? (
-        <textarea
+        <Textarea
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
           rows={4}
-          className={`settings-input resize-y py-[10px] leading-[1.6] ${mono ? "font-mono text-[12px]" : ""}`}
+          className={`min-h-[92px] [field-sizing:fixed] resize-y py-[10px] leading-[1.6] ${mono ? "font-mono text-[12px]" : "text-[13px]"}`}
         />
       ) : (
-        <input
+        <Input
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
-          className={`settings-input h-[40px] ${mono ? "font-mono text-[12px]" : ""}`}
+          className={`h-[40px] ${mono ? "font-mono text-[12px]" : "text-[13px]"}`}
         />
       )}
       {hint ? <span className="mt-[6px] block text-[11px] leading-[1.5] text-muted-foreground">{hint}</span> : null}
@@ -174,7 +178,7 @@ function ActionQueue({ reports, onSelect }: { reports: PostSeoReport[]; onSelect
     .slice(0, 6);
 
   return (
-    <section className="rounded-md border border-border/20 bg-card/5 p-[14px]">
+    <Card className="bg-card/20 p-[14px] shadow-none">
       <div className="mb-[10px] flex items-center gap-[8px]">
         <ClipboardList className="h-[14px] w-[14px] text-muted-foreground/60" />
         <h2 className="text-[13px] font-semibold">本轮可执行事项</h2>
@@ -190,7 +194,7 @@ function ActionQueue({ reports, onSelect }: { reports: PostSeoReport[]; onSelect
               key={`${report.slug}-${check.id}`}
               type="button"
               onClick={() => onSelect(report.slug)}
-              className="grid gap-[6px] rounded-md border border-border/14 bg-background/25 px-[12px] py-[10px] text-left transition-colors hover:bg-card/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="grid gap-[6px] rounded-md border border-border/14 bg-background/25 px-[12px] py-[10px] text-left transition-colors hover:bg-card/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <div className="flex items-center justify-between gap-[10px]">
                 <span className="truncate text-[12px] font-medium text-foreground/85">{report.title}</span>
@@ -205,7 +209,7 @@ function ActionQueue({ reports, onSelect }: { reports: PostSeoReport[]; onSelect
           ))}
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -478,27 +482,28 @@ export function AdminSeo() {
         </div>
         <div className="flex flex-wrap items-center gap-[10px]">
           {message.text ? (
-            <span className={`rounded-md border px-[10px] py-[7px] text-[12px] ${message.type === "success" ? "border-border/30 bg-foreground/8 text-foreground" : "border-red-500/20 bg-red-500/10 text-red-400"}`}>
+            <span className={`rounded-md border px-[10px] py-[7px] text-[12px] ${message.type === "success" ? "border-border/30 bg-foreground/8 text-foreground" : "border-red-600/30 bg-red-500/10 text-red-700 dark:border-red-500/20 dark:text-red-400"}`}>
               {message.text}
             </span>
           ) : null}
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={loadAll}
             disabled={refreshing}
-            className="inline-flex min-h-[40px] items-center gap-[6px] rounded-md border border-border/25 bg-card/10 px-[12px] text-[12px] font-medium transition-all hover:bg-card/20 disabled:opacity-50"
+            className="min-h-[44px] px-[12px] text-[12px] sm:min-h-[38px]"
           >
-            <RefreshCw className={`h-[12px] w-[12px] ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
             刷新
-          </button>
+          </Button>
         </div>
       </div>
 
       {error ? (
-        <div className="flex items-start gap-[8px] rounded-md border border-red-400/30 bg-red-400/5 px-[12px] py-[10px]">
-          <XCircle className="mt-[2px] h-[14px] w-[14px] shrink-0 text-red-400" />
+        <div className="flex items-start gap-[8px] rounded-md border border-red-600/30 bg-red-500/8 px-[12px] py-[10px] dark:border-red-400/30 dark:bg-red-400/5">
+          <XCircle className="mt-[2px] h-[14px] w-[14px] shrink-0 text-red-700 dark:text-red-400" />
           <div className="min-w-0 flex-1">
-            <div className="text-[12px] font-medium text-red-400">数据加载失败</div>
+            <div className="text-[12px] font-medium text-red-700 dark:text-red-400">数据加载失败</div>
             <div className="mt-[2px] break-all text-[11px] text-muted-foreground">{error}</div>
           </div>
         </div>
@@ -506,7 +511,7 @@ export function AdminSeo() {
 
       <div className="grid grid-cols-1 gap-[16px] xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-[16px]">
-          <section className="rounded-md border border-border/20 bg-card/5 p-[16px]">
+          <Card className="bg-card/20 p-[16px] shadow-none">
             <div className="grid grid-cols-1 items-center gap-[16px] md:grid-cols-[180px_minmax(0,1fr)]">
               <ScoreRing score={overview.totalScore} size={150} stroke={12} label="综合得分" />
               <div className="grid grid-cols-2 gap-[12px] lg:grid-cols-4">
@@ -526,17 +531,17 @@ export function AdminSeo() {
                 {([
                   ["excellent", overview.scoreDistribution.excellent, "bg-foreground/78"],
                   ["good", overview.scoreDistribution.good, "bg-foreground/48"],
-                  ["warn", overview.scoreDistribution.warn, "bg-amber-400/80"],
-                  ["poor", overview.scoreDistribution.poor, "bg-red-400/80"],
+                  ["warn", overview.scoreDistribution.warn, "bg-amber-600/80 dark:bg-amber-400/80"],
+                  ["poor", overview.scoreDistribution.poor, "bg-red-600/80 dark:bg-red-400/80"],
                 ] as const).map(([key, value, color]) => (
                   value > 0 ? <div key={key} className={`${color} transition-all duration-700`} style={{ flex: value }} title={`${value} 篇`} /> : null
                 ))}
               </div>
             </div>
-          </section>
+          </Card>
 
           {/* GEO 健康度：seo-core 规则引擎（纯确定性启发式） */}
-          <section className="rounded-md border border-border/20 bg-card/5 p-[16px]">
+          <Card className="bg-card/20 p-[16px] shadow-none">
             <div className="grid grid-cols-1 items-center gap-[16px] md:grid-cols-[180px_minmax(0,1fr)]">
               <div className="flex flex-col items-center gap-[6px]">
                 <ScoreRing score={geoOverview.summary.score} size={150} stroke={12} label="GEO 健康度" />
@@ -585,10 +590,10 @@ export function AdminSeo() {
                 </div>
               )}
             </div>
-          </section>
+          </Card>
 
           <div className="grid grid-cols-1 gap-[12px] lg:grid-cols-[0.82fr_1.18fr]">
-            <section className="rounded-md border border-border/20 bg-card/5 p-[14px]">
+            <Card className="bg-card/20 p-[14px] shadow-none">
               <h2 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-semibold">
                 <Globe className="h-[14px] w-[14px] text-muted-foreground/60" />
                 站点基础设施
@@ -618,41 +623,38 @@ export function AdminSeo() {
                   </div>
                 ))}
               </div>
-            </section>
+            </Card>
             <ActionQueue reports={overview.postReports.filter((report) => posts.find((post) => post.slug === report.slug)?.published)} onSelect={selectPost} />
           </div>
 
-          <section className="rounded-md border border-border/20 bg-card/5">
+          <Card className="overflow-hidden bg-card/20 shadow-none">
             <div className="flex flex-col gap-[10px] border-b border-border/12 p-[14px] sm:flex-row sm:items-center sm:justify-between">
               <h2 className="flex items-center gap-[6px] text-[13px] font-semibold">
                 <FileText className="h-[14px] w-[14px] text-muted-foreground/60" />
                 文章 SEO 工作队列
               </h2>
-              <div className="flex flex-wrap items-center gap-[6px]">
-                <div className="flex overflow-hidden rounded-md border border-border/20 text-[11px]">
-                  {([
-                    ["all", "全部"],
-                    ["warn", "待优化"],
-                    ["poor", "待改进"],
-                    ["drafts", "草稿"],
-                  ] as const).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setTab(key)}
-                      className={`min-h-[32px] px-[10px] font-medium transition-colors ${tab === key ? "bg-foreground text-background" : "bg-transparent text-muted-foreground hover:bg-card/20"}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap items-center gap-[8px]">
+                <SegmentedControl
+                  aria-label="筛选文章队列"
+                  size="sm"
+                  value={tab}
+                  onValueChange={(value) => setTab(value as FilterTab)}
+                  className="w-auto"
+                  items={[
+                    { value: "all", label: "全部" },
+                    { value: "warn", label: "待优化" },
+                    { value: "poor", label: "待改进" },
+                    { value: "drafts", label: "草稿" },
+                  ]}
+                />
                 <div className="relative">
-                  <Search className="absolute left-[8px] top-1/2 h-[12px] w-[12px] -translate-y-1/2 text-muted-foreground/40" />
-                  <input
+                  <Search className="pointer-events-none absolute left-[10px] top-1/2 h-[12px] w-[12px] -translate-y-1/2 text-muted-foreground/50" />
+                  <Input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="搜索标题/slug"
-                    className="settings-input h-[36px] w-[190px] pl-[28px] text-[12px]"
+                    aria-label="搜索标题或 slug"
+                    className="h-[34px] w-[190px] pl-[28px] text-[12px]"
                   />
                 </div>
               </div>
@@ -715,10 +717,10 @@ export function AdminSeo() {
                 </table>
               </div>
             )}
-          </section>
+          </Card>
 
           {overview.topKeywords.length > 0 ? (
-            <section className="rounded-md border border-border/20 bg-card/5 p-[14px]">
+            <Card className="bg-card/20 p-[14px] shadow-none">
               <h2 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-semibold">
                 <Sparkles className="h-[14px] w-[14px] text-muted-foreground/60" />
                 关键词密度云
@@ -735,12 +737,12 @@ export function AdminSeo() {
                   );
                 })}
               </div>
-            </section>
+            </Card>
           ) : null}
         </div>
 
         <aside className="space-y-[16px] xl:sticky xl:top-[72px] xl:self-start">
-          <section className="rounded-md border border-border/20 bg-card/5 p-[14px]">
+          <Card className="bg-card/20 p-[14px] shadow-none">
             <div className="mb-[12px] flex items-center justify-between gap-[12px]">
               <div>
                 <h2 className="flex items-center gap-[6px] text-[13px] font-semibold">
@@ -749,15 +751,17 @@ export function AdminSeo() {
                 </h2>
                 <p className="mt-[3px] text-[11px] text-muted-foreground">直接写入站点配置，影响首页 SEO、分享卡片和 RSS。</p>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="sm"
+                loading={settingsSaving}
                 onClick={saveSettings}
-                disabled={settingsSaving}
-                className="inline-flex min-h-[36px] items-center gap-[6px] rounded-md bg-foreground px-[10px] text-[12px] font-medium text-background disabled:opacity-50"
+                className="min-h-[36px] px-[12px] text-[12px]"
               >
-                <Save className="h-[12px] w-[12px]" />
+                {!settingsSaving && <Save className="size-3.5" />}
                 保存
-              </button>
+              </Button>
             </div>
             <div className="space-y-[12px]">
               <SettingsField label="站点标题" value={settings.site_title} onChange={(value) => setSettings((prev) => ({ ...prev, site_title: value }))} placeholder="Monolith" />
@@ -768,39 +772,45 @@ export function AdminSeo() {
                   <div className="text-[12px] font-medium text-foreground/85">RSS Feed</div>
                   <div className="mt-[2px] text-[11px] text-muted-foreground">{settings.rss_enabled === "false" ? "隐藏订阅入口" : "公开 /rss.xml"}</div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => setSettings((prev) => ({ ...prev, rss_enabled: prev.rss_enabled === "false" ? "true" : "false" }))}
-                  className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
+                  className="min-h-[36px] px-[10px] text-[12px]"
                 >
                   {settings.rss_enabled === "false" ? "开启" : "关闭"}
-                </button>
+                </Button>
               </div>
               <div className="flex items-center justify-between rounded-md border border-border/14 bg-background/25 px-[12px] py-[10px]">
                 <div>
                   <div className="text-[12px] font-medium text-foreground/85">robots 默认屏蔽</div>
                   <div className="mt-[2px] text-[11px] text-muted-foreground">{settings.robots_default_block === "false" ? "未屏蔽后台路径" : "Disallow: /admin 与 /api/admin"}</div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => setSettings((prev) => ({ ...prev, robots_default_block: prev.robots_default_block === "false" ? "true" : "false" }))}
-                  className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
+                  className="min-h-[36px] px-[10px] text-[12px]"
                 >
                   {settings.robots_default_block === "false" ? "开启" : "关闭"}
-                </button>
+                </Button>
               </div>
               <div className="flex items-center justify-between rounded-md border border-border/14 bg-background/25 px-[12px] py-[10px]">
                 <div>
                   <div className="text-[12px] font-medium text-foreground/85">sitemap 收录归档页</div>
                   <div className="mt-[2px] text-[11px] text-muted-foreground">{settings.sitemap_include_archive === "false" ? "已从 /sitemap.xml 移除" : "包含 /archive 条目"}</div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => setSettings((prev) => ({ ...prev, sitemap_include_archive: prev.sitemap_include_archive === "false" ? "true" : "false" }))}
-                  className="min-h-[36px] rounded-md border border-border/25 px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
+                  className="min-h-[36px] px-[10px] text-[12px]"
                 >
                   {settings.sitemap_include_archive === "false" ? "开启" : "关闭"}
-                </button>
+                </Button>
               </div>
               <SettingsField
                 label="robots 追加规则"
@@ -821,9 +831,9 @@ export function AdminSeo() {
                 hint="每行一个，支持绝对地址或以 / 开头的相对路径；与文章、页面重复的地址会自动去重。"
               />
             </div>
-          </section>
+          </Card>
 
-          <section className="rounded-md border border-border/20 bg-card/5 p-[14px]">
+          <Card className="bg-card/20 p-[14px] shadow-none">
             <div className="mb-[12px] flex items-center justify-between gap-[12px]">
               <div>
                 <h2 className="flex items-center gap-[6px] text-[13px] font-semibold">
@@ -872,14 +882,14 @@ export function AdminSeo() {
                   </div>
                 ) : null}
                 <div className="grid grid-cols-2 gap-[8px]">
-                  <button type="button" onClick={applyAutoFixes} className="inline-flex min-h-[40px] items-center justify-center gap-[6px] rounded-md border border-border/25 bg-background/35 px-[10px] text-[12px] font-medium text-foreground transition-colors hover:bg-card/25">
-                    <Wand2 className="h-[12px] w-[12px]" />
+                  <Button type="button" variant="outline" onClick={applyAutoFixes} className="min-h-[44px] text-[12px] sm:min-h-[40px]">
+                    <Wand2 className="size-3.5" />
                     自动填补
-                  </button>
-                  <button type="button" onClick={savePost} disabled={postSaving} className="inline-flex min-h-[40px] items-center justify-center gap-[6px] rounded-md bg-foreground px-[10px] text-[12px] font-medium text-background disabled:opacity-50">
-                    <Save className="h-[12px] w-[12px]" />
+                  </Button>
+                  <Button type="button" variant="primary" loading={postSaving} onClick={savePost} className="min-h-[44px] text-[12px] sm:min-h-[40px]">
+                    {!postSaving && <Save className="size-3.5" />}
                     保存文章
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -887,16 +897,16 @@ export function AdminSeo() {
                 选择一篇文章后即可直接修标题、摘要、标签和分享图。
               </div>
             )}
-          </section>
+          </Card>
 
-          <section className="rounded-md border border-border/20 bg-card/5">
+          <Card className="overflow-hidden bg-card/20 shadow-none">
             <div className="flex items-center justify-between border-b border-border/12 p-[12px]">
               <h2 className="flex items-center gap-[6px] text-[12px] font-semibold">
                 <FileText className="h-[12px] w-[12px] text-muted-foreground/60" />
                 Sitemap.xml
-                {sitemapPreview ? <span className="text-[10px] font-normal text-muted-foreground/50">{sitemapPreview.urls.length} URLs</span> : null}
+                {sitemapPreview ? <span className="text-[10px] font-normal text-muted-foreground">{sitemapPreview.urls.length} URLs</span> : null}
               </h2>
-              <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="新窗口打开">
+              <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="新窗口打开" aria-label="新窗口打开 Sitemap.xml">
                 <ExternalLink className="h-[12px] w-[12px]" />
               </a>
             </div>
@@ -911,22 +921,22 @@ export function AdminSeo() {
                 <div className="py-[12px] text-center text-[11px] text-muted-foreground">未抓取到 URL</div>
               )}
             </div>
-          </section>
+          </Card>
 
-          <section className="rounded-md border border-border/20 bg-card/5">
+          <Card className="overflow-hidden bg-card/20 shadow-none">
             <div className="flex items-center justify-between border-b border-border/12 p-[12px]">
               <h2 className="flex items-center gap-[6px] text-[12px] font-semibold">
                 <Image className="h-[12px] w-[12px] text-muted-foreground/60" />
                 Robots.txt
               </h2>
-              <a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="新窗口打开">
+              <a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="新窗口打开" aria-label="新窗口打开 Robots.txt">
                 <ExternalLink className="h-[12px] w-[12px]" />
               </a>
             </div>
             <pre className="max-h-[180px] overflow-y-auto overscroll-contain p-[10px] font-mono text-[11px] leading-[1.6] text-muted-foreground scrollbar-thin whitespace-pre-wrap">
               {robotsPreview || "未拉取到 robots.txt"}
             </pre>
-          </section>
+          </Card>
         </aside>
       </div>
     </div>

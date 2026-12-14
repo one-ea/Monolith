@@ -37,11 +37,12 @@ Thumbs.db
 *.code-workspace
 
 # ────────────────────── AI 工具私有数据（绝不推送）──────────────────
-# 通用记忆库（Aider / Cline / Serena / 其他）
+# 通用 AI Agent 上下文与本机维护脚本，不入仓库
 .agents/
 .serena/
+scripts/maintain-agent-context.mjs
 
-# Codex 项目私有 AI 上下文与本机配置，不入仓库
+# 历史工具私有上下文（兼容忽略，不入仓库）
 .codex/
 scripts/maintain-codex-context.mjs
 

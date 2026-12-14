@@ -104,6 +104,7 @@ reviews:
     - "!**/package-lock.json"
     # 排除工具与本地上下文产物（不属于业务审查范围）
     - "!skills-lock.json"
+    - "!.agents/**"
     - "!.claude/**"
     - "!.codex/**"
     # 排除临时脚本与测试输出（AGENTS.md 约定目录）

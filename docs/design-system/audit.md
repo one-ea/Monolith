@@ -132,7 +132,7 @@ data-theme  = classic | apple | pixel
 **Phase 3（本次）**：`lib/theme/theme.ts`（三轴 apply/normalize/持久化）+ `hooks/use-theme.ts` + index.html 内联脚本升级 + site-settings/admin-login 引用迁移 + server 白名单加 `site_theme_design`。
 **Phase 4（本次）**：ui/ 沉淀 input / card / dialog / tabs / tooltip / popover / segmented-control / icon；Button 扩展 primary/tertiary/tonal 变体与 loading 态。
 **Phase 5/6（本次，样式层）**：apple.css / pixel.css 完整定义（色、字、径、影、材质、动效、导航层样式）；navbar/卡片按主题差异化（Apple: 玻璃 header + 下划线选中；Pixel: 容器底 + 胶囊指示器 + tonal 态）。
-**Phase 7（后续迭代）**：admin 页面手写控件逐页替换为 ui/ 基础件；`text-zinc-*` 残留清理（app.tsx / dashboard.tsx）。
+**Phase 7（已完成）**：全部管理端页面（`login / dashboard / editor / settings / pages / comments / friends / guestbook / media / analytics / analytics-ae / seo / backup` 与 `admin-layout`）手写按钮、输入/文本域、卡片、分段切换器与弹窗已统一迁移至 `components/ui/` 基础件（`Button / Input / Textarea / Card / Badge / SegmentedControl / Dialog`），清理 `settings.tsx` 重复渲染的 `notify`/`security` 面板，补齐浅色/暗色双模式告警对比度，且 `client/src/` 中 `text-zinc-*` 残留为 0。
 **Phase 8（每批 UI 改动后）**：按 `skills/ui-dual-theme-audit` 双主题 × 375/768/1440 × reduced-motion 自检；对比度按 WCAG AA 抽查。
 
 ## 7. 验收红线（对齐任务书 §28）
