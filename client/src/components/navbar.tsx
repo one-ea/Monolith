@@ -2,7 +2,7 @@
 
 import { Link, useLocation } from "wouter";
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Menu } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { AdminGate } from "@/components/admin-gate";
 import { SearchTrigger } from "@/components/search";
@@ -118,7 +118,7 @@ export function Navbar() {
                 className="ml-[4px] inline-flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
                 aria-label="打开导航菜单"
               >
-                <Menu className="h-[18px] w-[18px]" />
+                <Icon name="menu" className="h-[18px] w-[18px]" />
               </SheetTrigger>
               <SheetContent side="right" className="w-[280px] bg-background/95 backdrop-blur-xl">
                 <nav className="flex flex-col gap-[4px] pt-[40px]">

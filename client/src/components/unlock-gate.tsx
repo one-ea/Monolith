@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LockKeyhole, LoaderCircle } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { unlockPost, unlockSeries, ApiError, type LockInfo, type UnlockResult } from "@/lib/api";
 
 type UnlockGateProps = {
@@ -58,7 +58,7 @@ export function UnlockGate({ slug, seriesSlug, locks, onUnlocked, title = "受�
       <div className="w-full rounded-md border border-border/20 bg-background/28 p-[24px] sm:p-[32px]">
         <div className="mb-[18px] flex items-center gap-[10px]">
           <span className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-md border border-border/20 bg-card/30">
-            <LockKeyhole className="h-[16px] w-[16px] text-muted-foreground/70" />
+            <Icon name="lock-keyhole" className="h-[16px] w-[16px] text-muted-foreground/70" />
           </span>
           <div>
             <h1 className="font-heading text-[20px] font-semibold tracking-[-0.02em] text-foreground sm:text-[24px]">{title}</h1>
@@ -86,7 +86,7 @@ export function UnlockGate({ slug, seriesSlug, locks, onUnlocked, title = "受�
             disabled={!password || submitting}
             className="inline-flex h-[40px] items-center justify-center gap-[6px] rounded-md bg-foreground px-[16px] text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-40"
           >
-            {submitting && <LoaderCircle className="h-[14px] w-[14px] animate-spin" />}
+            {submitting && <Icon name="loading" className="h-[14px] w-[14px] animate-spin" />}
             {submitting ? "验证中" : "解锁"}
           </button>
         </form>

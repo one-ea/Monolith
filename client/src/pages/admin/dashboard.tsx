@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "wouter";
 import { fetchAdminPosts, deletePost, batchOperatePosts, fetchViewStats, type Post, type ViewStats } from "@/lib/api";
-import { Plus, Edit, Trash2, Eye, FileText, Clock, Search, ExternalLink, Globe, CheckSquare, Square, EyeOff, TrendingUp, ArrowRight, BarChart3 } from "lucide-react";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -177,7 +177,7 @@ export function AdminDashboard() {
               >
                 <div className="flex min-w-0 flex-1 items-center gap-[10px]">
                   <div className="relative flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border border-border/28 bg-foreground/[0.06]">
-                    <Globe className="h-[14px] w-[14px] text-foreground/70" />
+                    <Icon name="globe" className="h-[14px] w-[14px] text-foreground/70" />
                     <span className={`absolute right-[4px] top-[4px] h-[4px] w-[4px] rounded-full ring-1 ring-background ${seoHealth.tone.dot}`} />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -193,11 +193,11 @@ export function AdminDashboard() {
                     </div>
                   </div>
                 </div>
-                <ArrowRight className="h-[12px] w-[12px] shrink-0 text-muted-foreground/40 transition-transform group-hover:translate-x-[2px] group-hover:text-foreground/70" />
+                <Icon name="arrow-right" className="h-[12px] w-[12px] shrink-0 text-muted-foreground/40 transition-transform group-hover:translate-x-[2px] group-hover:text-foreground/70" />
               </Link>
             )}
             <Link href="/admin/editor" className="inline-flex min-h-[44px] items-center justify-center gap-[6px] rounded-lg bg-primary px-[16px] text-[13px] font-medium text-primary-foreground transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]">
-              <Plus className="h-[14px] w-[14px]" />写文章
+              <Icon name="plus" className="h-[14px] w-[14px]" />写文章
             </Link>
           </div>
         </div>
@@ -206,16 +206,16 @@ export function AdminDashboard() {
       {/* ═══════════ 数据概览行 ═══════════ */}
       <div className="mb-[18px] grid grid-cols-2 gap-[8px] sm:grid-cols-4 sm:gap-[10px]">
         {([
-          { key: "all" as FilterType, label: "全部", value: posts.length, icon: FileText },
-          { key: "published" as FilterType, label: "已发布", value: publishedCount, icon: Eye },
-          { key: "draft" as FilterType, label: "草稿", value: draftCount, icon: Clock },
+          { key: "all" as FilterType, label: "全部", value: posts.length, icon: "file-text" as IconName },
+          { key: "published" as FilterType, label: "已发布", value: publishedCount, icon: "eye" as IconName },
+          { key: "draft" as FilterType, label: "草稿", value: draftCount, icon: "time" as IconName },
         ] as const).map((stat) => (
           <button key={stat.key} type="button" onClick={() => { setFilter(stat.key); setSelectedTag(""); }}
             className={`min-h-[88px] rounded-xl border p-[12px] text-left transition-all hover:-translate-y-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-[14px] ${filter === stat.key && !selectedTag ? "border-foreground/25 bg-card/55" : "border-border/20 bg-card/20 hover:border-border/35 hover:bg-card/35"}`}
           >
             <div className="flex items-center justify-between mb-[6px]">
               <span className="text-[10px] font-medium tracking-normal text-muted-foreground sm:text-[11px]">{stat.label}</span>
-              <stat.icon className={`h-[12px] w-[12px] ${filter === stat.key && !selectedTag ? "text-foreground/75" : "text-muted-foreground"}`} />
+              <Icon name={stat.icon} className={`h-[12px] w-[12px] ${filter === stat.key && !selectedTag ? "text-foreground/75" : "text-muted-foreground"}`} />
             </div>
             <p className="font-mono text-[22px] font-semibold leading-none tracking-[-0.02em] sm:text-[26px]">{stat.value}</p>
           </button>
@@ -223,7 +223,7 @@ export function AdminDashboard() {
         <Card className="min-h-[88px] bg-card/20 p-[12px] text-left shadow-none sm:p-[14px]">
           <div className="flex items-center justify-between mb-[6px]">
             <span className="text-[10px] font-medium tracking-normal text-muted-foreground sm:text-[11px]">浏览量</span>
-            <TrendingUp className="h-[12px] w-[12px] text-muted-foreground/35" />
+            <Icon name="trending-up" className="h-[12px] w-[12px] text-muted-foreground/35" />
           </div>
           <p className="font-mono text-[22px] font-semibold leading-none tracking-[-0.02em] sm:text-[26px]">{viewStats?.totalViews?.toLocaleString() ?? "—"}</p>
         </Card>
@@ -232,7 +232,7 @@ export function AdminDashboard() {
       {/* ═══════════ 搜索框 ═══════════ */}
       <div className="mb-[16px]">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-[12px] top-1/2 -translate-y-1/2 h-[14px] w-[14px] text-muted-foreground/50" />
+          <Icon name="search" className="pointer-events-none absolute left-[12px] top-1/2 -translate-y-1/2 h-[14px] w-[14px] text-muted-foreground/50" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -261,7 +261,7 @@ export function AdminDashboard() {
             <div className={`mb-[10px] flex min-h-[40px] flex-wrap items-center justify-between gap-[8px] rounded-lg border border-border/20 bg-card/20 px-[14px] py-[4px] transition-all shrink-0 ${selectedSlugs.size > 0 ? "border-foreground/25 bg-card/40" : ""}`}>
               <div className="flex items-center gap-[10px]">
                 <Button type="button" variant="ghost" size="sm" onClick={toggleSelectAll} className="min-h-[32px] px-[6px] text-muted-foreground hover:text-foreground">
-                  {selectedSlugs.size === filteredPosts.length ? <CheckSquare className="size-3.5 text-foreground/80" /> : <Square className="size-3.5" />}
+                  {selectedSlugs.size === filteredPosts.length ? <Icon name="check-square" className="size-3.5 text-foreground/80" /> : <Icon name="square" className="size-3.5" />}
                   <span className="text-[12px]">{selectedSlugs.size > 0 ? `已选 ${selectedSlugs.size} 项` : "全选"}</span>
                 </Button>
               </div>
@@ -269,13 +269,13 @@ export function AdminDashboard() {
               {selectedSlugs.size > 0 && (
                 <div className="flex items-center gap-[6px] animate-fade-in">
                   <Button type="button" variant="outline" size="xs" onClick={() => handleBatchOperate("publish")} disabled={batchOperating} className="h-[28px] px-[10px] text-[11px]">
-                    <Eye className="size-3" /> 发布
+                    <Icon name="eye" className="size-3" /> 发布
                   </Button>
                   <Button type="button" variant="outline" size="xs" onClick={() => handleBatchOperate("unpublish")} disabled={batchOperating} className="h-[28px] px-[10px] text-[11px]">
-                    <EyeOff className="size-3" /> 撤回
+                    <Icon name="eye-off" className="size-3" /> 撤回
                   </Button>
                   <Button type="button" variant="destructive" size="xs" onClick={() => handleBatchOperate("delete")} disabled={batchOperating} className="h-[28px] px-[10px] text-[11px]">
-                    <Trash2 className="size-3" /> 删除
+                    <Icon name="trash" className="size-3" /> 删除
                   </Button>
                 </div>
               )}
@@ -286,13 +286,13 @@ export function AdminDashboard() {
             <div className="space-y-[6px] shrink-0">{[1, 2, 3].map((i) => <div key={i} className="h-[72px] animate-pulse rounded-xl border border-border/10 bg-card/5" />)}</div>
           ) : filteredPosts.length === 0 ? (
             <Card variant="outline" className="shrink-0 border-dashed py-[52px] text-center">
-              <FileText className="mx-auto mb-[12px] h-[24px] w-[24px] text-muted-foreground/20" />
+              <Icon name="file-text" className="mx-auto mb-[12px] h-[24px] w-[24px] text-muted-foreground/20" />
               <p className="text-[13px] text-muted-foreground mb-[12px]">
                 {search || selectedTag ? "没有符合条件的文章" : "暂无文章"}
               </p>
               {!search && !selectedTag && (
                 <Link href="/admin/editor" className="inline-flex items-center gap-[4px] h-[34px] px-[12px] rounded-md bg-foreground/8 text-[12px] text-foreground/80 hover:bg-foreground/15 transition-all">
-                  写第一篇 <ArrowRight className="h-[11px] w-[11px]" />
+                  写第一篇 <Icon name="arrow-right" className="h-[11px] w-[11px]" />
                 </Link>
               )}
             </Card>
@@ -310,7 +310,7 @@ export function AdminDashboard() {
 
                   {/* 复选框 */}
                   <Button type="button" variant="ghost" size="icon" onClick={() => toggleSelect(post.slug)} className={`h-[36px] w-[36px] shrink-0 ${selectedSlugs.has(post.slug) ? "text-foreground/80" : "text-muted-foreground"}`} aria-label={`选择 ${post.title}`}>
-                    {selectedSlugs.has(post.slug) ? <CheckSquare className="size-3.5" /> : <Square className="size-3.5" />}
+                    {selectedSlugs.has(post.slug) ? <Icon name="check-square" className="size-3.5" /> : <Icon name="square" className="size-3.5" />}
                   </Button>
 
                   {/* 状态指示点 */}
@@ -323,7 +323,7 @@ export function AdminDashboard() {
                     </div>
                     <div className="flex items-center gap-[8px] text-[11px] text-muted-foreground">
                       <span>{timeAgo(post.updatedAt || post.createdAt, dateSettings)}</span>
-                      <span className="flex items-center gap-[2px] font-mono"><Eye className="h-[9px] w-[9px]" />{(post.viewCount ?? 0).toLocaleString()}</span>
+                      <span className="flex items-center gap-[2px] font-mono"><Icon name="eye" className="h-[9px] w-[9px]" />{(post.viewCount ?? 0).toLocaleString()}</span>
                       {post.tags.length > 0 && <span>{post.tags.slice(0, 2).join(" · ")}</span>}
                     </div>
                   </div>
@@ -331,13 +331,13 @@ export function AdminDashboard() {
                   {/* 操作按钮 — hover/focus 显现 */}
                   <div className="flex shrink-0 items-center gap-[2px] opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                     <a href={`/posts/${post.slug}`} target="_blank" rel="noopener noreferrer" title="预览" aria-label={`预览 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-foreground/[0.06] hover:text-foreground/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      <ExternalLink className="h-[12px] w-[12px]" />
+                      <Icon name="external-link" className="h-[12px] w-[12px]" />
                     </a>
                     <Link href={`/admin/editor/${post.slug}`} title="编辑" aria-label={`编辑 ${post.title}`} className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-amber-500/10 hover:text-amber-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:bg-amber-400/10 dark:hover:text-amber-300">
-                      <Edit className="h-[12px] w-[12px]" />
+                      <Icon name="edit" className="h-[12px] w-[12px]" />
                     </Link>
                     <Button type="button" variant="ghost" size="icon" onClick={() => handleDelete(post.slug, post.title)} disabled={deleting === post.slug} title="删除" aria-label={`删除 ${post.title}`} className="h-[36px] w-[36px] text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:bg-red-400/10 dark:hover:text-red-300">
-                      <Trash2 className={`size-3.5 ${deleting === post.slug ? "animate-pulse" : ""}`} />
+                      <Icon name="trash" className={`size-3.5 ${deleting === post.slug ? "animate-pulse" : ""}`} />
                     </Button>
                   </div>
                 </div>
@@ -384,7 +384,7 @@ export function AdminDashboard() {
           {viewStats && viewStats.topPosts.length > 0 && (
             <div>
               <h3 className="mb-[8px] flex items-center gap-[4px] text-[10px] font-medium tracking-normal text-muted-foreground">
-                <BarChart3 className="h-[10px] w-[10px] text-amber-700/75 dark:text-amber-400/75" />热门
+                <Icon name="chart" className="h-[10px] w-[10px] text-amber-700/75 dark:text-amber-400/75" />热门
               </h3>
               <div className="space-y-[2px]">
                 {viewStats.topPosts.slice(0, 5).map((item, i) => (

@@ -5,10 +5,7 @@ import {
   transferLocalToImgbed, transferExternalToImgbed, transferKeysToImgbed,
   type MediaItem,
 } from "@/lib/api";
-import {
-  Trash2, Image as ImageIcon, Grid, List, Upload,
-  Copy, Check, X, Eye, ImageDown, CloudUpload,
-} from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -226,7 +223,7 @@ export function AdminMedia() {
               onClick={handleDeleteSelected}
               className="min-h-[44px] px-[12px] text-[12px] sm:min-h-[36px]"
             >
-              {!deleting && <Trash2 className="size-3.5" />}
+              {!deleting && <Icon name="trash" className="size-3.5" />}
               删除 ({selected.size})
             </Button>
           )}
@@ -237,7 +234,7 @@ export function AdminMedia() {
             onClick={() => fileInputRef.current?.click()}
             className="min-h-[44px] px-[14px] text-[12px] sm:min-h-[36px]"
           >
-            {!uploading && <Upload className="size-3.5" />}
+            {!uploading && <Icon name="upload" className="size-3.5" />}
             {uploading ? "上传中..." : "上传"}
           </Button>
           <input ref={fileInputRef} type="file" multiple accept="image/*" onChange={handleFileInput} className="hidden" />
@@ -248,8 +245,8 @@ export function AdminMedia() {
             onValueChange={(value) => setViewMode(value as ViewMode)}
             className="w-auto"
             items={[
-              { value: "grid", label: <span className="inline-flex items-center gap-[4px]"><Grid className="h-[14px] w-[14px]" /><span className="sr-only">网格视图</span></span> },
-              { value: "list", label: <span className="inline-flex items-center gap-[4px]"><List className="h-[14px] w-[14px]" /><span className="sr-only">列表视图</span></span> },
+              { value: "grid", label: <span className="inline-flex items-center gap-[4px]"><Icon name="grid" className="h-[14px] w-[14px]" /><span className="sr-only">网格视图</span></span> },
+              { value: "list", label: <span className="inline-flex items-center gap-[4px]"><Icon name="list" className="h-[14px] w-[14px]" /><span className="sr-only">列表视图</span></span> },
             ]}
           />
         </div>
@@ -266,7 +263,7 @@ export function AdminMedia() {
             : "border-border/25 hover:border-border/40"
         }`}
       >
-        <Upload className={`mx-auto mb-[8px] h-[24px] w-[24px] ${dragOver ? "text-foreground/72" : "text-muted-foreground/25"}`} />
+        <Icon name="upload" className={`mx-auto mb-[8px] h-[24px] w-[24px] ${dragOver ? "text-foreground/72" : "text-muted-foreground/25"}`} />
         <p className="text-[13px] text-muted-foreground">
           {dragOver ? "松开以上传" : "拖拽文件到此处，或"}
           {!dragOver && (
@@ -281,7 +278,7 @@ export function AdminMedia() {
       <Card className="mb-[16px] flex flex-col gap-[10px] bg-card/25 p-[14px] shadow-none sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-[13px] text-foreground flex items-center gap-[5px]">
-            <ImageDown className="h-[13px] w-[13px] text-muted-foreground/60" />外链图片转本地
+            <Icon name="image-down" className="h-[13px] w-[13px] text-muted-foreground/60" />外链图片转本地
           </p>
           <p className="text-[11px] text-muted-foreground mt-[1px] ml-[18px]">扫描所有文章，将外链图片下载到对象存储并替换 URL</p>
         </div>
@@ -314,7 +311,7 @@ export function AdminMedia() {
         <div className="flex flex-col gap-[10px] sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-[13px] text-foreground flex items-center gap-[5px]">
-              <CloudUpload className="h-[13px] w-[13px] shrink-0 text-muted-foreground/60" />转存图床
+              <Icon name="cloud-upload" className="h-[13px] w-[13px] shrink-0 text-muted-foreground/60" />转存图床
             </p>
             <p className="mt-[1px] ml-[18px] text-[11px] text-muted-foreground">
               本地存量与外链媒体转入图床（IMGBED_* 配置），正文引用改写为图床直链
@@ -345,7 +342,7 @@ export function AdminMedia() {
               loading={transferring === "local"}
               className="min-h-[40px] px-[12px] text-[12px] sm:min-h-[34px]"
             >
-              {transferring !== "local" && <CloudUpload className="size-3.5" />}
+              {transferring !== "local" && <Icon name="cloud-upload" className="size-3.5" />}
               {transferring === "local" ? "转存中..." : "本地存量转存"}
             </Button>
             <Button
@@ -356,7 +353,7 @@ export function AdminMedia() {
               loading={transferring === "external"}
               className="min-h-[40px] px-[12px] text-[12px] sm:min-h-[34px]"
             >
-              {transferring !== "external" && <ImageDown className="size-3.5" />}
+              {transferring !== "external" && <Icon name="image-down" className="size-3.5" />}
               {transferring === "external" ? "直传中..." : "外链直传"}
             </Button>
           </div>
@@ -391,7 +388,7 @@ export function AdminMedia() {
         </div>
       ) : media.length === 0 ? (
         <Card variant="outline" className="border-dashed py-[48px] text-center">
-          <ImageIcon className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/25" />
+          <Icon name="image" className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/25" />
           <p className="text-[13px] text-muted-foreground">还没有上传任何文件</p>
         </Card>
       ) : viewMode === "grid" ? (
@@ -412,7 +409,7 @@ export function AdminMedia() {
                 {isImageFile(item.name) ? (
                   <img src={item.url} alt={item.name} className="w-full h-full object-cover" loading="lazy" />
                 ) : (
-                  <ImageIcon className="h-[32px] w-[32px] text-muted-foreground/20" />
+                  <Icon name="image" className="h-[32px] w-[32px] text-muted-foreground/20" />
                 )}
               </div>
 
@@ -422,7 +419,7 @@ export function AdminMedia() {
                   ? "bg-foreground border-foreground"
                   : "border-white/40 bg-black/30 opacity-0 group-hover:opacity-100"
               }`}>
-                {selected.has(item.key) && <Check className="h-[12px] w-[12px] text-background" />}
+                {selected.has(item.key) && <Icon name="check" className="h-[12px] w-[12px] text-background" />}
               </div>
 
               {/* 操作覆盖层 */}
@@ -434,7 +431,7 @@ export function AdminMedia() {
                   title="预览"
                   className="p-[6px] rounded-md bg-black/55 text-white/90 hover:bg-black/75 transition-colors"
                 >
-                  <Eye className="h-[12px] w-[12px]" />
+                  <Icon name="eye" className="h-[12px] w-[12px]" />
                 </button>
                 <button
                   type="button"
@@ -443,7 +440,7 @@ export function AdminMedia() {
                   title="复制链接"
                   className="p-[6px] rounded-md bg-black/55 text-white/90 hover:bg-black/75 transition-colors"
                 >
-                  {copied === item.url ? <Check className="h-[12px] w-[12px] text-emerald-300" /> : <Copy className="h-[12px] w-[12px]" />}
+                  {copied === item.url ? <Icon name="check" className="h-[12px] w-[12px] text-emerald-300" /> : <Icon name="copy" className="h-[12px] w-[12px]" />}
                 </button>
                 <button
                   type="button"
@@ -453,7 +450,7 @@ export function AdminMedia() {
                   title="转存图床"
                   className="p-[6px] rounded-md bg-black/55 text-white/90 hover:bg-black/75 transition-colors disabled:opacity-40"
                 >
-                  <CloudUpload className="h-[12px] w-[12px]" />
+                  <Icon name="cloud-upload" className="h-[12px] w-[12px]" />
                 </button>
                 <button
                   type="button"
@@ -462,7 +459,7 @@ export function AdminMedia() {
                   title="删除"
                   className="p-[6px] rounded-md bg-black/55 text-white/90 hover:bg-red-600/90 transition-colors"
                 >
-                  <Trash2 className="h-[12px] w-[12px]" />
+                  <Icon name="trash" className="h-[12px] w-[12px]" />
                 </button>
               </div>
 
@@ -491,7 +488,7 @@ export function AdminMedia() {
                   ? "bg-foreground border-foreground"
                   : "border-border/35"
               }`}>
-                {selected.has(item.key) && <Check className="h-[11px] w-[11px] text-background" />}
+                {selected.has(item.key) && <Icon name="check" className="h-[11px] w-[11px] text-background" />}
               </div>
 
               {/* 缩略图 */}
@@ -499,7 +496,7 @@ export function AdminMedia() {
                 {isImageFile(item.name) ? (
                   <img src={item.url} alt={item.name} className="w-full h-full object-cover" loading="lazy" />
                 ) : (
-                  <ImageIcon className="h-[16px] w-[16px] text-muted-foreground/25" />
+                  <Icon name="image" className="h-[16px] w-[16px] text-muted-foreground/25" />
                 )}
               </div>
 
@@ -520,7 +517,7 @@ export function AdminMedia() {
                   title="预览"
                   className="h-[36px] w-[36px] text-muted-foreground hover:text-foreground"
                 >
-                  <Eye className="size-3.5" />
+                  <Icon name="eye" className="size-3.5" />
                 </Button>
                 <Button
                   type="button"
@@ -531,7 +528,7 @@ export function AdminMedia() {
                   title="复制链接"
                   className="h-[36px] w-[36px] text-muted-foreground hover:text-foreground"
                 >
-                  {copied === item.url ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3.5" />}
+                  {copied === item.url ? <Icon name="check" className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Icon name="copy" className="size-3.5" />}
                 </Button>
                 <Button
                   type="button"
@@ -543,7 +540,7 @@ export function AdminMedia() {
                   title="转存图床"
                   className="h-[36px] w-[36px] text-muted-foreground hover:text-foreground"
                 >
-                  <CloudUpload className="size-3.5" />
+                  <Icon name="cloud-upload" className="size-3.5" />
                 </Button>
                 <Button
                   type="button"
@@ -554,7 +551,7 @@ export function AdminMedia() {
                   title="删除"
                   className="h-[36px] w-[36px] text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400"
                 >
-                  <Trash2 className="size-3.5" />
+                  <Icon name="trash" className="size-3.5" />
                 </Button>
               </div>
             </div>
@@ -574,7 +571,7 @@ export function AdminMedia() {
                 </DialogDescription>
               </div>
               <Button type="button" variant="ghost" size="icon" onClick={() => setPreview(null)} aria-label="关闭预览" className="min-h-[44px] min-w-[44px] shrink-0 text-muted-foreground hover:text-foreground">
-                <X className="size-4" />
+                <Icon name="x" className="size-4" />
               </Button>
             </DialogHeader>
             <div className="flex min-h-0 flex-1 max-h-[calc(92vh-204px)] items-center justify-center overflow-hidden rounded-lg bg-background/40 sm:max-h-[calc(92vh-148px)]">
@@ -586,7 +583,7 @@ export function AdminMedia() {
                 />
               ) : (
                 <div className="flex h-[200px] w-full items-center justify-center">
-                  <ImageIcon className="h-[48px] w-[48px] text-muted-foreground/25" />
+                  <Icon name="image" className="h-[48px] w-[48px] text-muted-foreground/25" />
                 </div>
               )}
             </div>
@@ -597,7 +594,7 @@ export function AdminMedia() {
                 onClick={() => copyUrl(preview.url)}
                 className="min-h-[40px] px-[12px] text-[12px] sm:min-h-[34px]"
               >
-                {copied === preview.url ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3.5" />}
+                {copied === preview.url ? <Icon name="check" className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Icon name="copy" className="size-3.5" />}
                 {copied === preview.url ? "已复制" : "复制链接"}
               </Button>
               <Button
@@ -606,7 +603,7 @@ export function AdminMedia() {
                 onClick={() => { handleDeleteSingle(preview.key); setPreview(null); }}
                 className="min-h-[40px] px-[12px] text-[12px] sm:min-h-[34px]"
               >
-                <Trash2 className="size-3.5" />删除
+                <Icon name="trash" className="size-3.5" />删除
               </Button>
             </DialogFooter>
           </DialogContent>

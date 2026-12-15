@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { List, ChevronRight } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import type { TocHeading } from "@/lib/markdown";
 
 type Props = {
@@ -76,7 +76,7 @@ export function TableOfContents({ headings }: Props) {
       <nav className="toc-desktop hidden xl:block">
         <div className="sticky top-[100px]">
           <h4 className="mb-[12px] flex items-center gap-[6px] text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-            <List className="h-[12px] w-[12px]" />
+            <Icon name="list" className="h-[12px] w-[12px]" />
             目录
           </h4>
           <ul className="toc-list space-y-[2px]">
@@ -103,9 +103,9 @@ export function TableOfContents({ headings }: Props) {
           className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md border border-border/30 bg-card/40 px-[12px] text-[12px] text-muted-foreground transition-all duration-200 hover:bg-card/60 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[34px]"
           aria-expanded={mobileOpen}
         >
-          <List className="h-[13px] w-[13px]" />
+          <Icon name="list" className="h-[13px] w-[13px]" />
           目录
-          <ChevronRight className={`h-[12px] w-[12px] transition-transform duration-200 ${mobileOpen ? "rotate-90" : ""}`} />
+          <Icon name="chevron-right" className={`h-[12px] w-[12px] transition-transform duration-200 ${mobileOpen ? "rotate-90" : ""}`} />
         </button>
 
         {mobileOpen && (

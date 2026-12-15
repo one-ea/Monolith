@@ -83,7 +83,7 @@
 - **Gitleaks** — 全历史密钥与带密码连接串扫描（CI + `.gitleaks.toml`）
 - **ESLint Security Scan** — `eslint-plugin-security` + SARIF 上报（覆盖前端、Pages Functions、后端、`seo-core`）
 - **Dependabot** — 依赖漏洞告警与自动升级 PR
-- **CodeQL** — GitHub Code Scanning Default Setup（`extended` 查询套件，自动覆盖 `actions` 与全仓 JavaScript/TypeScript）
+- **CodeQL** — 显式 Advanced CodeQL 工作流（`.github/workflows/codeql.yml`：基于 `.github/codeql/codeql-config.yml` 运行 JS/TS `security-and-quality` 与 Actions `security-extended`，覆盖同仓与外部 fork PR）
 
 ## 范围说明
 

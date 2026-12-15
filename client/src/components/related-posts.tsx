@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link } from "wouter";
 import { fetchPosts, type PostMeta } from "@/lib/api";
-import { ArrowRight } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/badge";
 
 type RelatedPostsProps = {
@@ -75,7 +75,7 @@ export function RelatedPosts({ currentSlug, currentTags }: RelatedPostsProps) {
             {/* 底部箭头 */}
             <div className="mt-[12px] flex items-center text-[11px] text-muted-foreground transition-colors group-hover:text-foreground/70">
               阅读全文
-              <ArrowRight className="ml-[4px] h-[10px] w-[10px] translate-x-0 group-hover:translate-x-[3px] transition-transform" />
+              <Icon name="arrow-right" className="ml-[4px] h-[10px] w-[10px] translate-x-0 group-hover:translate-x-[3px] transition-transform" />
             </div>
           </Link>
         ))}

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { fetchSeriesPosts, type SeriesPost } from "@/lib/api";
-import { ChevronLeft, ChevronRight, List } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 
 interface SeriesNavProps {
   seriesSlug: string;
@@ -32,7 +32,7 @@ export function SeriesNav({ seriesSlug, currentSlug }: SeriesNavProps) {
           onClick={() => setExpanded(!expanded)}
           className="series-nav__toggle"
         >
-          <List className="series-nav__icon" />
+          <Icon name="list" className="series-nav__icon" />
           <span className="series-nav__title">
             系列：{seriesSlug}
           </span>
@@ -81,7 +81,7 @@ export function SeriesNav({ seriesSlug, currentSlug }: SeriesNavProps) {
       <div className="series-nav__arrows">
         {prev ? (
           <Link href={`/posts/${prev.slug}`} className="series-nav__arrow series-nav__arrow--prev">
-            <ChevronLeft className="series-nav__arrow-icon" />
+            <Icon name="chevron-left" className="series-nav__arrow-icon" />
             <div className="series-nav__arrow-text">
               <span className="series-nav__arrow-label">上一篇</span>
               <span className="series-nav__arrow-title">{prev.title}</span>
@@ -96,7 +96,7 @@ export function SeriesNav({ seriesSlug, currentSlug }: SeriesNavProps) {
               <span className="series-nav__arrow-label">下一篇</span>
               <span className="series-nav__arrow-title">{next.title}</span>
             </div>
-            <ChevronRight className="series-nav__arrow-icon" />
+            <Icon name="chevron-right" className="series-nav__arrow-icon" />
           </Link>
         ) : (
           <div />

@@ -1,0 +1,96 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  schedule:
+    - cron: "30 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: javascript-typescript
+            build-mode: none
+            use-config-file: true
+          - language: actions
+            build-mode: none
+            use-config-file: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL (JS/TS with custom config)
+        if: matrix.use-config-file
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - name: Initialize CodeQL (Actions)
+        if: ${{ !matrix.use-config-file }}
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: "/language:${{ matrix.language }}"
+          output: ../results
+          upload: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork && 'never' || 'always' }}
+
+      - name: Enforce CodeQL SARIF threshold on fork PRs
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const dir = path.resolve("../results");
+            if (!fs.existsSync(dir)) process.exit(0);
+            const sarifFiles = fs.readdirSync(dir).filter((f) => f.endsWith(".sarif"));
+            let errorCount = 0;
+            let totalCount = 0;
+            for (const file of sarifFiles) {
+              const doc = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
+              for (const run of doc.runs || []) {
+                for (const res of run.results || []) {
+                  totalCount += 1;
+                  const level = res.level || "warning";
+                  if (level === "error") {
+                    errorCount += 1;
+                    const loc = res.locations?.[0]?.physicalLocation?.artifactLocation?.uri || "unknown";
+                    const line = res.locations?.[0]?.physicalLocation?.region?.startLine || 0;
+                    console.error(`[CodeQL error] ${res.ruleId} at ${loc}:${line}: ${res.message?.text || ""}`);
+                  }
+                }
+              }
+            }
+            console.log(`CodeQL fork PR summary (${sarifFiles.length} sarif files): ${totalCount} total results, ${errorCount} error-level results.`);
+            if (errorCount > 0) process.exit(1);
+          '

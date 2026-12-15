@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { ArrowRight, RotateCcw } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import type { PostMeta } from "@/lib/api";
 import type { SiteDateSettings } from "@/lib/site-settings";
 import { buildPublishingCadence, type CadenceBucket } from "@/lib/publishing-cadence";
@@ -65,7 +65,7 @@ export function PublishingCadence({
               onClick={() => onSelectMonth("")}
               className="inline-flex min-h-[44px] items-center gap-[4px] rounded border border-border/25 px-[10px] text-[11px] text-muted-foreground transition-colors hover:border-border/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <RotateCcw className="h-[11px] w-[11px]" />
+              <Icon name="rotate-ccw" className="h-[11px] w-[11px]" />
               重置月份
             </button>
           )}
@@ -75,7 +75,7 @@ export function PublishingCadence({
               className="inline-flex min-h-[44px] items-center gap-[4px] px-[4px] text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               全部归档
-              <ArrowRight className="h-[11px] w-[11px]" />
+              <Icon name="arrow-right" className="h-[11px] w-[11px]" />
             </Link>
           )}
         </div>

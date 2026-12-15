@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Check,
-  CheckCircle2,
-  Clock,
-  Mail,
-  MessageCircle,
-  Trash2,
-} from "lucide-react";
+import { Icon, type IconName } from "@/components/ui/icon";
 import {
   approveGuestbookMessage,
   deleteGuestbookMessage,
@@ -105,10 +98,10 @@ export function AdminGuestbook() {
     }
   };
 
-  const filterButtons: { key: FilterType; label: string; icon: typeof MessageCircle }[] = [
-    { key: "all", label: "全部", icon: MessageCircle },
-    { key: "pending", label: "待审核", icon: Clock },
-    { key: "approved", label: "已通过", icon: CheckCircle2 },
+  const filterButtons: { key: FilterType; label: string; icon: IconName }[] = [
+    { key: "all", label: "全部", icon: "message" },
+    { key: "pending", label: "待审核", icon: "time" },
+    { key: "approved", label: "已通过", icon: "check-circle" },
   ];
 
   return (
@@ -127,7 +120,6 @@ export function AdminGuestbook() {
 
       <div className="mb-[20px] grid grid-cols-3 gap-[10px]">
         {filterButtons.map((item) => {
-          const Icon = item.icon;
           const active = filter === item.key;
           return (
             <button
@@ -138,7 +130,7 @@ export function AdminGuestbook() {
             >
               <div className="flex items-center gap-[8px]">
                 <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-foreground/[0.06]">
-                  <Icon className="h-[14px] w-[14px] text-muted-foreground" />
+                  <Icon name={item.icon} className="h-[14px] w-[14px] text-muted-foreground" />
                 </span>
                 <span>
                   <span className="block text-[20px] font-semibold leading-none">{counts[item.key]}</span>
@@ -165,7 +157,7 @@ export function AdminGuestbook() {
         </div>
       ) : filteredMessages.length === 0 ? (
         <Card variant="outline" className="border-dashed py-[48px] text-center">
-          <MessageCircle className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
+          <Icon name="message" className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
           <p className="text-[13px] text-muted-foreground">
             {filter === "pending" ? "没有待审核留言" : filter === "approved" ? "没有已通过留言" : "还没有留言"}
           </p>
@@ -184,7 +176,7 @@ export function AdminGuestbook() {
                     <span className="text-[13px] font-medium text-foreground">{message.authorName}</span>
                     {message.authorEmail && (
                       <span className="inline-flex max-w-[220px] items-center gap-[4px] truncate text-[11px] text-muted-foreground">
-                        <Mail className="h-[10px] w-[10px] shrink-0" />
+                        <Icon name="mail" className="h-[10px] w-[10px] shrink-0" />
                         {message.authorEmail}
                       </span>
                     )}
@@ -216,7 +208,7 @@ export function AdminGuestbook() {
                       aria-label={`通过 ${message.authorName} 的留言`}
                       className="h-[44px] w-[44px] text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-400 md:h-[36px] md:w-[36px]"
                     >
-                      <Check className="size-3.5" />
+                      <Icon name="check" className="size-3.5" />
                     </Button>
                   )}
                   <Button
@@ -229,7 +221,7 @@ export function AdminGuestbook() {
                     aria-label={`删除 ${message.authorName} 的留言`}
                     className="h-[44px] w-[44px] text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 md:h-[36px] md:w-[36px]"
                   >
-                    <Trash2 className="size-3.5" />
+                    <Icon name="trash" className="size-3.5" />
                   </Button>
                 </div>
               </div>
