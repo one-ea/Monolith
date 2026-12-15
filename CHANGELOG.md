@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.13.0](https://github.com/one-ea/Monolith/compare/v2.12.2...v2.13.0) (2026-12-15)
+
+
+### ✨ Features
+
+* **platform:** upgrade major dependencies, converge icons, and add fork-safe CodeQL workflow ([#239](https://github.com/one-ea/Monolith/issues/239)) ([b7f975f](https://github.com/one-ea/Monolith/commit/b7f975f8fababcad2c08689029114ebaeefe99e6))
+
 ## [2.12.2](https://github.com/one-ea/Monolith/compare/v2.12.1...v2.12.2) (2026-12-15)
 
 
