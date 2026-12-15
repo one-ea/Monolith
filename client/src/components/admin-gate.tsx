@@ -164,7 +164,7 @@ export function AdminGate({
           className="sr-only"
           onFocus={() => focusBoundary("last")}
         />
-        <div className="overflow-hidden rounded-md border border-border/35 bg-card/95 shadow-[0_28px_90px_oklch(0_0_0_/_38%)] backdrop-blur-xl">
+        <div className="max-h-[92vh] overflow-y-auto rounded-md border border-border/35 bg-card/95 shadow-[0_28px_90px_oklch(0_0_0_/_38%)] backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-border/20 px-[18px] py-[14px]">
             <div className="flex items-center gap-[10px]">
               <div className="flex h-[32px] w-[32px] items-center justify-center rounded-md border border-foreground/16 bg-foreground/[0.06] text-foreground/72">
@@ -179,7 +179,7 @@ export function AdminGate({
               ref={closeButtonRef}
               type="button"
               onClick={onClose}
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-[36px] md:w-[36px]"
               aria-label="关闭管理验证"
             >
               <X className="h-[15px] w-[15px]" />
