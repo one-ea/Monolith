@@ -43,6 +43,8 @@ describe("public notification contrast regression guard", () => {
     expect(classes).not.toContain("text-red-500/80");
     expect(classes).not.toContain("text-red-500");
     expect(classes).not.toContain("text-red-400");
+    expect(classes).toContain("min-h-[44px]");
+    expect(classes).not.toContain("h-[38px]");
   });
 
   it("renders accessible light and dark classes on success and error status banners", () => {

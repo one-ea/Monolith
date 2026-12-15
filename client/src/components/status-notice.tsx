@@ -54,7 +54,7 @@ export function LoadErrorNotice({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-[12px] inline-flex h-[38px] items-center justify-center rounded-md border border-border/30 px-[12px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="mt-[12px] inline-flex min-h-[44px] items-center justify-center rounded-md border border-border/30 px-[14px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {retryLabel}
         </button>
