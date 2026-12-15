@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.2](https://github.com/one-ea/Monolith/compare/v2.12.1...v2.12.2) (2026-12-15)
+
+
+### 🐛 Bug Fixes
+
+* **client:** support Turnstile in AdminGate and update security pins ([#234](https://github.com/one-ea/Monolith/issues/234), [#235](https://github.com/one-ea/Monolith/issues/235)) ([#236](https://github.com/one-ea/Monolith/issues/236)) ([d22cf7c](https://github.com/one-ea/Monolith/commit/d22cf7cf4b523573750254bc7dc32172b830ab6e))
+
 ## [2.12.1](https://github.com/one-ea/Monolith/compare/v2.12.0...v2.12.1) (2026-12-14)
 
 
