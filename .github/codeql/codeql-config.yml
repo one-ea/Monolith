@@ -1,18 +1,24 @@
 name: Custom CodeQL Configuration
+# 说明：当前仓库启用 GitHub Code Scanning Default Setup（extended 查询套件，自动扫描全仓 JS/TS 与 actions）。
+# 本文件保留为切换至 Advanced Setup 工作流时的自定义配置模板。
 
-# 排除无需扫描的路径
+# 排除无需扫描的路径与测试夹具
 paths-ignore:
   - '**/node_modules/**'
   - '**/dist/**'
   - '**/*.config.*'
   - '**/*.min.js'
+  - '**/*.test.ts'
+  - '**/*.test.tsx'
   - 'scripts/**'
   - '.github/**'
 
-# 排除无需扫描的测试文件（测试中常有意构造的"不安全"代码）
+# 覆盖全部运行时代码面（前端、Pages Functions 边缘代理/预渲染、后端 Workers、共享 SEO 核心包）
 paths:
   - 'client/src/**'
+  - 'client/functions/**'
   - 'server/src/**'
+  - 'packages/seo-core/src/**'
 
 # 仅扫描 JavaScript/TypeScript 相关查询套件
 queries:

@@ -47,26 +47,28 @@
 ## 安全设计
 
 ### 认证与会话
+- 后台密码与 `MCP_API_TOKEN` 统一采用恒时比较（`secretEquals`，SHA-256 + UTF-16 码元），防时序与未代理对碰撞
 - JWT 签名认证，有效期 7 天，密钥经 `wrangler secret` 注入
+- 内容访问锁（文章/标签/分类/系列）使用 PBKDF2 + `HttpOnly` Cookie
 - 后台登录速率限制：5 次 / 15 分钟 / IP（边缘 Map 实现）
-- 管理入口路径隐藏，前台不暴露 `/admin` 链接
+- 管理入口路径隐藏，前台不暴露 `/admin` 链接；`*-status` 探测端点均需管理员认证，仅返回配置布尔状态及非敏感生效标识（如 `/api/admin/ae-status` 的 `effectiveAccountId`、`/api/admin/integration-status` 的 `effectiveSiteOrigin`），绝不返回任何密钥值
 
 ### 输入与输出
-- DOMPurify 预过滤所有用户富文本（评论、文章正文）
-- Markdown 渲染拦截 `javascript:` / `data:` 协议 URI
+- DOMPurify 预过滤所有用户富文本（评论、文章正文）；自定义代码注入仅允许外部 `src` 脚本并隔离首屏启动缓存
+- Markdown 与爬虫预渲染拦截 `javascript:` / `data:` 及控制字符绕过 URI
 - 评论 API 公开返回剥离 `authorEmail`，头像改用 DiceBear 派生
-- 反垃圾：Honeypot 蜜罐字段 + 时间戳校验
+- 反垃圾：Honeypot 蜜罐字段 + 时间戳校验 + 可选 Turnstile
 
 ### 网络与边缘
-- HSTS / X-Frame-Options / X-Content-Type-Options / Referrer-Policy / Permissions-Policy 全套响应头
+- HSTS / X-Content-Type-Options / Referrer-Policy / Permissions-Policy 全套响应头（`/api/*` 强制 `X-Frame-Options: DENY`，仅 `/cdn/*` 豁免以支持 PDF iframe 嵌入预览）
 - CORS 动态反射白名单 Origin（Workers + Pages Function 双侧同步）
-- SSRF 防护：仅允许 HTTPS，拦截 RFC1918 / loopback / link-local 内网段
+- SSRF 防护：仅允许 HTTPS，拦截 RFC1918 / loopback / link-local / 元数据内网段
 - 生产环境关闭 source map（`sourcemap: false`）
 
 ### 存储与密钥
-- 所有密钥（`ADMIN_PASSWORD` / `JWT_SECRET` / `REACTION_SALT` 等）通过 Wrangler Secrets 注入，**不入仓库**
-- `.env*` / `.dev.vars` 全量 gitignore
-- D1 全部使用 Drizzle 参数化查询，禁止 `sql.raw()` 字符串拼接
+- 所有密钥（`ADMIN_PASSWORD` / `JWT_SECRET` / `REACTION_SALT` / `MCP_API_TOKEN` / `CLOUDFLARE_API_TOKEN` 等）通过 Wrangler Secrets 注入，**不入仓库**
+- `.env*` / `.dev.vars*` / `*.pem` / `*.key` 与本机 AI/IDE 目录由 `.gitignore` 与 CI `Push Boundaries` 联合拦截
+- D1 / Turso / PostgreSQL 全部使用参数化查询，禁止 `sql.raw()` 字符串拼接
 - R2 上传文件名随机化（`uploads/时间戳-随机串.扩展名`），防猜测
 
 ### 隐私与合规
@@ -76,17 +78,20 @@
 - `/api/health` 端点已剥离基础设施提供商信息
 
 ### 自动化扫描
-- **CodeRabbit** — PR 级别 AI 代码审查
-- **Gitleaks / TruffleHog** — 密钥泄漏检测（CI）
-- **Dependabot** — 依赖漏洞 + 自动 PR
-- **CodeQL** — 静态安全分析
+- **Push Boundaries** — 推送目录白/黑名单与非权威锁文件拦截（CI）
+- **CodeRabbit** — PR 级别路径化 AI 代码审查与 Anti-Slop 检测
+- **Gitleaks** — 全历史密钥与带密码连接串扫描（CI + `.gitleaks.toml`）
+- **ESLint Security Scan** — `eslint-plugin-security` + SARIF 上报（覆盖前端、Pages Functions、后端、`seo-core`）
+- **Dependabot** — 依赖漏洞告警与自动升级 PR
+- **CodeQL** — GitHub Code Scanning Default Setup（`extended` 查询套件，自动覆盖 `actions` 与全仓 JavaScript/TypeScript）
 
 ## 范围说明
 
 **本策略覆盖**：
-- `client/`（React 前端）
-- `server/`（Hono Workers 后端）
-- `scripts/` 部署脚本
+- `client/`（React 前端与 `client/functions/` Pages Functions）
+- `server/`（Hono Workers 后端与存储适配器）
+- `packages/seo-core/`（共享 SEO / Markdown / 修订核心包）
+- `scripts/` 部署与守卫脚本
 - `.github/workflows/` CI/CD 配置
 
 **不在范围**：
@@ -103,4 +108,4 @@ _暂无公开记录。_
 
 ---
 
-最后更新：2026-04-25
+最后更新：2026-12-15
