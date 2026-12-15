@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createTurnstileScriptLoader } from "@/lib/admin-auth-ui";
 
 type TurnstileRenderOptions = {
   sitekey: string;
@@ -20,38 +21,14 @@ declare global {
   }
 }
 
-function loadTurnstileScript(onBoot: () => void, onError: () => void): () => void {
-  const existing = document.querySelector<HTMLScriptElement>("script[data-turnstile-api]");
-  if (existing && existing.dataset.turnstileFailed === "true") {
-    existing.remove();
-  }
-
-  const target = document.querySelector<HTMLScriptElement>("script[data-turnstile-api]");
-  const script = target ?? document.createElement("script");
-  const handleLoad = () => {
-    delete script.dataset.turnstileFailed;
-    onBoot();
-  };
-  const handleError = () => {
-    script.dataset.turnstileFailed = "true";
-    onError();
-  };
-
-  script.addEventListener("load", handleLoad, { once: true });
-  script.addEventListener("error", handleError, { once: true });
-
-  if (!target) {
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.dataset.turnstileApi = "true";
-    document.head.appendChild(script);
-  }
-
-  return () => {
-    script.removeEventListener("load", handleLoad);
-    script.removeEventListener("error", handleError);
-  };
-}
+const ensureTurnstileScript = createTurnstileScriptLoader({
+  findScript: () => document.querySelector<HTMLScriptElement>("script[data-turnstile-api]"),
+  createScript: () => document.createElement("script"),
+  appendScript: (script) => {
+    document.head.appendChild(script as HTMLScriptElement);
+  },
+  hasApi: () => Boolean(window.turnstile),
+});
 
 /**
  * Cloudflare Turnstile 显式渲染组件：
@@ -81,7 +58,6 @@ export function TurnstileWidget({
   useEffect(() => {
     if (!sitekey) return;
     let observer: MutationObserver | null = null;
-    let cleanupScript: (() => void) | null = null;
     let cancelled = false;
 
     const siteTheme = (): "light" | "dark" =>
@@ -114,14 +90,17 @@ export function TurnstileWidget({
     if (window.turnstile) {
       boot();
     } else {
-      cleanupScript = loadTurnstileScript(boot, () => {
-        if (!cancelled) setWidgetError(true);
-      });
+      ensureTurnstileScript()
+        .then(() => {
+          boot();
+        })
+        .catch(() => {
+          if (!cancelled) setWidgetError(true);
+        });
     }
 
     return () => {
       cancelled = true;
-      cleanupScript?.();
       observer?.disconnect();
       if (widgetIdRef.current !== null) {
         window.turnstile?.remove(widgetIdRef.current);

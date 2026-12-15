@@ -9,6 +9,9 @@ import {
 } from "@/lib/admin-auth-ui";
 import { ArrowRight, KeyRound, ShieldCheck, X } from "lucide-react";
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([data-focus-guard])';
+
 /**
  * 管理后台暗门组件
  * 触发方式：双击 Logo / Ctrl+Shift+A
@@ -31,24 +34,36 @@ export function AdminGate({
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [, setLocation] = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+  // 每次打开/关闭递增会话代际，确保关闭或重开前的旧异步请求不污染当前周期状态
+  const sessionIdRef = useRef(0);
 
   const turnstileRequired = Boolean(turnstileSitekey);
 
   // 打开时同步检查登录态与公共 Turnstile 配置
   useEffect(() => {
-    if (!open) return;
+    sessionIdRef.current += 1;
+    const openSessionId = sessionIdRef.current;
+
+    if (!open) {
+      setLoading(false);
+      return;
+    }
+
     let cancelled = false;
     let focusTimer: ReturnType<typeof setTimeout> | null = null;
     setChecking(true);
+    setLoading(false);
     setPassword("");
     setError("");
     setTurnstileSitekey("");
     setTurnstileToken("");
     setTurnstileResetKey(0);
+    closeButtonRef.current?.focus();
 
     Promise.all([checkAuth(), fetchPublicSettings().catch(() => null)]).then(([ok, settings]) => {
-      if (cancelled) return;
+      if (cancelled || sessionIdRef.current !== openSessionId) return;
       if (ok) {
         onClose();
         setLocation("/admin");
@@ -56,11 +71,16 @@ export function AdminGate({
       }
       setTurnstileSitekey(resolveTurnstileSitekey(settings));
       setChecking(false);
-      focusTimer = setTimeout(() => inputRef.current?.focus(), 100);
+      focusTimer = setTimeout(() => {
+        if (!cancelled && sessionIdRef.current === openSessionId) {
+          inputRef.current?.focus();
+        }
+      }, 100);
     });
 
     return () => {
       cancelled = true;
+      sessionIdRef.current += 1;
       if (focusTimer !== null) clearTimeout(focusTimer);
     };
   }, [open, onClose, setLocation]);
@@ -74,13 +94,16 @@ export function AdminGate({
         return;
       }
 
+      const submitSessionId = sessionIdRef.current;
       setLoading(true);
       setError("");
       try {
         await login(password, turnstileToken || undefined);
+        if (sessionIdRef.current !== submitSessionId) return;
         onClose();
         setLocation("/admin");
       } catch (err) {
+        if (sessionIdRef.current !== submitSessionId) return;
         const classified = classifyAdminLoginError(err, {
           turnstileRequired,
           sentTurnstileToken: Boolean(turnstileToken),
@@ -93,6 +116,7 @@ export function AdminGate({
         if (classified.shouldReloadSettings && !turnstileSitekey) {
           fetchPublicSettings()
             .then((settings) => {
+              if (sessionIdRef.current !== submitSessionId) return;
               const resolved = resolveTurnstileSitekey(settings);
               if (resolved) setTurnstileSitekey(resolved);
             })
@@ -103,40 +127,31 @@ export function AdminGate({
           inputRef.current?.focus();
         }
       } finally {
-        setLoading(false);
+        if (sessionIdRef.current === submitSessionId) {
+          setLoading(false);
+        }
       }
     },
     [password, turnstileRequired, turnstileToken, turnstileSitekey, onClose, setLocation]
   );
 
-  // ESC 关闭，并将键盘焦点限制在弹窗内
+  // 使用首尾哨兵守卫实现焦点闭环，不劫持 Tab，使浏览器原生 Tab 顺序可进入 Turnstile closed shadow root iframe
+  const focusBoundary = useCallback((edge: "first" | "last") => {
+    const focusableElements = Array.from(
+      modalRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) || []
+    ).filter((element) => !element.hasAttribute("disabled") && element.offsetParent !== null);
+
+    if (focusableElements.length === 0) return;
+    const target = edge === "first" ? focusableElements[0] : focusableElements[focusableElements.length - 1];
+    target.focus();
+  }, []);
+
+  // ESC 关闭弹窗
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose();
-        return;
-      }
-
-      if (e.key !== "Tab") return;
-
-      const focusableElements = Array.from(
-        modalRef.current?.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        ) || []
-      ).filter((element) => !element.hasAttribute("disabled") && element.offsetParent !== null);
-
-      if (focusableElements.length === 0) return;
-
-      const first = focusableElements[0];
-      const last = focusableElements[focusableElements.length - 1];
-
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
       }
     };
     window.addEventListener("keydown", handler);
@@ -161,6 +176,13 @@ export function AdminGate({
         aria-labelledby="admin-gate-title"
         className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 animate-in fade-in slide-in-from-top-2 duration-200"
       >
+        <span
+          tabIndex={0}
+          aria-hidden="true"
+          data-focus-guard="start"
+          className="sr-only"
+          onFocus={() => focusBoundary("last")}
+        />
         <div className="overflow-hidden rounded-md border border-border/35 bg-card/95 shadow-[0_28px_90px_oklch(0_0_0_/_38%)] backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-border/20 px-[18px] py-[14px]">
             <div className="flex items-center gap-[10px]">
@@ -173,6 +195,7 @@ export function AdminGate({
               </div>
             </div>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -271,6 +294,13 @@ export function AdminGate({
             )}
           </div>
         </div>
+        <span
+          tabIndex={0}
+          aria-hidden="true"
+          data-focus-guard="end"
+          className="sr-only"
+          onFocus={() => focusBoundary("first")}
+        />
       </div>
     </>
   );

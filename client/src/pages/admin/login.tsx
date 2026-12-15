@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { login, checkAuth, fetchPublicSettings } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -19,15 +19,24 @@ export function AdminLogin() {
   const [turnstileSitekey, setTurnstileSitekey] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     document.title = "管理登录 | Monolith";
-    checkAuth().then((ok) => { if (ok) setLocation("/admin"); });
+    checkAuth().then((ok) => {
+      if (mountedRef.current && ok) setLocation("/admin");
+    });
     fetchPublicSettings()
       .then((settings) => {
-        setTurnstileSitekey(resolveTurnstileSitekey(settings));
+        if (mountedRef.current) {
+          setTurnstileSitekey(resolveTurnstileSitekey(settings));
+        }
       })
       .catch(() => {});
+    return () => {
+      mountedRef.current = false;
+    };
   }, [setLocation]);
 
   const turnstileRequired = Boolean(turnstileSitekey);
@@ -42,8 +51,10 @@ export function AdminLogin() {
     setLoading(true);
     try {
       await login(password, turnstileToken || undefined);
+      if (!mountedRef.current) return;
       setLocation("/admin");
     } catch (err) {
+      if (!mountedRef.current) return;
       const classified = classifyAdminLoginError(err, {
         turnstileRequired,
         sentTurnstileToken: Boolean(turnstileToken),
@@ -56,6 +67,7 @@ export function AdminLogin() {
       if (classified.shouldReloadSettings && !turnstileSitekey) {
         fetchPublicSettings()
           .then((settings) => {
+            if (!mountedRef.current) return;
             const resolved = resolveTurnstileSitekey(settings);
             if (resolved) setTurnstileSitekey(resolved);
           })
@@ -65,7 +77,9 @@ export function AdminLogin() {
         setPassword("");
       }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   };
 
