@@ -1,5 +1,7 @@
 export const DEFAULT_ADMIN_LOGIN_ERROR = "登录失败，请重试";
 export const TURNSTILE_API_SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+export const ADMIN_GATE_FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([data-focus-guard])';
 
 export interface PublicTurnstileSettings {
   turnstile_enabled?: string;
@@ -145,4 +147,135 @@ export function classifyAdminLoginError(
     shouldReloadSettings: code === "turnstile_required",
     shouldClearPassword: !isTurnstileError && !isConfigError && message === "密码错误",
   };
+}
+
+export interface FocusableElementLike {
+  hasAttribute: (name: string) => boolean;
+  offsetParent?: unknown;
+  focus?: () => void;
+}
+
+export interface FocusContainerLike {
+  querySelectorAll: (selector: string) => ArrayLike<FocusableElementLike>;
+}
+
+/**
+ * 聚焦暗门弹窗内可见且未禁用的首个或最后一个可聚焦元素（由首尾哨兵守卫触发）。
+ */
+export function focusAdminGateBoundary(
+  container: FocusContainerLike | null | undefined,
+  edge: "first" | "last",
+): FocusableElementLike | null {
+  if (!container) return null;
+  const focusableElements = Array.from(container.querySelectorAll(ADMIN_GATE_FOCUSABLE_SELECTOR)).filter(
+    (element) =>
+      !element.hasAttribute("disabled")
+      && !element.hasAttribute("hidden")
+      && element.offsetParent !== null
+      && typeof element.focus === "function",
+  );
+  if (focusableElements.length === 0) return null;
+  const target = edge === "first" ? focusableElements[0] : focusableElements[focusableElements.length - 1];
+  target.focus?.();
+  return target;
+}
+
+export interface AdminGateSession {
+  readonly currentId: number;
+  advance: () => number;
+  isCurrent: (sessionId: number) => boolean;
+}
+
+/**
+ * 创建暗门弹窗会话代际追踪器：每次打开或关闭清理时递增代际，隔离跨周期异步响应。
+ */
+export function createAdminGateSession(): AdminGateSession {
+  let id = 0;
+  return {
+    get currentId() {
+      return id;
+    },
+    advance() {
+      id += 1;
+      return id;
+    },
+    isCurrent(sessionId: number) {
+      return id === sessionId;
+    },
+  };
+}
+
+export interface AdminGateSubmitInput {
+  password: string;
+  loading: boolean;
+  turnstileRequired: boolean;
+  turnstileToken: string;
+  turnstileSitekey: string;
+}
+
+export interface AdminGateSubmitCallbacks {
+  login: (password: string, turnstileToken?: string) => Promise<unknown>;
+  fetchPublicSettings: () => Promise<PublicTurnstileSettings | null | undefined>;
+  setLoading: (loading: boolean) => void;
+  setError: (error: string) => void;
+  setPassword: (password: string) => void;
+  setTurnstileSitekey: (sitekey: string) => void;
+  setTurnstileToken: (token: string) => void;
+  resetTurnstile: () => void;
+  focusPassword: () => void;
+  onSuccess: () => void;
+}
+
+/**
+ * 执行暗门弹窗登录提交流程，并以会话代际隔离关闭/重开后的过期异步结果。
+ */
+export async function executeAdminGateSubmit(
+  session: AdminGateSession,
+  input: AdminGateSubmitInput,
+  callbacks: AdminGateSubmitCallbacks,
+): Promise<void> {
+  if (input.loading || !input.password) return;
+  const trimmedToken = input.turnstileToken.trim();
+  if (input.turnstileRequired && !trimmedToken) {
+    callbacks.setError("请先完成人机验证");
+    return;
+  }
+
+  const submitSessionId = session.currentId;
+  callbacks.setLoading(true);
+  callbacks.setError("");
+  try {
+    await callbacks.login(input.password, trimmedToken || undefined);
+    if (!session.isCurrent(submitSessionId)) return;
+    callbacks.onSuccess();
+  } catch (err) {
+    if (!session.isCurrent(submitSessionId)) return;
+    const classified = classifyAdminLoginError(err, {
+      turnstileRequired: input.turnstileRequired,
+      sentTurnstileToken: Boolean(trimmedToken),
+    });
+    callbacks.setError(classified.message);
+    if (classified.shouldResetTurnstile) {
+      callbacks.setTurnstileToken("");
+      callbacks.resetTurnstile();
+    }
+    if (classified.shouldReloadSettings && !input.turnstileSitekey) {
+      callbacks
+        .fetchPublicSettings()
+        .then((settings) => {
+          if (!session.isCurrent(submitSessionId)) return;
+          const resolved = resolveTurnstileSitekey(settings);
+          if (resolved) callbacks.setTurnstileSitekey(resolved);
+        })
+        .catch(() => {});
+    }
+    if (classified.shouldClearPassword) {
+      callbacks.setPassword("");
+      callbacks.focusPassword();
+    }
+  } finally {
+    if (session.isCurrent(submitSessionId)) {
+      callbacks.setLoading(false);
+    }
+  }
 }

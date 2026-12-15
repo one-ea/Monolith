@@ -1,10 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import adminGateSource from "../src/components/admin-gate.tsx?raw";
 import {
+  ADMIN_GATE_FOCUSABLE_SELECTOR,
   DEFAULT_ADMIN_LOGIN_ERROR,
   canSubmitAdminLogin,
   classifyAdminLoginError,
+  createAdminGateSession,
   createTurnstileScriptLoader,
+  executeAdminGateSubmit,
+  focusAdminGateBoundary,
   resolveTurnstileSitekey,
+  type FocusContainerLike,
+  type FocusableElementLike,
+  type PublicTurnstileSettings,
   type ScriptElementLike,
 } from "../src/lib/admin-auth-ui";
 
@@ -183,5 +191,320 @@ describe("createTurnstileScriptLoader", () => {
     fake.setApiReady(true);
     fake.scripts[0].emit("load");
     await expect(p2).resolves.toBeUndefined();
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+describe("AdminGate session lifecycle & submit", () => {
+  function createHarness() {
+    const state = {
+      loading: false,
+      error: "",
+      password: "secret",
+      turnstileSitekey: "0x4AAA",
+      turnstileToken: "tok-1",
+      resetCount: 0,
+      focusCount: 0,
+      successCount: 0,
+    };
+    const callbacks = {
+      login: vi.fn<(...args: [string, string?]) => Promise<unknown>>().mockResolvedValue("jwt"),
+      fetchPublicSettings: vi.fn<() => Promise<PublicTurnstileSettings | null>>().mockResolvedValue(null),
+      setLoading: (loading: boolean) => {
+        state.loading = loading;
+      },
+      setError: (error: string) => {
+        state.error = error;
+      },
+      setPassword: (password: string) => {
+        state.password = password;
+      },
+      setTurnstileSitekey: (sitekey: string) => {
+        state.turnstileSitekey = sitekey;
+      },
+      setTurnstileToken: (token: string) => {
+        state.turnstileToken = token;
+      },
+      resetTurnstile: () => {
+        state.resetCount += 1;
+      },
+      focusPassword: () => {
+        state.focusCount += 1;
+      },
+      onSuccess: () => {
+        state.successCount += 1;
+      },
+    };
+    return { state, callbacks };
+  }
+
+  it("completes normal submit and invokes the latest callback even after a simulated parent rerender", async () => {
+    const session = createAdminGateSession();
+    session.advance();
+    const { state, callbacks } = createHarness();
+    const pendingLogin = deferred<string>();
+    callbacks.login.mockReturnValueOnce(pendingLogin.promise);
+
+    // 模拟父组件在请求期间重渲染并替换了 onSuccess 引用（session 不变，不递增代际）
+    let latestCloseInvoked = 0;
+    let currentOnClose = () => {
+      latestCloseInvoked = 1;
+    };
+    callbacks.onSuccess = () => currentOnClose();
+
+    const submitPromise = executeAdminGateSubmit(
+      session,
+      {
+        password: state.password,
+        loading: state.loading,
+        turnstileRequired: true,
+        turnstileToken: "  tok-1  ",
+        turnstileSitekey: state.turnstileSitekey,
+      },
+      callbacks,
+    );
+    expect(state.loading).toBe(true);
+    expect(callbacks.login).toHaveBeenCalledWith("secret", "tok-1");
+
+    currentOnClose = () => {
+      latestCloseInvoked = 2;
+    };
+    pendingLogin.resolve("jwt");
+    await submitPromise;
+
+    expect(latestCloseInvoked).toBe(2);
+    expect(state.loading).toBe(false);
+    expect(state.error).toBe("");
+  });
+
+  it("ignores duplicate submissions while already loading", async () => {
+    const session = createAdminGateSession();
+    session.advance();
+    const { callbacks } = createHarness();
+
+    await executeAdminGateSubmit(
+      session,
+      {
+        password: "secret",
+        loading: true,
+        turnstileRequired: false,
+        turnstileToken: "",
+        turnstileSitekey: "",
+      },
+      callbacks,
+    );
+
+    expect(callbacks.login).not.toHaveBeenCalled();
+  });
+
+  it("ignores stale rejection after close and reopen without touching new session state", async () => {
+    const session = createAdminGateSession();
+    session.advance();
+    const { state, callbacks } = createHarness();
+    const pendingLogin = deferred<string>();
+    callbacks.login.mockReturnValueOnce(pendingLogin.promise);
+
+    const oldSubmit = executeAdminGateSubmit(
+      session,
+      {
+        password: "old-password",
+        loading: false,
+        turnstileRequired: true,
+        turnstileToken: "old-token",
+        turnstileSitekey: "0x4AAA",
+      },
+      callbacks,
+    );
+    expect(state.loading).toBe(true);
+
+    // 1. 关闭弹窗并重新打开，设置新周期的输入状态
+    session.advance();
+    session.advance();
+    state.loading = false;
+    state.error = "";
+    state.password = "new-password";
+    state.turnstileToken = "new-token";
+    state.resetCount = 0;
+    state.focusCount = 0;
+
+    // 2. 旧请求最终失败返回
+    pendingLogin.reject(new Error("密码错误"));
+    await oldSubmit;
+
+    expect(state.error).toBe("");
+    expect(state.password).toBe("new-password");
+    expect(state.turnstileToken).toBe("new-token");
+    expect(state.resetCount).toBe(0);
+    expect(state.focusCount).toBe(0);
+    expect(state.loading).toBe(false);
+  });
+
+  it("ignores stale resolution after close and reopen without calling onSuccess", async () => {
+    const session = createAdminGateSession();
+    session.advance();
+    const { state, callbacks } = createHarness();
+    const pendingLogin = deferred<string>();
+    callbacks.login.mockReturnValueOnce(pendingLogin.promise);
+
+    const oldSubmit = executeAdminGateSubmit(
+      session,
+      {
+        password: "old-password",
+        loading: false,
+        turnstileRequired: false,
+        turnstileToken: "",
+        turnstileSitekey: "",
+      },
+      callbacks,
+    );
+
+    session.advance();
+    session.advance();
+    state.loading = false;
+
+    pendingLogin.resolve("jwt");
+    await oldSubmit;
+
+    expect(state.successCount).toBe(0);
+    expect(state.loading).toBe(false);
+  });
+
+  it("handles current-session errors and drops stale settings reload after close", async () => {
+    const session = createAdminGateSession();
+    session.advance();
+    const { state, callbacks } = createHarness();
+
+    // 1. Turnstile 失败：保留密码、重置 token
+    callbacks.login.mockRejectedValueOnce(Object.assign(new Error("人机验证未通过，请重试"), { code: "turnstile_invalid" }));
+    await executeAdminGateSubmit(
+      session,
+      {
+        password: state.password,
+        loading: false,
+        turnstileRequired: true,
+        turnstileToken: state.turnstileToken,
+        turnstileSitekey: state.turnstileSitekey,
+      },
+      callbacks,
+    );
+    expect(state.error).toBe("人机验证未通过，请重试");
+    expect(state.password).toBe("secret");
+    expect(state.turnstileToken).toBe("");
+    expect(state.resetCount).toBe(1);
+    expect(state.focusCount).toBe(0);
+
+    // 2. 密码错误：清空密码、聚焦输入框、重置已提交 token
+    state.turnstileToken = "tok-2";
+    callbacks.login.mockRejectedValueOnce(new Error("密码错误"));
+    await executeAdminGateSubmit(
+      session,
+      {
+        password: state.password,
+        loading: false,
+        turnstileRequired: true,
+        turnstileToken: state.turnstileToken,
+        turnstileSitekey: state.turnstileSitekey,
+      },
+      callbacks,
+    );
+    expect(state.error).toBe("密码错误");
+    expect(state.password).toBe("");
+    expect(state.turnstileToken).toBe("");
+    expect(state.resetCount).toBe(2);
+    expect(state.focusCount).toBe(1);
+
+    // 3. turnstile_required 触发延迟重拉站点配置；关闭后再返回则丢弃结果
+    const pendingSettings = deferred<PublicTurnstileSettings | null>();
+    callbacks.fetchPublicSettings.mockReturnValueOnce(pendingSettings.promise);
+    callbacks.login.mockRejectedValueOnce(Object.assign(new Error("请先完成人机验证"), { code: "turnstile_required" }));
+    state.turnstileSitekey = "";
+    await executeAdminGateSubmit(
+      session,
+      {
+        password: "secret",
+        loading: false,
+        turnstileRequired: false,
+        turnstileToken: "",
+        turnstileSitekey: "",
+      },
+      callbacks,
+    );
+    expect(callbacks.fetchPublicSettings).toHaveBeenCalledTimes(1);
+
+    session.advance();
+    pendingSettings.resolve({ turnstile_enabled: "true", turnstile_sitekey: "0xNEW" });
+    await Promise.resolve();
+    expect(state.turnstileSitekey).toBe("");
+  });
+});
+
+describe("AdminGate focus boundary guards", () => {
+  function createFocusTarget(name: string, options?: { disabled?: boolean; hidden?: boolean; offsetParent?: unknown }) {
+    const target: FocusableElementLike & { name: string; focused: number } = {
+      name,
+      focused: 0,
+      offsetParent: options && "offsetParent" in options ? options.offsetParent : {},
+      hasAttribute: (attr: string) =>
+        (attr === "disabled" && Boolean(options?.disabled))
+        || (attr === "hidden" && Boolean(options?.hidden)),
+      focus: () => {
+        target.focused += 1;
+      },
+    };
+    return target;
+  }
+
+  it("wraps focus between close button and password input when submit is disabled (Turnstile token missing)", () => {
+    const closeBtn = createFocusTarget("close");
+    const hiddenUsername = createFocusTarget("username", { hidden: true, offsetParent: null });
+    const passwordInput = createFocusTarget("password");
+    const disabledSubmit = createFocusTarget("submit", { disabled: true });
+
+    const container: FocusContainerLike = {
+      querySelectorAll: (selector) => {
+        expect(selector).toBe(ADMIN_GATE_FOCUSABLE_SELECTOR);
+        return [closeBtn, hiddenUsername, passwordInput, disabledSubmit];
+      },
+    };
+
+    expect(focusAdminGateBoundary(container, "last")).toBe(passwordInput);
+    expect(passwordInput.focused).toBe(1);
+    expect(disabledSubmit.focused).toBe(0);
+    expect(hiddenUsername.focused).toBe(0);
+
+    expect(focusAdminGateBoundary(container, "first")).toBe(closeBtn);
+    expect(closeBtn.focused).toBe(1);
+  });
+
+  it("includes enabled submit button as the last boundary element once Turnstile token is present", () => {
+    const closeBtn = createFocusTarget("close");
+    const passwordInput = createFocusTarget("password");
+    const enabledSubmit = createFocusTarget("submit", { disabled: false });
+
+    const container: FocusContainerLike = {
+      querySelectorAll: () => [closeBtn, passwordInput, enabledSubmit],
+    };
+
+    expect(focusAdminGateBoundary(container, "last")).toBe(enabledSubmit);
+    expect(enabledSubmit.focused).toBe(1);
+  });
+
+  it("wires sentinel focus guards and ref-stabilized init effect in admin-gate.tsx", () => {
+    expect(adminGateSource).toContain('data-focus-guard="start"');
+    expect(adminGateSource).toContain('data-focus-guard="end"');
+    expect(adminGateSource).toContain("focusAdminGateBoundary(modalRef.current, edge)");
+    expect(adminGateSource).toContain("executeAdminGateSubmit(");
+    expect(adminGateSource).toContain("onCloseRef.current");
+    expect(adminGateSource).not.toMatch(/e\.key\s*===\s*["']Tab["']/);
+    expect(adminGateSource).toContain("}, [open, session]);");
   });
 });

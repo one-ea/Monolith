@@ -4,13 +4,12 @@ import { checkAuth, fetchPublicSettings, login } from "@/lib/api";
 import { TurnstileWidget } from "@/components/turnstile-widget";
 import {
   canSubmitAdminLogin,
-  classifyAdminLoginError,
+  createAdminGateSession,
+  executeAdminGateSubmit,
+  focusAdminGateBoundary,
   resolveTurnstileSitekey,
 } from "@/lib/admin-auth-ui";
 import { ArrowRight, KeyRound, ShieldCheck, X } from "lucide-react";
-
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([data-focus-guard])';
 
 /**
  * 管理后台暗门组件
@@ -36,15 +35,21 @@ export function AdminGate({
   const inputRef = useRef<HTMLInputElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const setLocationRef = useRef(setLocation);
   // 每次打开/关闭递增会话代际，确保关闭或重开前的旧异步请求不污染当前周期状态
-  const sessionIdRef = useRef(0);
+  const [session] = useState(createAdminGateSession);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    setLocationRef.current = setLocation;
+  }, [onClose, setLocation]);
 
   const turnstileRequired = Boolean(turnstileSitekey);
 
-  // 打开时同步检查登录态与公共 Turnstile 配置
+  // 打开时同步检查登录态与公共 Turnstile 配置（不依赖 onClose/setLocation 引用，避免父组件重渲染重置弹窗）
   useEffect(() => {
-    sessionIdRef.current += 1;
-    const openSessionId = sessionIdRef.current;
+    const openSessionId = session.advance();
 
     if (!open) {
       setLoading(false);
@@ -63,16 +68,16 @@ export function AdminGate({
     closeButtonRef.current?.focus();
 
     Promise.all([checkAuth(), fetchPublicSettings().catch(() => null)]).then(([ok, settings]) => {
-      if (cancelled || sessionIdRef.current !== openSessionId) return;
+      if (cancelled || !session.isCurrent(openSessionId)) return;
       if (ok) {
-        onClose();
-        setLocation("/admin");
+        onCloseRef.current();
+        setLocationRef.current("/admin");
         return;
       }
       setTurnstileSitekey(resolveTurnstileSitekey(settings));
       setChecking(false);
       focusTimer = setTimeout(() => {
-        if (!cancelled && sessionIdRef.current === openSessionId) {
+        if (!cancelled && session.isCurrent(openSessionId)) {
           inputRef.current?.focus();
         }
       }, 100);
@@ -80,70 +85,46 @@ export function AdminGate({
 
     return () => {
       cancelled = true;
-      sessionIdRef.current += 1;
+      session.advance();
       if (focusTimer !== null) clearTimeout(focusTimer);
     };
-  }, [open, onClose, setLocation]);
+  }, [open, session]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!password) return;
-      if (turnstileRequired && !turnstileToken) {
-        setError("请先完成人机验证");
-        return;
-      }
-
-      const submitSessionId = sessionIdRef.current;
-      setLoading(true);
-      setError("");
-      try {
-        await login(password, turnstileToken || undefined);
-        if (sessionIdRef.current !== submitSessionId) return;
-        onClose();
-        setLocation("/admin");
-      } catch (err) {
-        if (sessionIdRef.current !== submitSessionId) return;
-        const classified = classifyAdminLoginError(err, {
+      await executeAdminGateSubmit(
+        session,
+        {
+          password,
+          loading,
           turnstileRequired,
-          sentTurnstileToken: Boolean(turnstileToken),
-        });
-        setError(classified.message);
-        if (classified.shouldResetTurnstile) {
-          setTurnstileToken("");
-          setTurnstileResetKey((prev) => prev + 1);
-        }
-        if (classified.shouldReloadSettings && !turnstileSitekey) {
-          fetchPublicSettings()
-            .then((settings) => {
-              if (sessionIdRef.current !== submitSessionId) return;
-              const resolved = resolveTurnstileSitekey(settings);
-              if (resolved) setTurnstileSitekey(resolved);
-            })
-            .catch(() => {});
-        }
-        if (classified.shouldClearPassword) {
-          setPassword("");
-          inputRef.current?.focus();
-        }
-      } finally {
-        if (sessionIdRef.current === submitSessionId) {
-          setLoading(false);
-        }
-      }
+          turnstileToken,
+          turnstileSitekey,
+        },
+        {
+          login,
+          fetchPublicSettings,
+          setLoading,
+          setError,
+          setPassword,
+          setTurnstileSitekey,
+          setTurnstileToken,
+          resetTurnstile: () => setTurnstileResetKey((prev) => prev + 1),
+          focusPassword: () => inputRef.current?.focus(),
+          onSuccess: () => {
+            onCloseRef.current();
+            setLocationRef.current("/admin");
+          },
+        },
+      );
     },
-    [password, turnstileRequired, turnstileToken, turnstileSitekey, onClose, setLocation]
+    [session, password, loading, turnstileRequired, turnstileToken, turnstileSitekey],
   );
 
   // 使用首尾哨兵守卫实现焦点闭环，不劫持 Tab，使浏览器原生 Tab 顺序可进入 Turnstile closed shadow root iframe
   const focusBoundary = useCallback((edge: "first" | "last") => {
-    const focusableElements = Array.from(
-      modalRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) || []
-    ).filter((element) => !element.hasAttribute("disabled") && element.offsetParent !== null);
-
-    if (focusableElements.length === 0) return;
-    const target = edge === "first" ? focusableElements[0] : focusableElements[focusableElements.length - 1];
-    target.focus();
+    focusAdminGateBoundary(modalRef.current, edge);
   }, []);
 
   // ESC 关闭弹窗
@@ -151,12 +132,12 @@ export function AdminGate({
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

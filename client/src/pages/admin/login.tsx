@@ -43,21 +43,23 @@ export function AdminLogin() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (turnstileRequired && !turnstileToken) {
+    if (loading || !password) return;
+    const trimmedToken = turnstileToken.trim();
+    if (turnstileRequired && !trimmedToken) {
       setError("请先完成人机验证");
       return;
     }
     setError("");
     setLoading(true);
     try {
-      await login(password, turnstileToken || undefined);
+      await login(password, trimmedToken || undefined);
       if (!mountedRef.current) return;
       setLocation("/admin");
     } catch (err) {
       if (!mountedRef.current) return;
       const classified = classifyAdminLoginError(err, {
         turnstileRequired,
-        sentTurnstileToken: Boolean(turnstileToken),
+        sentTurnstileToken: Boolean(trimmedToken),
       });
       setError(classified.message);
       if (classified.shouldResetTurnstile) {
