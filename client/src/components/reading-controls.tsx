@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Settings, X, Minus, Plus, Type, Moon, Sun, Monitor, Minimize, BookOpen, RotateCcw } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import {
   DEFAULT_READING_PREFERENCES,
   clampReadingFontSize,
@@ -116,7 +116,7 @@ export function ReadingControls({
                   title="恢复默认排版"
                   aria-label="恢复默认排版"
                 >
-                  <RotateCcw className="h-[12px] w-[12px]" />
+                  <Icon name="rotate-ccw" className="h-[12px] w-[12px]" />
                   默认
                 </button>
               )}
@@ -126,7 +126,7 @@ export function ReadingControls({
                 className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 aria-label="关闭阅读偏好"
               >
-                <X className="h-[14px] w-[14px]" />
+                <Icon name="x" className="h-[14px] w-[14px]" />
               </button>
             </div>
           </div>
@@ -143,7 +143,7 @@ export function ReadingControls({
                   title="白昼"
                   aria-label="使用白昼阅读主题"
                   aria-pressed={preferences.theme === "light"}
-                ><Sun className="h-[14px] w-[14px]" /></button>
+                ><Icon name="sun" className="h-[14px] w-[14px]" /></button>
                 <button
                   type="button"
                   onClick={() => updatePreference("theme", "sepia")}
@@ -151,7 +151,7 @@ export function ReadingControls({
                   title="羊皮纸"
                   aria-label="使用羊皮纸阅读主题"
                   aria-pressed={preferences.theme === "sepia"}
-                ><BookOpen className="h-[14px] w-[14px]" /></button>
+                ><Icon name="book-open" className="h-[14px] w-[14px]" /></button>
                 <button
                   type="button"
                   onClick={() => updatePreference("theme", "dark")}
@@ -159,7 +159,7 @@ export function ReadingControls({
                   title="深渊"
                   aria-label="使用深色阅读主题"
                   aria-pressed={preferences.theme === "dark"}
-                ><Moon className="h-[14px] w-[14px]" /></button>
+                ><Icon name="moon" className="h-[14px] w-[14px]" /></button>
                 <button
                   type="button"
                   onClick={() => updatePreference("theme", "system")}
@@ -167,7 +167,7 @@ export function ReadingControls({
                   title="跟随系统"
                   aria-label="跟随系统阅读主题"
                   aria-pressed={preferences.theme === "system"}
-                ><Monitor className="h-[14px] w-[14px]" /></button>
+                ><Icon name="monitor" className="h-[14px] w-[14px]" /></button>
               </div>
             </div>
 
@@ -207,16 +207,16 @@ export function ReadingControls({
                     className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     aria-label="减小字号"
                   >
-                    <Minus className="h-[12px] w-[12px]" />
+                    <Icon name="minus" className="h-[12px] w-[12px]" />
                   </button>
-                  <Type className="h-[14px] w-[14px] text-muted-foreground" aria-hidden="true" />
+                  <Icon name="type" className="h-[14px] w-[14px] text-muted-foreground" />
                   <button
                     type="button"
                     onClick={() => updatePreference("fontSize", clampReadingFontSize(preferences.fontSize + 1))}
                     className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     aria-label="增大字号"
                   >
-                    <Plus className="h-[12px] w-[12px]" />
+                    <Icon name="plus" className="h-[12px] w-[12px]" />
                   </button>
                 </div>
 
@@ -227,7 +227,7 @@ export function ReadingControls({
                     className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     aria-label="减小行距"
                   >
-                    <Minus className="h-[12px] w-[12px]" />
+                    <Icon name="minus" className="h-[12px] w-[12px]" />
                   </button>
                   <span className="font-mono text-[10px] uppercase tracking-normal text-muted-foreground">Hgt</span>
                   <button
@@ -236,7 +236,7 @@ export function ReadingControls({
                     className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     aria-label="增大行距"
                   >
-                    <Plus className="h-[12px] w-[12px]" />
+                    <Icon name="plus" className="h-[12px] w-[12px]" />
                   </button>
                 </div>
               </div>
@@ -253,7 +253,7 @@ export function ReadingControls({
                   className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   aria-label="收窄阅读区"
                 >
-                  <Minus className="h-[12px] w-[12px]" />
+                  <Icon name="minus" className="h-[12px] w-[12px]" />
                 </button>
                 <span className="font-mono text-[11px] text-muted-foreground">{preferences.maxWidth}px</span>
                 <button
@@ -263,7 +263,7 @@ export function ReadingControls({
                   className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   aria-label="加宽阅读区"
                 >
-                  <Plus className="h-[12px] w-[12px]" />
+                  <Icon name="plus" className="h-[12px] w-[12px]" />
                 </button>
               </div>
             </div>
@@ -288,7 +288,7 @@ export function ReadingControls({
           aria-label="打开石碑排版设置"
           aria-expanded={isOpen}
         >
-          <Settings className={`h-[18px] w-[18px] ${isOpen ? "rotate-90 transition-transform duration-300" : ""}`} />
+          <Icon name="settings" className={`h-[18px] w-[18px] ${isOpen ? "rotate-90 transition-transform duration-300" : ""}`} />
         </button>
         <div className="h-[1px] w-[20px] bg-border/40" />
         <button
@@ -298,7 +298,7 @@ export function ReadingControls({
           title="退出石碑阅读模式 (ESC / R)"
           aria-label="退出石碑阅读模式"
         >
-          <Minimize className="h-[18px] w-[18px]" />
+          <Icon name="minimize" className="h-[18px] w-[18px]" />
         </button>
       </div>
     </div>

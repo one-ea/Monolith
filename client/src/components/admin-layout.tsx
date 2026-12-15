@@ -1,54 +1,41 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { clearToken } from "@/lib/api";
-import {
-  LayoutDashboard,
-  StickyNote,
-  MessageCircle,
-  Link2,
-  ImageIcon,
-  BarChart3,
-  HardDrive,
-  Sparkles,
-  Settings,
-  LogOut,
-  ExternalLink,
-  Menu,
-  Search,
-  X,
-  ShieldCheck,
-} from "lucide-react";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_GROUPS = [
+const NAV_GROUPS: {
+  title: string;
+  items: { href: string; icon: IconName; label: string }[];
+}[] = [
   {
     title: "内容运营",
     items: [
-      { href: "/admin", icon: LayoutDashboard, label: "运营总览" },
-      { href: "/admin/pages", icon: StickyNote, label: "页面管理" },
-      { href: "/admin/comments", icon: MessageCircle, label: "互动审核" },
-      { href: "/admin/friends", icon: Link2, label: "友链管理" },
-      { href: "/admin/guestbook", icon: MessageCircle, label: "留言板" },
+      { href: "/admin", icon: "dashboard", label: "运营总览" },
+      { href: "/admin/pages", icon: "note", label: "页面管理" },
+      { href: "/admin/comments", icon: "message", label: "互动审核" },
+      { href: "/admin/friends", icon: "link2", label: "友链管理" },
+      { href: "/admin/guestbook", icon: "message", label: "留言板" },
     ],
   },
   {
     title: "增长工具",
     items: [
-      { href: "/admin/media", icon: ImageIcon, label: "媒体资产" },
-      { href: "/admin/analytics", icon: BarChart3, label: "运营洞察" },
-      { href: "/admin/seo", icon: Sparkles, label: "搜索优化" },
-      { href: "/admin/access", icon: ShieldCheck, label: "访问控制" },
-      { href: "/admin/backup", icon: HardDrive, label: "备份恢复" },
+      { href: "/admin/media", icon: "image", label: "媒体资产" },
+      { href: "/admin/analytics", icon: "chart", label: "运营洞察" },
+      { href: "/admin/seo", icon: "sparkles", label: "搜索优化" },
+      { href: "/admin/access", icon: "shield-check", label: "访问控制" },
+      { href: "/admin/backup", icon: "harddrive", label: "备份恢复" },
     ],
   },
   {
     title: "系统维护",
     items: [
-      { href: "/admin/settings", icon: Settings, label: "站点配置" },
+      { href: "/admin/settings", icon: "settings", label: "站点配置" },
     ],
   },
 ];
@@ -101,7 +88,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         onClick={handleLogout}
         className="min-h-[44px] w-full justify-start gap-[10px] px-[12px] text-[13px] font-medium text-red-700 hover:bg-red-500/12 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
       >
-        <LogOut className="size-3.5" />
+        <Icon name="logout" className="size-3.5" />
         退出登录
       </Button>
     </div>
@@ -118,7 +105,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           </div>
         </Link>
         <label className="mt-[14px] flex min-h-[44px] items-center gap-[8px] rounded-md border border-border/25 bg-background/45 px-[12px] text-[13px] text-foreground shadow-[0_8px_24px_oklch(0_0_0_/_10%)] transition-colors focus-within:border-foreground/25 focus-within:bg-background/65 focus-within:ring-1 focus-within:ring-foreground/10">
-          <Search className="h-[15px] w-[15px] shrink-0 text-muted-foreground/70" />
+          <Icon name="search" className="h-[15px] w-[15px] shrink-0 text-muted-foreground/70" />
           <span className="sr-only">快速定位模块</span>
           <input
             value={navQuery}
@@ -133,7 +120,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="清空模块搜索"
             >
-              <X className="h-[13px] w-[13px]" />
+              <Icon name="x" className="h-[13px] w-[13px]" />
             </button>
           )}
         </label>
@@ -165,7 +152,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                     }`}
                   >
                     {isActive && <span className="absolute left-[4px] top-1/2 h-[18px] w-[2px] -translate-y-1/2 rounded-full bg-background/75" />}
-                    <item.icon className="w-[14px] h-[14px]" />
+                    <Icon name={item.icon} className="w-[14px] h-[14px]" />
                     {item.label}
                   </Link>
                 );
@@ -221,7 +208,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="查看站点"
             >
-              <ExternalLink className="w-[16px] h-[16px]" />
+              <Icon name="external-link" className="w-[16px] h-[16px]" />
             </a>
             <Button
               type="button"
@@ -233,7 +220,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               aria-expanded={mobileMenuOpen}
               aria-controls="admin-mobile-navigation"
             >
-              <Menu className="size-[18px]" />
+              <Icon name="menu" className="size-[18px]" />
             </Button>
           </div>
         </header>
@@ -251,7 +238,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               rel="noopener noreferrer"
               className="inline-flex h-[36px] items-center gap-[6px] rounded-md border border-border/25 bg-background/45 px-[10px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <ExternalLink className="h-[13px] w-[13px]" />
+              <Icon name="external-link" className="h-[13px] w-[13px]" />
               查看站点
             </a>
           </div>

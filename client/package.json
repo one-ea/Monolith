@@ -20,7 +20,7 @@
     "highlight.js": "^11.13.0",
     "katex": "^0.19.1",
     "lucide-react": "^1.92.0",
-    "marked": "^17.0.6",
+    "marked": "^18.4.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^3.7.3",
@@ -28,7 +28,7 @@
     "wouter": "^3.13.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260630.1",
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/katex": "^0.16.8",
     "@types/react": "^19.3.4",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { useSiteSettings } from "@/lib/site-settings";
 import {
   THEME_EVENT,
@@ -56,7 +56,7 @@ export function ThemeModeToggle() {
       title={label}
       className="inline-flex size-[44px] shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-[32px]"
     >
-      {isDark ? <Sun className="h-[16px] w-[16px]" /> : <Moon className="h-[16px] w-[16px]" />}
+      {isDark ? <Icon name="sun" className="h-[16px] w-[16px]" /> : <Icon name="moon" className="h-[16px] w-[16px]" />}
     </button>
   );
 }

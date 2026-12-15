@@ -3,7 +3,7 @@ import { useParams } from "wouter";
 import { Link } from "wouter";
 import { Separator } from "@/components/ui/separator";
 import { renderMarkdown, renderMarkdownAsync, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
-import { ArrowLeft } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { SeoHead } from "@/components/seo-head";
 
 type PageData = {
@@ -82,7 +82,7 @@ export function DynamicPage() {
         url={`/page/${page.slug}`}
       />
       <Link href="/" className="mb-[32px] inline-flex items-center gap-[6px] text-[13px] text-muted-foreground transition-all duration-200 hover:text-foreground hover:-translate-x-[2px] animate-fade-in">
-        <ArrowLeft className="h-[14px] w-[14px]" />返回首页
+        <Icon name="arrow-left" className="h-[14px] w-[14px]" />返回首页
       </Link>
 
       <header className="mb-[32px] animate-fade-in-up delay-1">

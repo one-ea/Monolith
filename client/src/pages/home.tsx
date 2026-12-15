@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "wouter";
 import { Hero, type HeroAction, type HeroTopic } from "@/components/hero";
 import { ArticleCard } from "@/components/article-card";
@@ -7,7 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { fetchPosts, fetchCategories, type PostMeta, type CategoryInfo } from "@/lib/api";
 import { AnimateIn } from "@/hooks/use-animate";
 import { SeoHead } from "@/components/seo-head";
-import { ExternalLink, Mail, Rss, Eye, FolderOpen, Hash, ChevronDown, Link2 } from "lucide-react";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { clampCardWidth, getArticleCardGridClass } from "@/lib/card-layout";
 import { useSiteSettings, type PublicSiteSettings } from "@/lib/site-settings";
 import { PublishingCadence } from "@/components/publishing-cadence";
@@ -40,12 +40,12 @@ type SocialLinkConfig = {
   enabled: boolean;
 };
 
-const SOCIAL_ICON_MAP: Record<SocialIcon, React.ElementType> = {
-  github: ExternalLink,
-  x: ExternalLink,
-  mail: Mail,
-  rss: Rss,
-  link: Link2,
+const SOCIAL_ICON_MAP: Record<SocialIcon, IconName> = {
+  github: "external-link",
+  x: "external-link",
+  mail: "mail",
+  rss: "rss",
+  link: "link2",
 };
 
 function isSocialIcon(value: unknown): value is SocialIcon {
@@ -93,7 +93,7 @@ function normalizeSocialHref(link: SocialLinkConfig) {
   }
 }
 
-function getPublicSocialLinks(settings: PublicSiteSettings | null): { id: string; icon: React.ElementType; href: string; label: string }[] {
+function getPublicSocialLinks(settings: PublicSiteSettings | null): { id: string; icon: IconName; href: string; label: string }[] {
   if (!settings) return [];
 
   const configuredLinks = settings.social_links.trim() ? parseSocialLinks(settings.social_links) : [];
@@ -107,14 +107,14 @@ function getPublicSocialLinks(settings: PublicSiteSettings | null): { id: string
   const links = sourceLinks
     .map((link) => ({
       id: link.id,
-      icon: SOCIAL_ICON_MAP[link.icon] || ExternalLink,
+      icon: SOCIAL_ICON_MAP[link.icon] || "external-link",
       href: normalizeSocialHref(link),
       label: link.label.trim(),
     }))
     .filter((link) => link.href);
 
   if (links.length > 0 && settings.rss_enabled !== "false" && !links.some((link) => link.href === "/rss.xml")) {
-    links.push({ id: "rss-feed", icon: Rss, href: "/rss.xml", label: "RSS" });
+    links.push({ id: "rss-feed", icon: "rss", href: "/rss.xml", label: "RSS" });
   }
 
   return links;
@@ -167,7 +167,7 @@ function TagCloud({ tags, maxCount }: { tags: [string, number][]; maxCount: numb
   return (
     <div className="rounded-md border border-border/25 bg-background/25 p-[18px]">
       <h3 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-medium tracking-normal text-muted-foreground">
-        <Hash className="h-[12px] w-[12px]" />
+        <Icon name="hash" className="h-[12px] w-[12px]" />
         标签
         <span className="ml-auto text-[10px] font-mono text-muted-foreground normal-case tracking-normal">{tags.length}</span>
       </h3>
@@ -195,7 +195,7 @@ function TagCloud({ tags, maxCount }: { tags: [string, number][]; maxCount: numb
           onClick={() => setExpanded(true)}
           className="mt-[8px] inline-flex min-h-[32px] items-center gap-[4px] rounded-md text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          展开全部 <ChevronDown className="h-[12px] w-[12px]" />
+          展开全部 <Icon name="chevron-down" className="h-[12px] w-[12px]" />
         </button>
       )}
     </div>
@@ -210,7 +210,7 @@ function CategoryList({ categories }: { categories: CategoryInfo[] }) {
   return (
     <div className="rounded-md border border-border/25 bg-background/25 p-[18px]">
       <h3 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-medium tracking-normal text-muted-foreground">
-        <FolderOpen className="h-[14px] w-[14px]" />
+        <Icon name="folder" className="h-[14px] w-[14px]" />
         分类
         <span className="ml-auto text-[10px] font-mono text-muted-foreground">{categories.length}</span>
       </h3>
@@ -234,7 +234,7 @@ function CategoryList({ categories }: { categories: CategoryInfo[] }) {
           className="mt-[10px] inline-flex min-h-[36px] w-full items-center justify-center gap-[4px] rounded-md border border-border/15 text-[11px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {expanded ? "收起分类" : `展开 ${categories.length - CATEGORY_VISIBLE} 个更多分类`}
-          <ChevronDown className={`h-[12px] w-[12px] transition-transform ${expanded ? "rotate-180" : ""}`} />
+          <Icon name="chevron-down" className={`h-[12px] w-[12px] transition-transform ${expanded ? "rotate-180" : ""}`} />
         </button>
       )}
     </div>
@@ -243,7 +243,7 @@ function CategoryList({ categories }: { categories: CategoryInfo[] }) {
 
 /* ── 纯 SVG 迷你折线图 ── */
 function SparkLine({ data, width = 240, height = 48 }: { data: number[]; width?: number; height?: number }) {
-  const gradId = `sparkGrad-${React.useId().replace(/:/g, "")}`;
+  const gradId = `sparkGrad-${useId().replace(/:/g, "")}`;
   if (data.length < 2) return null;
   const max = Math.max(...data, 1);
   const pad = 2;
@@ -369,7 +369,7 @@ export function HomePage() {
               <p className="mt-[8px] line-clamp-2 text-[14px] leading-[1.7] text-muted-foreground">{latestPost.excerpt}</p>
             </div>
             <span className="mt-[14px] inline-flex min-h-[36px] items-center gap-[6px] text-[13px] text-muted-foreground transition-colors group-hover:text-foreground md:mt-0">
-              继续阅读 <ExternalLink className="h-[14px] w-[14px]" />
+              继续阅读 <Icon name="external-link" className="h-[14px] w-[14px]" />
             </span>
           </Link>
         </AnimateIn>
@@ -454,7 +454,7 @@ export function HomePage() {
                         aria-label={link.label}
                         className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-accent/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[32px] sm:w-[32px]"
                       >
-                        <link.icon className="h-[14px] w-[14px]" />
+                        <Icon name={link.icon} className="h-[14px] w-[14px]" />
                       </a>
                     ))}
                     {posts.length > 0 && (
@@ -495,7 +495,7 @@ export function HomePage() {
                   </>
                 ) : (
                   <div className="flex items-center gap-[6px] py-[8px]">
-                    <Eye className="h-[14px] w-[14px] text-muted-foreground/15" />
+                    <Icon name="eye" className="h-[14px] w-[14px] text-muted-foreground/15" />
                     <span className="text-[12px] text-muted-foreground">暂无访问数据</span>
                   </div>
                 )}

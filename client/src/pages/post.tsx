@@ -7,7 +7,7 @@ import { fetchPost, LockedPostError, ApiError, type Post, type LockInfo } from "
 import { UnlockGate } from "@/components/unlock-gate";
 import { renderMarkdown, renderMarkdownAsync, extractHeadings, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
 import { handleCopyCodeClick } from "@/lib/copy-code";
-import { ArrowLeft, Eye, BookOpen, X } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { ReadingControls, useReadingPreferences } from "@/components/reading-controls";
 import { TableOfContents, ReadingProgressBar } from "@/components/toc";
 import { SeoHead } from "@/components/seo-head";
@@ -343,7 +343,7 @@ export function PostPage() {
                   className="inline-flex min-h-[32px] items-center gap-[4px] rounded border border-current/25 px-[8px] text-[11px] transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   aria-label="退出石碑阅读模式"
                 >
-                  <X className="h-[12px] w-[12px]" />
+                  <Icon name="x" className="h-[12px] w-[12px]" />
                   退出 (ESC)
                 </button>
               </div>
@@ -352,7 +352,7 @@ export function PostPage() {
 
           <div className="mb-[32px] flex items-center justify-between gap-[12px] animate-fade-in">
             <Link href="/" className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-x-[2px] hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              <ArrowLeft className="h-[14px] w-[14px]" />返回首页
+              <Icon name="arrow-left" className="h-[14px] w-[14px]" />返回首页
             </Link>
             <button
               type="button"
@@ -362,7 +362,7 @@ export function PostPage() {
               aria-label="进入石碑阅读模式"
               aria-pressed={readingMode}
             >
-              <BookOpen className="h-[14px] w-[14px]" />
+              <Icon name="book-open" className="h-[14px] w-[14px]" />
               <span>石碑阅读</span>
               <kbd className="hidden rounded border border-border/35 px-[5px] py-[1px] font-mono text-[10px] text-muted-foreground sm:inline-block">R</kbd>
             </button>
@@ -381,7 +381,7 @@ export function PostPage() {
                 <Badge key={tag} variant="secondary" className={`tag-chip ${tagHueClass(tag)} h-[22px] rounded-[4px] px-[8px] text-[12px] font-normal`}>{tag}</Badge>
               ))}
               <span className="text-[12px] text-muted-foreground">{formatSiteDate(post.createdAt, dateSettings)}</span>
-              <span className="text-[12px] text-muted-foreground inline-flex items-center gap-[4px]"><Eye className="h-[12px] w-[12px]" />{(post.viewCount ?? 0).toLocaleString()}</span>
+              <span className="text-[12px] text-muted-foreground inline-flex items-center gap-[4px]"><Icon name="eye" className="h-[12px] w-[12px]" />{(post.viewCount ?? 0).toLocaleString()}</span>
             </div>
             <h1 className="font-heading text-[30px] font-semibold tracking-[-0.035em] leading-[1.08] sm:text-[40px] lg:text-[48px]">{post.title}</h1>
             <p className="mt-[18px] max-w-[680px] text-[16px] leading-[1.85] text-muted-foreground">{post.excerpt}</p>
@@ -413,7 +413,7 @@ export function PostPage() {
           <div className="mt-[24px] flex items-center justify-between flex-wrap gap-[16px] animate-fade-in delay-4">
             <div className="flex items-center gap-[16px]">
               <Link href="/" className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-x-[2px] hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                <ArrowLeft className="h-[14px] w-[14px]" />返回首页
+                <Icon name="arrow-left" className="h-[14px] w-[14px]" />返回首页
               </Link>
               <span className="text-[12px] text-muted-foreground hidden sm:inline-block">发布于 {formatSiteDate(post.createdAt, dateSettings)}</span>
             </div>

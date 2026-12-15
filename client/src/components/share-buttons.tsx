@@ -1,4 +1,4 @@
-import { Link2, Share2 } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { useState, useRef, useEffect } from "react";
 
 // 自定义 SVG Icons 因为 Lucide移除了品牌图标
@@ -80,7 +80,7 @@ export function ShareButtons({ title, url, className = "" }: ShareButtonsProps) 
           title={copied ? "已复制链接!" : "复制链接"}
           aria-label={copied ? "已复制链接!" : "复制链接"}
         >
-          <Link2 className={`h-[14px] w-[14px] transition-transform ${copied ? "scale-110 text-green-500" : ""}`} />
+          <Icon name="link2" className={`h-[14px] w-[14px] transition-transform ${copied ? "scale-110 text-green-500" : ""}`} />
         </button>
         {hasNativeShare && (
           <button
@@ -89,7 +89,7 @@ export function ShareButtons({ title, url, className = "" }: ShareButtonsProps) 
             title="系统分享"
             aria-label="系统分享"
           >
-            <Share2 className="h-[14px] w-[14px]" />
+            <Icon name="share-2" className="h-[14px] w-[14px]" />
           </button>
         )}
       </div>
