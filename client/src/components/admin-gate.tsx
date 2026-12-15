@@ -1,13 +1,19 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
-import { checkAuth, login } from "@/lib/api";
+import { checkAuth, fetchPublicSettings, login } from "@/lib/api";
+import { TurnstileWidget } from "@/components/turnstile-widget";
+import {
+  canSubmitAdminLogin,
+  classifyAdminLoginError,
+  resolveTurnstileSitekey,
+} from "@/lib/admin-auth-ui";
 import { ArrowRight, KeyRound, ShieldCheck, X } from "lucide-react";
 
 /**
  * 管理后台暗门组件
  * 触发方式：双击 Logo / Ctrl+Shift+A
  * 已登录 → 直接跳转 /admin
- * 未登录 → 弹出内联密码框
+ * 未登录 → 弹出内联密码框（同步支持 Turnstile 人机验证）
  */
 export function AdminGate({
   open,
@@ -20,50 +26,87 @@ export function AdminGate({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [turnstileSitekey, setTurnstileSitekey] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [, setLocation] = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
 
-  // 打开时立即检查是否已登录
+  const turnstileRequired = Boolean(turnstileSitekey);
+
+  // 打开时同步检查登录态与公共 Turnstile 配置
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
+    let focusTimer: ReturnType<typeof setTimeout> | null = null;
     setChecking(true);
     setPassword("");
     setError("");
+    setTurnstileSitekey("");
+    setTurnstileToken("");
+    setTurnstileResetKey(0);
 
-    checkAuth().then((ok) => {
+    Promise.all([checkAuth(), fetchPublicSettings().catch(() => null)]).then(([ok, settings]) => {
+      if (cancelled) return;
       if (ok) {
-        // 已登录，直接跳转
         onClose();
         setLocation("/admin");
-      } else {
-        setChecking(false);
-        // 聚焦输入框
-        setTimeout(() => inputRef.current?.focus(), 100);
+        return;
       }
+      setTurnstileSitekey(resolveTurnstileSitekey(settings));
+      setChecking(false);
+      focusTimer = setTimeout(() => inputRef.current?.focus(), 100);
     });
+
+    return () => {
+      cancelled = true;
+      if (focusTimer !== null) clearTimeout(focusTimer);
+    };
   }, [open, onClose, setLocation]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!password.trim()) return;
+      if (!password) return;
+      if (turnstileRequired && !turnstileToken) {
+        setError("请先完成人机验证");
+        return;
+      }
 
       setLoading(true);
       setError("");
       try {
-        await login(password);
+        await login(password, turnstileToken || undefined);
         onClose();
         setLocation("/admin");
-      } catch {
-        setError("密码错误");
-        setPassword("");
-        inputRef.current?.focus();
+      } catch (err) {
+        const classified = classifyAdminLoginError(err, {
+          turnstileRequired,
+          sentTurnstileToken: Boolean(turnstileToken),
+        });
+        setError(classified.message);
+        if (classified.shouldResetTurnstile) {
+          setTurnstileToken("");
+          setTurnstileResetKey((prev) => prev + 1);
+        }
+        if (classified.shouldReloadSettings && !turnstileSitekey) {
+          fetchPublicSettings()
+            .then((settings) => {
+              const resolved = resolveTurnstileSitekey(settings);
+              if (resolved) setTurnstileSitekey(resolved);
+            })
+            .catch(() => {});
+        }
+        if (classified.shouldClearPassword) {
+          setPassword("");
+          inputRef.current?.focus();
+        }
       } finally {
         setLoading(false);
       }
     },
-    [password, onClose, setLocation]
+    [password, turnstileRequired, turnstileToken, turnstileSitekey, onClose, setLocation]
   );
 
   // ESC 关闭，并将键盘焦点限制在弹窗内
@@ -139,7 +182,7 @@ export function AdminGate({
             </button>
           </div>
 
-          <div className="p-[22px]">
+          <div className="p-[20px] sm:p-[22px]">
             {checking ? (
               <div className="flex min-h-[180px] flex-col items-center justify-center gap-[12px] text-center text-[13px] text-muted-foreground">
                 <div className="h-[28px] w-[28px] rounded-full border-2 border-foreground/10 border-t-cyan-400 animate-spin" />
@@ -194,16 +237,28 @@ export function AdminGate({
                   className="h-[46px] w-full rounded-md border border-border/45 bg-background/55 px-[14px] pr-[48px] text-[15px] text-foreground outline-none transition-all placeholder:text-muted-foreground focus:border-foreground/35 focus:ring-1 focus:ring-foreground/12"
                 />
 
+                {turnstileRequired && (
+                  <TurnstileWidget
+                    sitekey={turnstileSitekey}
+                    resetKey={turnstileResetKey}
+                    onTokenChange={setTurnstileToken}
+                    className="mt-[12px]"
+                  />
+                )}
+
                 {error && (
-                  <p className="mt-[10px] rounded-md border border-red-400/20 bg-red-400/8 px-[10px] py-[8px] text-center text-[12px] text-red-400/90">
+                  <p
+                    role="alert"
+                    className="mt-[12px] rounded-md border border-red-600/25 bg-red-500/10 px-[12px] py-[8px] text-center text-[12px] text-red-700 dark:border-red-500/25 dark:text-red-400"
+                  >
                     {error}
                   </p>
                 )}
 
                 <button
                   type="submit"
-                  disabled={loading || !password.trim()}
-                  className="mt-[14px] flex h-[46px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground text-[14px] font-medium text-background transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:translate-y-0 disabled:opacity-40"
+                  disabled={!canSubmitAdminLogin({ password, loading, turnstileRequired, turnstileToken })}
+                  className="mt-[12px] flex h-[46px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground text-[14px] font-medium text-background transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:translate-y-0 disabled:opacity-40"
                 >
                   {loading ? "验证中..." : "进入控制台"}
                   {!loading && <ArrowRight className="h-[15px] w-[15px]" />}
