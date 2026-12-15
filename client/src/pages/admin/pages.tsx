@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { getToken } from "@/lib/api";
-import { Plus, Edit, Trash2, Eye, EyeOff, GripVertical, FileText, Navigation, Save } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -122,7 +122,7 @@ export function AdminPages() {
             </span>
           )}
           <Button type="button" variant="primary" onClick={startNew} className="min-h-[44px] px-[14px] text-[12px] sm:min-h-[36px]">
-            <Plus className="size-3.5" />新建页面
+            <Icon name="plus" className="size-3.5" />新建页面
           </Button>
         </div>
       </div>
@@ -138,14 +138,14 @@ export function AdminPages() {
         <Card className="h-fit overflow-hidden bg-card/20 shadow-none">
           <div className="px-[14px] py-[10px] border-b border-border/15 bg-card/30">
             <h3 className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              <FileText className="inline h-[11px] w-[11px] mr-[4px]" />所有页面 ({pagesList.length})
+              <Icon name="file-text" className="inline h-[11px] w-[11px] mr-[4px]" />所有页面 ({pagesList.length})
             </h3>
           </div>
           {loading ? (
             <div className="p-[16px] space-y-[6px]">{[1, 2].map((i) => <div key={i} className="h-[48px] animate-pulse rounded bg-card/15" />)}</div>
           ) : pagesList.length === 0 ? (
             <div className="py-[32px] text-center">
-              <FileText className="mx-auto mb-[8px] h-[18px] w-[18px] text-muted-foreground/15" />
+              <Icon name="file-text" className="mx-auto mb-[8px] h-[18px] w-[18px] text-muted-foreground/15" />
               <p className="text-[11px] text-muted-foreground">还没有自定义页面</p>
             </div>
           ) : (
@@ -154,7 +154,7 @@ export function AdminPages() {
                 className={`flex items-center gap-[10px] px-[14px] py-[10px] border-b border-border/8 last:border-b-0 cursor-pointer transition-colors ${editing?.slug === page.slug ? "bg-card/45" : "hover:bg-card/25"}`}
                 onClick={() => startEdit(page)}
               >
-                <GripVertical className="h-[12px] w-[12px] text-muted-foreground/25 shrink-0" />
+                <Icon name="grip" className="h-[12px] w-[12px] text-muted-foreground/25 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-[6px]">
                     <span className="text-[13px] font-medium text-foreground truncate">{page.title}</span>
@@ -168,7 +168,7 @@ export function AdminPages() {
                     aria-label={`预览 ${page.title}`}
                     title="预览"
                     className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors sm:h-[30px] sm:w-[30px]">
-                    <Eye className="h-[13px] w-[13px]" />
+                    <Icon name="eye" className="h-[13px] w-[13px]" />
                   </a>
                   <Button
                     type="button"
@@ -179,7 +179,7 @@ export function AdminPages() {
                     title="删除"
                     className="h-[36px] w-[36px] text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 sm:h-[30px] sm:w-[30px]"
                   >
-                    <Trash2 className="size-3.5" />
+                    <Icon name="trash" className="size-3.5" />
                   </Button>
                 </div>
               </div>
@@ -193,7 +193,7 @@ export function AdminPages() {
             <div className="px-[16px] py-[12px] border-b border-border/15 flex items-center justify-between gap-[10px]">
               <h3 className="truncate text-[13px] font-medium">{isNew ? "新建页面" : `编辑：${editing.title}`}</h3>
               <Button type="button" variant="primary" size="sm" loading={saving} onClick={savePage} className="min-h-[36px] px-[12px] text-[12px]">
-                {!saving && <Save className="size-3.5" />}
+                {!saving && <Icon name="save" className="size-3.5" />}
                 {saving ? "保存中..." : "保存"}
               </Button>
             </div>
@@ -252,7 +252,7 @@ export function AdminPages() {
                   onClick={() => setEditing((p) => p ? { ...p, published: !p.published } : p)}
                   className={`min-h-[40px] justify-start text-[12px] sm:min-h-[36px] ${editing.published ? "border-emerald-600/30 bg-emerald-500/8 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-400" : "text-muted-foreground"}`}
                 >
-                  {editing.published ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                  {editing.published ? <Icon name="eye" className="size-3.5" /> : <Icon name="eye-off" className="size-3.5" />}
                   {editing.published ? "已发布" : "草稿"}
                 </Button>
                 <Button
@@ -261,7 +261,7 @@ export function AdminPages() {
                   onClick={() => setEditing((p) => p ? { ...p, showInNav: !p.showInNav } : p)}
                   className={`min-h-[40px] justify-start text-[12px] sm:min-h-[36px] ${editing.showInNav ? "border-foreground/25 bg-foreground/[0.06] text-foreground" : "text-muted-foreground"}`}
                 >
-                  <Navigation className="size-3.5" />
+                  <Icon name="navigation" className="size-3.5" />
                   {editing.showInNav ? "显示导航" : "隐藏导航"}
                 </Button>
               </div>
@@ -269,7 +269,7 @@ export function AdminPages() {
           </Card>
         ) : (
           <Card variant="outline" className="flex flex-col items-center justify-center border-dashed py-[60px]">
-            <Edit className="h-[20px] w-[20px] text-muted-foreground/25 mb-[10px]" />
+            <Icon name="edit" className="h-[20px] w-[20px] text-muted-foreground/25 mb-[10px]" />
             <p className="text-[12px] text-muted-foreground">选择一个页面编辑，或创建新页面</p>
           </Card>
         )}

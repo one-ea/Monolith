@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { History, ChevronDown, ChevronRight } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import {
   fetchPostRevisionDiff,
   fetchPostRevisions,
@@ -79,12 +79,12 @@ export function PostRevisions({ slug }: { slug: string }) {
         aria-expanded={open}
         className="flex min-h-[48px] w-full items-center gap-[10px] px-[16px] py-[12px] text-left transition-colors hover:bg-accent/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <History className="h-[15px] w-[15px] shrink-0 text-muted-foreground" />
+        <Icon name="history" className="h-[15px] w-[15px] shrink-0 text-muted-foreground" />
         <span className="text-[13px] font-medium text-foreground">修订历史</span>
         <span className="text-[12px] text-muted-foreground">
           {list.versions.length} 版 · 最近存档 {lastSaved}
         </span>
-        <ChevronDown className={`ml-auto h-[14px] w-[14px] text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+        <Icon name="chevron-down" className={`ml-auto h-[14px] w-[14px] text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
@@ -104,7 +104,7 @@ export function PostRevisions({ slug }: { slug: string }) {
                       isSelected ? "bg-accent/50" : "hover:bg-accent/25"
                     }`}
                   >
-                    <ChevronRight className={`h-[14px] w-[14px] shrink-0 text-muted-foreground transition-transform ${isSelected ? "rotate-90" : ""}`} />
+                    <Icon name="chevron-right" className={`h-[14px] w-[14px] shrink-0 text-muted-foreground transition-transform ${isSelected ? "rotate-90" : ""}`} />
                     <span className="shrink-0 font-mono text-[12px] tabular-nums text-foreground">
                       {formatSiteDate(revision.createdAt, dateSettings)}
                     </span>

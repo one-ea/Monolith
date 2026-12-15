@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "wouter";
 import { fetchAdminPosts, updatePost, getToken, type Post } from "@/lib/api";
-import { AlertTriangle, CheckCircle2, ClipboardList, Edit, ExternalLink, FileText, Globe, Image, RefreshCw, Save, Search, Sparkles, Wand2, XCircle } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { buildOverview, extractKeywords, stripMarkdown, type PostSeoReport, type SeoCheckResult, type SeoOverview, type SiteInfraSignal } from "@/lib/seo-analyzer";
 import { buildPageDocument, runAudit, summarizeAudit, type SiteContext } from "@monolith/seo-core";
 import { Button } from "@/components/ui/button";
@@ -101,9 +101,9 @@ function ScoreRing({ score, size = 136, stroke = 10, label }: { score: number; s
 }
 
 function StatusIcon({ status }: { status: SeoCheckResult["status"] }) {
-  if (status === "pass") return <CheckCircle2 className="h-[14px] w-[14px] text-foreground/70" />;
-  if (status === "warn") return <AlertTriangle className="h-[14px] w-[14px] text-amber-700 dark:text-amber-400" />;
-  return <XCircle className="h-[14px] w-[14px] text-red-700 dark:text-red-400" />;
+  if (status === "pass") return <Icon name="check-circle" className="h-[14px] w-[14px] text-foreground/70" />;
+  if (status === "warn") return <Icon name="alert-triangle" className="h-[14px] w-[14px] text-amber-700 dark:text-amber-400" />;
+  return <Icon name="x-circle" className="h-[14px] w-[14px] text-red-700 dark:text-red-400" />;
 }
 
 function normalizeSettings(input: Record<string, string>): SeoSettings {
@@ -180,7 +180,7 @@ function ActionQueue({ reports, onSelect }: { reports: PostSeoReport[]; onSelect
   return (
     <Card className="bg-card/20 p-[14px] shadow-none">
       <div className="mb-[10px] flex items-center gap-[8px]">
-        <ClipboardList className="h-[14px] w-[14px] text-muted-foreground/60" />
+        <Icon name="clipboard-list" className="h-[14px] w-[14px] text-muted-foreground/60" />
         <h2 className="text-[13px] font-semibold">本轮可执行事项</h2>
       </div>
       {actions.length === 0 ? (
@@ -473,7 +473,7 @@ export function AdminSeo() {
       <div className="flex flex-col gap-[14px] lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h1 className="flex items-center gap-[8px] text-[22px] font-bold leading-tight tracking-[-0.02em]">
-            <Sparkles className="h-[20px] w-[20px] text-foreground/72" />
+            <Icon name="sparkles" className="h-[20px] w-[20px] text-foreground/72" />
             搜索优化
           </h1>
           <p className="mt-[4px] text-[12px] text-muted-foreground">
@@ -493,7 +493,7 @@ export function AdminSeo() {
             disabled={refreshing}
             className="min-h-[44px] px-[12px] text-[12px] sm:min-h-[38px]"
           >
-            <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            <Icon name="refresh" className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
             刷新
           </Button>
         </div>
@@ -501,7 +501,7 @@ export function AdminSeo() {
 
       {error ? (
         <div className="flex items-start gap-[8px] rounded-md border border-red-600/30 bg-red-500/8 px-[12px] py-[10px] dark:border-red-400/30 dark:bg-red-400/5">
-          <XCircle className="mt-[2px] h-[14px] w-[14px] shrink-0 text-red-700 dark:text-red-400" />
+          <Icon name="x-circle" className="mt-[2px] h-[14px] w-[14px] shrink-0 text-red-700 dark:text-red-400" />
           <div className="min-w-0 flex-1">
             <div className="text-[12px] font-medium text-red-700 dark:text-red-400">数据加载失败</div>
             <div className="mt-[2px] break-all text-[11px] text-muted-foreground">{error}</div>
@@ -595,7 +595,7 @@ export function AdminSeo() {
           <div className="grid grid-cols-1 gap-[12px] lg:grid-cols-[0.82fr_1.18fr]">
             <Card className="bg-card/20 p-[14px] shadow-none">
               <h2 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-semibold">
-                <Globe className="h-[14px] w-[14px] text-muted-foreground/60" />
+                <Icon name="globe" className="h-[14px] w-[14px] text-muted-foreground/60" />
                 站点基础设施
               </h2>
               <div className="grid gap-[8px] sm:grid-cols-2 lg:grid-cols-1">
@@ -630,7 +630,7 @@ export function AdminSeo() {
           <Card className="overflow-hidden bg-card/20 shadow-none">
             <div className="flex flex-col gap-[10px] border-b border-border/12 p-[14px] sm:flex-row sm:items-center sm:justify-between">
               <h2 className="flex items-center gap-[6px] text-[13px] font-semibold">
-                <FileText className="h-[14px] w-[14px] text-muted-foreground/60" />
+                <Icon name="file-text" className="h-[14px] w-[14px] text-muted-foreground/60" />
                 文章 SEO 工作队列
               </h2>
               <div className="flex flex-wrap items-center gap-[8px]">
@@ -648,7 +648,7 @@ export function AdminSeo() {
                   ]}
                 />
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-[10px] top-1/2 h-[12px] w-[12px] -translate-y-1/2 text-muted-foreground/50" />
+                  <Icon name="search" className="pointer-events-none absolute left-[10px] top-1/2 h-[12px] w-[12px] -translate-y-1/2 text-muted-foreground/50" />
                   <Input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
@@ -700,13 +700,13 @@ export function AdminSeo() {
                           <td className="px-[12px] py-[10px]">
                             <div className="flex items-center gap-[8px]">
                               <button type="button" onClick={() => selectPost(report.slug)} className="text-muted-foreground transition-colors hover:text-foreground" title="快速修复">
-                                <Wand2 className="h-[13px] w-[13px]" />
+                                <Icon name="wand-2" className="h-[13px] w-[13px]" />
                               </button>
                               <Link href={`/admin/editor/${report.slug}`} className="text-muted-foreground transition-colors hover:text-foreground" title="完整编辑">
-                                <Edit className="h-[13px] w-[13px]" />
+                                <Icon name="edit" className="h-[13px] w-[13px]" />
                               </Link>
                               <a href={`/posts/${report.slug}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground transition-colors hover:text-foreground" title="访问">
-                                <ExternalLink className="h-[13px] w-[13px]" />
+                                <Icon name="external-link" className="h-[13px] w-[13px]" />
                               </a>
                             </div>
                           </td>
@@ -722,7 +722,7 @@ export function AdminSeo() {
           {overview.topKeywords.length > 0 ? (
             <Card className="bg-card/20 p-[14px] shadow-none">
               <h2 className="mb-[12px] flex items-center gap-[6px] text-[13px] font-semibold">
-                <Sparkles className="h-[14px] w-[14px] text-muted-foreground/60" />
+                <Icon name="sparkles" className="h-[14px] w-[14px] text-muted-foreground/60" />
                 关键词密度云
                 <span className="ml-[4px] text-[10px] font-normal text-muted-foreground">基于已发布文章 title + tags + 首段</span>
               </h2>
@@ -746,7 +746,7 @@ export function AdminSeo() {
             <div className="mb-[12px] flex items-center justify-between gap-[12px]">
               <div>
                 <h2 className="flex items-center gap-[6px] text-[13px] font-semibold">
-                  <Globe className="h-[14px] w-[14px] text-muted-foreground/60" />
+                  <Icon name="globe" className="h-[14px] w-[14px] text-muted-foreground/60" />
                   全站 SEO 设置
                 </h2>
                 <p className="mt-[3px] text-[11px] text-muted-foreground">直接写入站点配置，影响首页 SEO、分享卡片和 RSS。</p>
@@ -759,7 +759,7 @@ export function AdminSeo() {
                 onClick={saveSettings}
                 className="min-h-[36px] px-[12px] text-[12px]"
               >
-                {!settingsSaving && <Save className="size-3.5" />}
+                {!settingsSaving && <Icon name="save" className="size-3.5" />}
                 保存
               </Button>
             </div>
@@ -837,7 +837,7 @@ export function AdminSeo() {
             <div className="mb-[12px] flex items-center justify-between gap-[12px]">
               <div>
                 <h2 className="flex items-center gap-[6px] text-[13px] font-semibold">
-                  <Wand2 className="h-[14px] w-[14px] text-muted-foreground/60" />
+                  <Icon name="wand-2" className="h-[14px] w-[14px] text-muted-foreground/60" />
                   单篇快速修复
                 </h2>
                 <p className="mt-[3px] text-[11px] text-muted-foreground">{selectedPost ? selectedPost.slug : "从队列中选择一篇文章"}</p>
@@ -883,11 +883,11 @@ export function AdminSeo() {
                 ) : null}
                 <div className="grid grid-cols-2 gap-[8px]">
                   <Button type="button" variant="outline" onClick={applyAutoFixes} className="min-h-[44px] text-[12px] sm:min-h-[40px]">
-                    <Wand2 className="size-3.5" />
+                    <Icon name="wand-2" className="size-3.5" />
                     自动填补
                   </Button>
                   <Button type="button" variant="primary" loading={postSaving} onClick={savePost} className="min-h-[44px] text-[12px] sm:min-h-[40px]">
-                    {!postSaving && <Save className="size-3.5" />}
+                    {!postSaving && <Icon name="save" className="size-3.5" />}
                     保存文章
                   </Button>
                 </div>
@@ -902,12 +902,12 @@ export function AdminSeo() {
           <Card className="overflow-hidden bg-card/20 shadow-none">
             <div className="flex items-center justify-between border-b border-border/12 p-[12px]">
               <h2 className="flex items-center gap-[6px] text-[12px] font-semibold">
-                <FileText className="h-[12px] w-[12px] text-muted-foreground/60" />
+                <Icon name="file-text" className="h-[12px] w-[12px] text-muted-foreground/60" />
                 Sitemap.xml
                 {sitemapPreview ? <span className="text-[10px] font-normal text-muted-foreground">{sitemapPreview.urls.length} URLs</span> : null}
               </h2>
               <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="新窗口打开" aria-label="新窗口打开 Sitemap.xml">
-                <ExternalLink className="h-[12px] w-[12px]" />
+                <Icon name="external-link" className="h-[12px] w-[12px]" />
               </a>
             </div>
             <div className="max-h-[180px] space-y-[2px] overflow-y-auto overscroll-contain p-[10px] scrollbar-thin">
@@ -926,11 +926,11 @@ export function AdminSeo() {
           <Card className="overflow-hidden bg-card/20 shadow-none">
             <div className="flex items-center justify-between border-b border-border/12 p-[12px]">
               <h2 className="flex items-center gap-[6px] text-[12px] font-semibold">
-                <Image className="h-[12px] w-[12px] text-muted-foreground/60" />
+                <Icon name="image" className="h-[12px] w-[12px] text-muted-foreground/60" />
                 Robots.txt
               </h2>
               <a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="新窗口打开" aria-label="新窗口打开 Robots.txt">
-                <ExternalLink className="h-[12px] w-[12px]" />
+                <Icon name="external-link" className="h-[12px] w-[12px]" />
               </a>
             </div>
             <pre className="max-h-[180px] overflow-y-auto overscroll-contain p-[10px] font-mono text-[11px] leading-[1.6] text-muted-foreground scrollbar-thin whitespace-pre-wrap">

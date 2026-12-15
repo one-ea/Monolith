@@ -1,22 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Cloud,
-  Database,
-  Download,
-  Eye,
-  FileUp,
-  Globe,
-  Loader2,
-  RefreshCw,
-  Shield,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { getToken } from "@/lib/api";
 import { platforms, type ImportResult, type PlatformInfo } from "@/lib/importers";
 import { useSiteSettings } from "@/lib/site-settings";
@@ -441,7 +424,7 @@ export function AdminBackup() {
       {lastResult && (
         <Card className="mb-[20px] bg-card/35 p-[14px] shadow-none">
           <div className="flex items-start gap-[10px]">
-            <CheckCircle2 className="mt-[2px] h-[16px] w-[16px] shrink-0 text-emerald-700 dark:text-emerald-300" />
+            <Icon name="check-circle" className="mt-[2px] h-[16px] w-[16px] shrink-0 text-emerald-700 dark:text-emerald-300" />
             <div>
               <p className="text-[13px] font-medium text-foreground">{lastResult.title}</p>
               <p className="mt-[2px] text-[12px] leading-[1.6] text-muted-foreground">{lastResult.detail}</p>
@@ -452,7 +435,7 @@ export function AdminBackup() {
 
       <Card className="mb-[20px] bg-card/30 p-[14px] shadow-none">
         <div className="mb-[4px] flex flex-col gap-[10px] md:flex-row md:items-center md:justify-between">
-          <SectionTitle icon={Shield} title="快速操作" desc="先创建恢复点，再执行导入或覆盖。" />
+          <SectionTitle icon="shield" title="快速操作" desc="先创建恢复点，再执行导入或覆盖。" />
           <div className="flex flex-wrap gap-[8px]">
             <select
               value={restoreMode}
@@ -464,20 +447,20 @@ export function AdminBackup() {
               <option value="overwrite">默认覆盖导入</option>
             </select>
             <Button variant="primary" className="min-h-[44px] px-[14px] text-[13px]" onClick={backupToR2} disabled={Boolean(busy)} loading={busy === "r2"} type="button">
-              {busy !== "r2" && <Cloud className="size-4" />}
+              {busy !== "r2" && <Icon name="cloud" className="size-4" />}
               创建 R2 备份
             </Button>
             <Button variant="outline" className="min-h-[44px] px-[14px] text-[13px]" onClick={backupToWebdav} disabled={Boolean(busy)} loading={busy === "webdav"} type="button">
-              {busy !== "webdav" && <Globe className="size-4" />}
+              {busy !== "webdav" && <Icon name="globe" className="size-4" />}
               WebDAV 备份
             </Button>
             <Button variant="outline" className="min-h-[44px] px-[14px] text-[13px]" onClick={downloadLocal} disabled={Boolean(busy)} loading={busy === "local"} type="button">
-              {busy !== "local" && <Download className="size-4" />}
+              {busy !== "local" && <Icon name="download" className="size-4" />}
               下载 JSON
             </Button>
             <input ref={localFileRef} type="file" accept=".json,application/json" className="hidden" onChange={handleLocalImport} />
             <Button variant="outline" className="min-h-[44px] px-[14px] text-[13px]" onClick={() => localFileRef.current?.click()} disabled={Boolean(busy)} type="button">
-              <Upload className="size-4" />
+              <Icon name="upload" className="size-4" />
               导入 JSON
             </Button>
           </div>
@@ -488,7 +471,7 @@ export function AdminBackup() {
         <main className="space-y-[20px]">
           <Card className="overflow-hidden bg-card/30 shadow-none">
             <div className="flex items-center justify-between border-b border-border/14 px-[14px] py-[12px]">
-              <SectionTitle icon={Cloud} title="R2 备份历史" desc="预检后再恢复，删除需要二次确认。" compact />
+              <SectionTitle icon="cloud" title="R2 备份历史" desc="预检后再恢复，删除需要二次确认。" compact />
               <Button
                 variant="ghost"
                 size="icon"
@@ -498,7 +481,7 @@ export function AdminBackup() {
                 type="button"
                 aria-label="刷新 R2 备份历史"
               >
-                <RefreshCw className={`size-4 ${r2Loading ? "animate-spin" : ""}`} />
+                <Icon name="refresh" className={`size-4 ${r2Loading ? "animate-spin" : ""}`} />
               </Button>
             </div>
             <div className="overflow-x-auto">
@@ -527,9 +510,9 @@ export function AdminBackup() {
                           label="预检并恢复"
                           busy={busy === `preview:${backup.name}`}
                           onClick={() => openWizard({ kind: "r2", title: backup.name, name: backup.name })}
-                          icon={Eye}
+                          icon="eye"
                         />
-                        <IconButton label="删除备份" onClick={() => setDeleteTarget(backup)} icon={Trash2} danger />
+                        <IconButton label="删除备份" onClick={() => setDeleteTarget(backup)} icon="trash" danger />
                       </div>
                     </div>
                   ))
@@ -539,7 +522,7 @@ export function AdminBackup() {
           </Card>
 
           <Card className="bg-card/30 p-[14px] shadow-none">
-            <SectionTitle icon={Database} title="多平台迁移" desc="选择来源平台，解析后进入同一个恢复向导。" />
+            <SectionTitle icon="database" title="多平台迁移" desc="选择来源平台，解析后进入同一个恢复向导。" />
             <div className="mt-[12px] grid gap-[8px] sm:grid-cols-2 lg:grid-cols-3">
               {platforms.map((platform) => (
                 <button
@@ -580,7 +563,7 @@ export function AdminBackup() {
                 loading={busy === "migration-parse"}
                 type="button"
               >
-                {busy !== "migration-parse" && <FileUp className="size-4" />}
+                {busy !== "migration-parse" && <Icon name="file-up" className="size-4" />}
                 解析并预检
               </Button>
             </div>
@@ -590,8 +573,8 @@ export function AdminBackup() {
         <aside className="space-y-[20px]">
           <Card className="bg-card/30 p-[14px] shadow-none">
             <button className="flex min-h-[44px] w-full items-center justify-between rounded-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setWebdavExpanded((value) => !value)} type="button" aria-expanded={webdavExpanded}>
-              <SectionTitle icon={Globe} title="WebDAV 连接" desc="用于第二远程副本和跨平台备份。" compact />
-              {webdavExpanded ? <ChevronUp className="h-[16px] w-[16px] text-muted-foreground" /> : <ChevronDown className="h-[16px] w-[16px] text-muted-foreground" />}
+              <SectionTitle icon="globe" title="WebDAV 连接" desc="用于第二远程副本和跨平台备份。" compact />
+              {webdavExpanded ? <Icon name="chevron-up" className="h-[16px] w-[16px] text-muted-foreground" /> : <Icon name="chevron-down" className="h-[16px] w-[16px] text-muted-foreground" />}
             </button>
             {webdavExpanded && (
               <div className="mt-[12px] space-y-[10px]">
@@ -609,7 +592,7 @@ export function AdminBackup() {
                 </Field>
                 <div className="grid gap-[8px] sm:grid-cols-2 xl:grid-cols-1">
                   <Button variant="outline" className="min-h-[44px] text-[13px]" onClick={testWebdavConfig} disabled={Boolean(busy)} loading={busy === "webdav-test"} type="button">
-                    {busy !== "webdav-test" && <Shield className="size-4" />}
+                    {busy !== "webdav-test" && <Icon name="shield" className="size-4" />}
                     测试连接
                   </Button>
                   <Button variant="primary" className="min-h-[44px] text-[13px]" onClick={saveWebdavConfig} disabled={Boolean(busy)} loading={busy === "webdav-save"} type="button">
@@ -621,7 +604,7 @@ export function AdminBackup() {
           </Card>
 
           <Card className="bg-card/30 p-[14px] shadow-none">
-            <SectionTitle icon={AlertTriangle} title="恢复守则" desc="恢复操作的防误触规则。" />
+            <SectionTitle icon="alert-triangle" title="恢复守则" desc="恢复操作的防误触规则。" />
             <ul className="mt-[10px] space-y-[8px] text-[12px] leading-[1.6] text-muted-foreground">
               <li>合并模式会跳过已有 slug，适合迁移或追加。</li>
               <li>覆盖模式会更新已有文章，必须输入确认文本。</li>
@@ -657,11 +640,11 @@ export function AdminBackup() {
   );
 }
 
-function SectionTitle({ icon: Icon, title, desc, compact = false }: { icon: React.ElementType; title: string; desc?: string; compact?: boolean }) {
+function SectionTitle({ icon: iconName, title, desc, compact = false }: { icon: IconName; title: string; desc?: string; compact?: boolean }) {
   return (
     <div className={compact ? "" : "mb-[2px]"}>
       <div className="flex items-center gap-[8px]">
-        <Icon className="h-[15px] w-[15px] text-muted-foreground" />
+        <Icon name={iconName} className="h-[15px] w-[15px] text-muted-foreground" />
         <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
       </div>
       {desc && <p className="mt-[3px] text-[11px] leading-[1.5] text-muted-foreground">{desc}</p>}
@@ -692,9 +675,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function IconButton({ label, icon: Icon, onClick, busy = false, danger = false }: {
+function IconButton({ label, icon: iconName, onClick, busy = false, danger = false }: {
   label: string;
-  icon: React.ElementType;
+  icon: IconName;
   onClick: () => void;
   busy?: boolean;
   danger?: boolean;
@@ -714,7 +697,7 @@ function IconButton({ label, icon: Icon, onClick, busy = false, danger = false }
       aria-label={label}
       title={label}
     >
-      {busy ? <Loader2 className="size-4 animate-spin" /> : <Icon className="size-4" />}
+      {busy ? <Icon name="loading" className="size-4 animate-spin" /> : <Icon name={iconName} className="size-4" />}
     </Button>
   );
 }
@@ -751,7 +734,7 @@ function RestoreWizardDialog({
             <DialogDescription className="sr-only">备份预检与恢复向导</DialogDescription>
           </div>
           <Button variant="ghost" size="icon" className="min-h-[44px] min-w-[44px] shrink-0 text-muted-foreground hover:text-foreground" onClick={onClose} disabled={busy === "restore"} type="button" aria-label="关闭恢复向导">
-            <X className="size-4" />
+            <Icon name="x" className="size-4" />
           </Button>
         </DialogHeader>
 
@@ -759,7 +742,7 @@ function RestoreWizardDialog({
           {wizard.step === "done" ? (
             <div className="rounded-lg border border-emerald-600/30 bg-emerald-500/10 p-[16px] dark:border-emerald-500/25">
               <div className="flex gap-[10px]">
-                <CheckCircle2 className="mt-[2px] h-[18px] w-[18px] shrink-0 text-emerald-700 dark:text-emerald-300" />
+                <Icon name="check-circle" className="mt-[2px] h-[18px] w-[18px] shrink-0 text-emerald-700 dark:text-emerald-300" />
                 <div>
                   <p className="text-[14px] font-medium text-foreground">恢复已完成</p>
                   <p className="mt-[4px] text-[12px] leading-[1.7] text-muted-foreground">建议检查文章列表、站点配置和 SEO 面板，然后创建一个新的恢复点。</p>
@@ -860,7 +843,7 @@ function RestoreWizardDialog({
           )}
           {wizard.step === "confirm" && (
             <Button variant="primary" className="min-h-[44px] px-[14px] text-[13px]" onClick={onRestore} disabled={!canRestore} loading={busy === "restore"} type="button">
-              {busy !== "restore" && <Database className="size-4" />}
+              {busy !== "restore" && <Icon name="database" className="size-4" />}
               确认恢复
             </Button>
           )}
@@ -899,7 +882,7 @@ function ConfirmDeleteDialog({ backup, busy, onCancel, onConfirm }: {
       <DialogContent showCloseButton={false} className="p-[18px] sm:max-w-[440px]">
         <DialogHeader className="text-left">
           <div className="flex gap-[10px]">
-            <AlertTriangle className="mt-[2px] h-[18px] w-[18px] shrink-0 text-red-700 dark:text-red-400" />
+            <Icon name="alert-triangle" className="mt-[2px] h-[18px] w-[18px] shrink-0 text-red-700 dark:text-red-400" />
             <div className="min-w-0">
               <DialogTitle className="text-[16px] tracking-[-0.02em]">删除远程备份</DialogTitle>
               <DialogDescription className="mt-[6px] text-[12px] leading-[1.7]">
@@ -912,7 +895,7 @@ function ConfirmDeleteDialog({ backup, busy, onCancel, onConfirm }: {
         <DialogFooter className="mt-[4px]">
           <Button variant="outline" className="min-h-[44px] px-[14px] text-[13px]" onClick={onCancel} disabled={busy} type="button">取消</Button>
           <Button variant="destructive" className="min-h-[44px] px-[14px] text-[13px]" onClick={onConfirm} loading={busy} type="button">
-            {!busy && <Trash2 className="size-4" />}
+            {!busy && <Icon name="trash" className="size-4" />}
             删除备份
           </Button>
         </DialogFooter>

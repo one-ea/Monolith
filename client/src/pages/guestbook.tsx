@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { MessageCircle, Send, Sparkles } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
+import { INLINE_ERROR_TEXT_CLASS, StatusBanner } from "@/components/status-notice";
 import { SeoHead } from "@/components/seo-head";
 import {
   fetchGuestbookMessages,
@@ -104,7 +105,7 @@ export function GuestbookPage() {
 
       <div className="mb-[28px]">
         <div className="mb-[10px] inline-flex items-center gap-[6px] rounded-md border border-border/25 bg-background/35 px-[10px] py-[6px] text-[12px] text-muted-foreground">
-          <Sparkles className="h-[13px] w-[13px]" />
+          <Icon name="sparkles" className="h-[13px] w-[13px]" />
           Guestbook
         </div>
         <h1 className="text-[28px] font-semibold text-foreground">留言板</h1>
@@ -128,7 +129,7 @@ export function GuestbookPage() {
             </div>
           ) : loadError && messages.length === 0 ? (
             <div className="rounded-md border border-dashed border-border/30 px-[18px] py-[48px] text-center">
-              <MessageCircle className="mx-auto mb-[10px] h-[22px] w-[22px] text-muted-foreground/40" />
+              <Icon name="message" className="mx-auto mb-[10px] h-[22px] w-[22px] text-muted-foreground/40" />
               <p className="text-[13px] text-muted-foreground">留言加载失败，请检查网络后重试</p>
               <button
                 type="button"
@@ -140,7 +141,7 @@ export function GuestbookPage() {
             </div>
           ) : messages.length === 0 ? (
             <div className="rounded-md border border-dashed border-border/25 px-[18px] py-[48px] text-center">
-              <MessageCircle className="mx-auto mb-[10px] h-[22px] w-[22px] text-muted-foreground/24" />
+              <Icon name="message" className="mx-auto mb-[10px] h-[22px] w-[22px] text-muted-foreground/24" />
               <p className="text-[13px] text-muted-foreground">暂时还没有公开留言</p>
             </div>
           ) : (
@@ -174,7 +175,7 @@ export function GuestbookPage() {
                 </button>
               )}
               {loadError && messages.length > 0 && (
-                <p role="alert" className="text-center text-[12px] text-red-500">更多留言加载失败，请重试</p>
+                <p role="alert" className={`text-center text-[12px] ${INLINE_ERROR_TEXT_CLASS}`}>更多留言加载失败，请重试</p>
               )}
             </div>
           )}
@@ -224,16 +225,16 @@ export function GuestbookPage() {
             />
             <div className="text-right text-[11px] text-muted-foreground">{form.content.length}/2000</div>
             {notice && (
-              <div role="status" aria-live="polite" className={`rounded-md border px-[12px] py-[10px] text-[12px] ${notice.type === "success" ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400"}`}>
+              <StatusBanner tone={notice.type === "success" ? "success" : "error"}>
                 {notice.text}
-              </div>
+              </StatusBanner>
             )}
             <button
               type="submit"
               disabled={submitting || !form.authorName.trim() || !form.content.trim()}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground px-[14px] text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
             >
-              <Send className="h-[14px] w-[14px]" />
+              <Icon name="send" className="h-[14px] w-[14px]" />
               {submitting ? "提交中..." : "提交留言"}
             </button>
           </form>

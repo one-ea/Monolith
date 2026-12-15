@@ -4,10 +4,7 @@ import {
   fetchAdminComments, approveComment, deleteComment, replyToComment,
   type AdminComment,
 } from "@/lib/api";
-import {
-  Check, Trash2, MessageCircle, Clock, CheckCircle2,
-  ExternalLink, Reply,
-} from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -133,7 +130,7 @@ export function AdminComments() {
         >
           <div className="flex items-center gap-[8px]">
             <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-foreground/[0.06]">
-              <MessageCircle className="h-[14px] w-[14px] text-foreground/62" />
+              <Icon name="message" className="h-[14px] w-[14px] text-foreground/62" />
             </div>
             <div>
               <p className="text-[20px] font-semibold leading-none">{comments.length}</p>
@@ -148,7 +145,7 @@ export function AdminComments() {
         >
           <div className="flex items-center gap-[8px]">
             <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-amber-500/10">
-              <Clock className="h-[14px] w-[14px] text-amber-700 dark:text-amber-400" />
+              <Icon name="time" className="h-[14px] w-[14px] text-amber-700 dark:text-amber-400" />
             </div>
             <div>
               <p className="text-[20px] font-semibold leading-none">{pendingCount}</p>
@@ -163,7 +160,7 @@ export function AdminComments() {
         >
           <div className="flex items-center gap-[8px]">
             <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-emerald-500/10">
-              <CheckCircle2 className="h-[14px] w-[14px] text-emerald-700 dark:text-emerald-400" />
+              <Icon name="check-circle" className="h-[14px] w-[14px] text-emerald-700 dark:text-emerald-400" />
             </div>
             <div>
               <p className="text-[20px] font-semibold leading-none">{approvedCount}</p>
@@ -189,7 +186,7 @@ export function AdminComments() {
         </div>
       ) : filteredComments.length === 0 ? (
         <Card variant="outline" className="border-dashed py-[48px] text-center">
-          <MessageCircle className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
+          <Icon name="message" className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
           <p className="text-[13px] text-muted-foreground">
             {filter === "pending" ? "没有待审核的评论" : filter === "approved" ? "没有已通过的评论" : "还没有评论"}
           </p>
@@ -262,7 +259,7 @@ export function AdminComments() {
                       href={`/posts/${comment.postSlug}`}
                       className="inline-flex items-center gap-[3px] hover:text-foreground/75 transition-colors"
                     >
-                      <ExternalLink className="h-[10px] w-[10px]" />
+                      <Icon name="external-link" className="h-[10px] w-[10px]" />
                       {comment.postTitle}
                     </Link>
                     <span className="text-border/40">·</span>
@@ -282,7 +279,7 @@ export function AdminComments() {
                       aria-label="回复"
                       className="h-[44px] w-[44px] text-muted-foreground hover:text-foreground sm:h-[36px] sm:w-[36px]"
                     >
-                      <Reply className="size-3.5" />
+                      <Icon name="reply" className="size-3.5" />
                     </Button>
                   )}
                   {!comment.approved && (
@@ -296,7 +293,7 @@ export function AdminComments() {
                       aria-label="通过审核"
                       className="h-[44px] w-[44px] text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-400 sm:h-[36px] sm:w-[36px]"
                     >
-                      <Check className={`size-3.5 ${processing === comment.id ? "animate-pulse" : ""}`} />
+                      <Icon name="check" className={`size-3.5 ${processing === comment.id ? "animate-pulse" : ""}`} />
                     </Button>
                   )}
                   <Button
@@ -309,7 +306,7 @@ export function AdminComments() {
                     aria-label="删除"
                     className="h-[44px] w-[44px] text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 sm:h-[36px] sm:w-[36px]"
                   >
-                    <Trash2 className={`size-3.5 ${processing === comment.id ? "animate-pulse" : ""}`} />
+                    <Icon name="trash" className={`size-3.5 ${processing === comment.id ? "animate-pulse" : ""}`} />
                   </Button>
                 </div>
               </div>

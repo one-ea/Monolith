@@ -1,16 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import {
-  Check,
-  Clock,
-  Download,
-  Edit3,
-  ExternalLink,
-  Link2,
-  Plus,
-  Save,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Icon, type IconName } from "@/components/ui/icon";
 import {
   approveFriend,
   createAdminFriend,
@@ -196,11 +185,11 @@ export function AdminFriends() {
     }
   };
 
-  const filterButtons: { key: FilterType; label: string; icon: typeof Link2 }[] = [
-    { key: "all", label: "全部", icon: Link2 },
-    { key: "pending", label: "待审核", icon: Clock },
-    { key: "approved", label: "已通过", icon: Check },
-    { key: "rejected", label: "已拒绝", icon: X },
+  const filterButtons: { key: FilterType; label: string; icon: IconName }[] = [
+    { key: "all", label: "全部", icon: "link2" },
+    { key: "pending", label: "待审核", icon: "time" },
+    { key: "approved", label: "已通过", icon: "check" },
+    { key: "rejected", label: "已拒绝", icon: "x" },
   ];
 
   return (
@@ -223,7 +212,7 @@ export function AdminFriends() {
             disabled={saving}
             className="min-h-[44px] px-[12px] text-[12px] sm:min-h-[36px]"
           >
-            <Download className="size-3.5" />
+            <Icon name="download" className="size-3.5" />
             导入旧链接
           </Button>
           <Button
@@ -232,7 +221,7 @@ export function AdminFriends() {
             onClick={resetForm}
             className="min-h-[44px] px-[12px] text-[12px] sm:min-h-[36px]"
           >
-            <Plus className="size-3.5" />
+            <Icon name="plus" className="size-3.5" />
             新建
           </Button>
         </div>
@@ -240,7 +229,6 @@ export function AdminFriends() {
 
       <div className="mb-[18px] grid grid-cols-2 gap-[8px] md:grid-cols-4">
         {filterButtons.map((item) => {
-          const Icon = item.icon;
           const active = filter === item.key;
           return (
             <button
@@ -251,7 +239,7 @@ export function AdminFriends() {
             >
               <div className="flex items-center gap-[8px]">
                 <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md bg-foreground/[0.06]">
-                  <Icon className="h-[13px] w-[13px] text-muted-foreground" />
+                  <Icon name={item.icon} className="h-[13px] w-[13px] text-muted-foreground" />
                 </span>
                 <span>
                   <span className="block text-[18px] font-semibold leading-none">{counts[item.key]}</span>
@@ -275,7 +263,7 @@ export function AdminFriends() {
             </div>
           ) : filteredLinks.length === 0 ? (
             <div className="py-[52px] text-center">
-              <Link2 className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
+              <Icon name="link2" className="mx-auto mb-[10px] h-[20px] w-[20px] text-muted-foreground/20" />
               <p className="text-[13px] text-muted-foreground">当前筛选下没有友链</p>
             </div>
           ) : (
@@ -296,7 +284,7 @@ export function AdminFriends() {
                         <p className="mt-[6px] line-clamp-2 text-[12px] leading-[1.6] text-muted-foreground">{link.description || "无简介"}</p>
                         <div className="mt-[8px] flex flex-wrap items-center gap-x-[10px] gap-y-[4px] text-[11px] text-muted-foreground">
                           <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-[260px] items-center gap-[4px] truncate hover:text-foreground/70">
-                            <ExternalLink className="h-[10px] w-[10px] shrink-0" />
+                            <Icon name="external-link" className="h-[10px] w-[10px] shrink-0" />
                             {link.url}
                           </a>
                           <span>排序 {link.sortOrder}</span>
@@ -306,19 +294,19 @@ export function AdminFriends() {
                       <div className="flex shrink-0 items-center gap-[2px] md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                         {status !== "approved" && (
                           <Button type="button" variant="ghost" size="icon" onClick={() => runAction(link.id, "approve")} disabled={processing === link.id} title="通过" aria-label={`通过 ${link.name}`} className="h-[44px] w-[44px] text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-400 md:h-[34px] md:w-[34px]">
-                            <Check className="size-3.5" />
+                            <Icon name="check" className="size-3.5" />
                           </Button>
                         )}
                         {status !== "rejected" && (
                           <Button type="button" variant="ghost" size="icon" onClick={() => runAction(link.id, "reject")} disabled={processing === link.id} title="拒绝" aria-label={`拒绝 ${link.name}`} className="h-[44px] w-[44px] text-muted-foreground hover:bg-amber-500/10 hover:text-amber-800 dark:hover:text-amber-300 md:h-[34px] md:w-[34px]">
-                            <X className="size-3.5" />
+                            <Icon name="x" className="size-3.5" />
                           </Button>
                         )}
                         <Button type="button" variant="ghost" size="icon" onClick={() => setForm(toForm(link))} title="编辑" aria-label={`编辑 ${link.name}`} className="h-[44px] w-[44px] text-muted-foreground hover:text-foreground md:h-[34px] md:w-[34px]">
-                          <Edit3 className="size-3.5" />
+                          <Icon name="edit-3" className="size-3.5" />
                         </Button>
                         <Button type="button" variant="ghost" size="icon" onClick={() => runAction(link.id, "delete")} disabled={processing === link.id} title="删除" aria-label={`删除 ${link.name}`} className="h-[44px] w-[44px] text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 md:h-[34px] md:w-[34px]">
-                          <Trash2 className="size-3.5" />
+                          <Icon name="trash" className="size-3.5" />
                         </Button>
                       </div>
                     </div>
@@ -334,7 +322,7 @@ export function AdminFriends() {
             <h2 className="text-[13px] font-medium">{form.id ? "编辑友链" : "新建友链"}</h2>
             {form.id && (
               <Button type="button" variant="ghost" size="icon-sm" onClick={resetForm} title="清空" aria-label="清空表单">
-                <X className="size-3.5" />
+                <Icon name="x" className="size-3.5" />
               </Button>
             )}
           </div>
@@ -368,7 +356,7 @@ export function AdminFriends() {
               loading={saving}
               className="min-h-[44px] w-full text-[13px] sm:min-h-[38px]"
             >
-              {!saving && <Save className="size-3.5" />}
+              {!saving && <Icon name="save" className="size-3.5" />}
               {saving ? "保存中..." : "保存"}
             </Button>
           </form>

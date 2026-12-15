@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { ExternalLink, Link2, Send, Sparkles } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
+import { LoadErrorNotice, StatusBanner } from "@/components/status-notice";
 import { SeoHead } from "@/components/seo-head";
 import { applyFriendLink, fetchFriends, type FriendLink } from "@/lib/api";
 
@@ -91,7 +92,7 @@ export function FriendsPage() {
 
       <div className="mb-[28px]">
         <div className="mb-[10px] inline-flex items-center gap-[6px] rounded-md border border-border/25 bg-background/35 px-[10px] py-[6px] text-[12px] text-muted-foreground">
-          <Sparkles className="h-[13px] w-[13px]" />
+          <Icon name="sparkles" className="h-[13px] w-[13px]" />
           Links
         </div>
         <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-foreground">友链</h1>
@@ -114,19 +115,13 @@ export function FriendsPage() {
               ))}
             </div>
           ) : loadError ? (
-            <div className="rounded-md border border-dashed border-red-500/25 bg-red-500/5 px-[18px] py-[40px] text-center">
-              <p className="text-[13px] text-red-500/80">{loadError}</p>
-              <button
-                type="button"
-                onClick={() => setRetryKey((value) => value + 1)}
-                className="mt-[12px] inline-flex h-[38px] items-center justify-center rounded-md border border-border/30 px-[12px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                重试
-              </button>
-            </div>
+            <LoadErrorNotice
+              message={loadError}
+              onRetry={() => setRetryKey((value) => value + 1)}
+            />
           ) : sortedLinks.length === 0 ? (
             <div className="rounded-md border border-dashed border-border/25 px-[18px] py-[48px] text-center">
-              <Link2 className="mx-auto mb-[10px] h-[22px] w-[22px] text-muted-foreground/24" />
+              <Icon name="link2" className="mx-auto mb-[10px] h-[22px] w-[22px] text-muted-foreground/24" />
               <p className="text-[13px] text-muted-foreground">暂时还没有展示中的友链</p>
             </div>
           ) : (
@@ -150,7 +145,7 @@ export function FriendsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-[6px]">
                         <h3 className="truncate text-[14px] font-medium text-foreground">{link.name}</h3>
-                        <ExternalLink className="h-[12px] w-[12px] shrink-0 text-muted-foreground/30 transition-colors group-hover:text-foreground/60" />
+                        <Icon name="external-link" className="h-[12px] w-[12px] shrink-0 text-muted-foreground/30 transition-colors group-hover:text-foreground/60" />
                       </div>
                       <p className="mt-[6px] line-clamp-2 min-h-[40px] text-[12px] leading-[1.7] text-muted-foreground">
                         {link.description || "这个站点还没有填写简介。"}
@@ -182,16 +177,16 @@ export function FriendsPage() {
               <input value={form.ownerEmail} onChange={(e) => updateField("ownerEmail", e.target.value)} className={inputClass} placeholder="邮箱，可选" />
             </div>
             {message && (
-              <div className={`rounded-md border px-[12px] py-[10px] text-[12px] ${message.type === "success" ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-500" : "border-red-500/20 bg-red-500/10 text-red-500"}`}>
+              <StatusBanner tone={message.type === "success" ? "success" : "error"}>
                 {message.text}
-              </div>
+              </StatusBanner>
             )}
             <button
               type="submit"
               disabled={submitting}
               className="inline-flex h-[42px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground px-[14px] text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
             >
-              <Send className="h-[14px] w-[14px]" />
+              <Icon name="send" className="h-[14px] w-[14px]" />
               {submitting ? "提交中..." : "提交申请"}
             </button>
           </form>

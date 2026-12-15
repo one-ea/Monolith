@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { Link, useLocation } from "wouter";
-import { Search, X, FileText, Loader2 } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { useSiteSettings } from "@/lib/site-settings";
 import {
   THEME_EVENT,
@@ -396,7 +396,7 @@ export function SearchOverlay() {
       >
         {/* 搜索输入框 */}
         <div className="flex items-center gap-[12px] border-b border-border/30 px-[14px] py-[12px] sm:px-[20px] sm:py-[14px]">
-          <Search className="h-[18px] w-[18px] text-muted-foreground shrink-0" />
+          <Icon name="search" className="h-[18px] w-[18px] text-muted-foreground shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -412,13 +412,13 @@ export function SearchOverlay() {
             onKeyDown={handleKeyDown}
             className="min-h-[44px] flex-1 bg-transparent text-[16px] text-foreground outline-none placeholder:text-muted-foreground sm:text-[15px]"
           />
-          {loading && <Loader2 className="h-[16px] w-[16px] text-muted-foreground animate-spin" />}
+          {loading && <Icon name="loading" className="h-[16px] w-[16px] text-muted-foreground animate-spin" />}
           <button
             onClick={() => setOpen(false)}
             className="flex h-[44px] w-[44px] items-center justify-center rounded-md bg-muted/45 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[36px] sm:w-[36px]"
             aria-label="关闭搜索"
           >
-            <X className="h-[14px] w-[14px]" />
+            <Icon name="x" className="h-[14px] w-[14px]" />
           </button>
         </div>
 
@@ -462,7 +462,7 @@ export function SearchOverlay() {
                       </span>
                       <span className={`inline-flex shrink-0 items-center gap-[6px] text-[12px] ${isError ? "text-destructive" : "text-muted-foreground"}`}>
                         {randomState && paletteStatus === "loading" && (
-                          <Loader2 className="h-[12px] w-[12px] animate-spin" aria-hidden="true" />
+                          <Icon name="loading" className="h-[12px] w-[12px] animate-spin" />
                         )}
                         {description}
                       </span>
@@ -480,7 +480,7 @@ export function SearchOverlay() {
             <>
           {query.trim() && !loading && results.length === 0 && (
             <div className="flex flex-col items-center justify-center py-[48px] text-muted-foreground">
-              <Search className="h-[32px] w-[32px] mb-[12px] opacity-40" />
+              <Icon name="search" className="h-[32px] w-[32px] mb-[12px] opacity-40" />
               <p className="text-[14px] text-foreground/82">未找到相关文章</p>
               <p className="mt-[4px] text-[12px] opacity-65">换一个主题词，或从常见方向继续探索。</p>
               <div className="mt-[14px] flex flex-wrap justify-center gap-[8px] px-[16px]">
@@ -522,7 +522,7 @@ export function SearchOverlay() {
                     }`}
                   >
                     <div className={`mt-[2px] flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-md bg-gradient-to-br ${result.coverColor || "from-gray-500/20 to-gray-600/20"}`}>
-                      <FileText className="h-[16px] w-[16px] text-muted-foreground/80" />
+                      <Icon name="file-text" className="h-[16px] w-[16px] text-muted-foreground/80" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4 className="text-[14px] font-medium text-foreground truncate">
@@ -607,7 +607,7 @@ export function SearchTrigger() {
       className="inline-flex items-center justify-center h-[32px] w-[32px] rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/30 transition-all duration-200 cursor-pointer"
       title="搜索与命令 (Ctrl+K)"
     >
-      <Search className="h-[16px] w-[16px]" />
+      <Icon name="search" className="h-[16px] w-[16px]" />
     </button>
   );
 }

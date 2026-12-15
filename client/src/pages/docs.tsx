@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
-import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, FileText, List, Menu } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SeoHead } from "@/components/seo-head";
@@ -29,14 +29,14 @@ function SeriesDirectory({
   return (
     <nav aria-label={`${seriesSlug} 文档目录`} className={mobile ? "space-y-[4px]" : "sticky top-[88px] space-y-[10px]"}>
       <div className="flex items-center gap-[8px] text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-        <List className="h-[13px] w-[13px]" />
+        <Icon name="list" className="h-[13px] w-[13px]" />
         <span>文档目录</span>
         <span className="ml-auto font-mono text-[10px] text-muted-foreground">{posts.length}</span>
       </div>
       <div className="border-b border-border/15 pb-[6px]">
         {isOverviewActive ? (
           <div className="flex min-h-[40px] items-center gap-[8px] rounded-md border border-border/35 bg-card/60 px-[10px] py-[8px] text-[13px] font-medium text-foreground">
-            <FileText className="h-[13px] w-[13px] shrink-0" />
+            <Icon name="file-text" className="h-[13px] w-[13px] shrink-0" />
             <span>系列 README · 概览</span>
           </div>
         ) : (
@@ -44,7 +44,7 @@ function SeriesDirectory({
             href={`/docs/${seriesSlug}`}
             className="flex min-h-[40px] items-center gap-[8px] rounded-md px-[10px] py-[8px] text-[13px] text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <FileText className="h-[13px] w-[13px] shrink-0" />
+            <Icon name="file-text" className="h-[13px] w-[13px] shrink-0" />
             <span>系列 README · 概览</span>
           </Link>
         )}
@@ -300,20 +300,20 @@ export function DocsPage() {
         <div className="mx-auto w-full max-w-[1240px] px-[16px] sm:px-[20px] lg:px-[32px] xl:px-[20px]">
           <div className="flex items-center gap-[8px] py-[18px] text-[12px] text-muted-foreground">
             <Link href="/" className="transition-colors hover:text-foreground">首页</Link>
-            <ChevronRight className="h-[12px] w-[12px]" />
+            <Icon name="chevron-right" className="h-[12px] w-[12px]" />
             <span className="text-muted-foreground">文档</span>
-            <ChevronRight className="h-[12px] w-[12px]" />
+            <Icon name="chevron-right" className="h-[12px] w-[12px]" />
             <span className="truncate text-foreground/80">{seriesTitle}</span>
           </div>
 
           <div className="mb-[20px] xl:hidden">
             <Sheet>
               <SheetTrigger className="inline-flex min-h-[44px] items-center gap-[8px] rounded-md border border-border/25 bg-card/30 px-[12px] text-[13px] text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                <Menu className="h-[15px] w-[15px]" />
+                <Icon name="menu" className="h-[15px] w-[15px]" />
                 打开文档目录
               </SheetTrigger>
               <SheetContent side="left" className="w-[min(88vw,340px)] bg-background/95 p-[20px] backdrop-blur-xl">
-                <SheetTitle className="mb-[20px] flex items-center gap-[8px] text-[15px]"><BookOpen className="h-[16px] w-[16px]" />{seriesTitle}</SheetTitle>
+                <SheetTitle className="mb-[20px] flex items-center gap-[8px] text-[15px]"><Icon name="book-open" className="h-[16px] w-[16px]" />{seriesTitle}</SheetTitle>
                 <SeriesDirectory seriesSlug={params.seriesSlug} currentSlug={README_SENTINEL} posts={directoryPosts} mobile />
               </SheetContent>
             </Sheet>
@@ -328,7 +328,7 @@ export function DocsPage() {
               <header className="rounded-md border border-border/25 bg-background/30 p-[18px] sm:p-[24px]">
                 <div className="mb-[14px] flex flex-wrap items-center gap-[8px]">
                   <span className="inline-flex items-center gap-[6px] font-mono text-[11px] uppercase text-muted-foreground">
-                    <FileText className="h-[12px] w-[12px]" />
+                    <Icon name="file-text" className="h-[12px] w-[12px]" />
                     README · {seriesTitle}
                   </span>
                   {leadMetaPost?.category && (
@@ -361,7 +361,7 @@ export function DocsPage() {
                       className="inline-flex min-h-[40px] items-center gap-[6px] rounded-md bg-foreground px-[14px] text-[13px] font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       开始阅读
-                      <ArrowRight className="h-[14px] w-[14px]" />
+                      <Icon name="arrow-right" className="h-[14px] w-[14px]" />
                     </Link>
                   )}
                 </div>
@@ -382,7 +382,7 @@ export function DocsPage() {
                 <section aria-label="系列章节索引" className="rounded-md border border-border/20 bg-background/25 p-[18px] sm:p-[22px]">
                   <div className="mb-[14px] flex items-center justify-between border-b border-border/15 pb-[10px]">
                     <h2 className="flex items-center gap-[8px] text-[15px] font-semibold text-foreground">
-                      <List className="h-[15px] w-[15px] text-muted-foreground" />
+                      <Icon name="list" className="h-[15px] w-[15px] text-muted-foreground" />
                       章节目录
                     </h2>
                     <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
@@ -404,7 +404,7 @@ export function DocsPage() {
                               {item.title}
                             </span>
                           </div>
-                          <ChevronRight className="h-[15px] w-[15px] shrink-0 text-muted-foreground transition-transform group-hover:translate-x-[2px] group-hover:text-foreground" />
+                          <Icon name="chevron-right" className="h-[15px] w-[15px] shrink-0 text-muted-foreground transition-transform group-hover:translate-x-[2px] group-hover:text-foreground" />
                         </Link>
                       </li>
                     ))}
@@ -447,9 +447,9 @@ export function DocsPage() {
       <div className="mx-auto w-full max-w-[1240px] px-[16px] sm:px-[20px] lg:px-[32px] xl:px-[20px]">
         <div className="flex items-center gap-[8px] py-[18px] text-[12px] text-muted-foreground">
           <Link href="/" className="transition-colors hover:text-foreground">首页</Link>
-          <ChevronRight className="h-[12px] w-[12px]" />
+          <Icon name="chevron-right" className="h-[12px] w-[12px]" />
           <span className="text-muted-foreground">文档</span>
-          <ChevronRight className="h-[12px] w-[12px]" />
+          <Icon name="chevron-right" className="h-[12px] w-[12px]" />
           <Link href={`/docs/${params.seriesSlug}`} className="truncate text-foreground/80 transition-colors hover:text-foreground">
             {seriesTitle}
           </Link>
@@ -458,11 +458,11 @@ export function DocsPage() {
         <div className="mb-[20px] xl:hidden">
           <Sheet>
             <SheetTrigger className="inline-flex min-h-[44px] items-center gap-[8px] rounded-md border border-border/25 bg-card/30 px-[12px] text-[13px] text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              <Menu className="h-[15px] w-[15px]" />
+              <Icon name="menu" className="h-[15px] w-[15px]" />
               打开文档目录
             </SheetTrigger>
             <SheetContent side="left" className="w-[min(88vw,340px)] bg-background/95 p-[20px] backdrop-blur-xl">
-              <SheetTitle className="mb-[20px] flex items-center gap-[8px] text-[15px]"><BookOpen className="h-[16px] w-[16px]" />{seriesTitle}</SheetTitle>
+              <SheetTitle className="mb-[20px] flex items-center gap-[8px] text-[15px]"><Icon name="book-open" className="h-[16px] w-[16px]" />{seriesTitle}</SheetTitle>
               <SeriesDirectory seriesSlug={params.seriesSlug} currentSlug={post.slug} posts={directoryPosts} mobile />
             </SheetContent>
           </Sheet>
@@ -480,7 +480,7 @@ export function DocsPage() {
                   href={`/docs/${params.seriesSlug}`}
                   className="inline-flex items-center gap-[6px] font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <BookOpen className="h-[12px] w-[12px]" />DOCS / {seriesTitle.toUpperCase()}
+                  <Icon name="book-open" className="h-[12px] w-[12px]" />DOCS / {seriesTitle.toUpperCase()}
                 </Link>
                 {post.category && <Badge variant="outline" className="h-[22px] rounded-[4px] px-[7px] text-[11px]">{post.category}</Badge>}
               </div>
@@ -504,13 +504,13 @@ export function DocsPage() {
             <div className="mt-[44px] grid grid-cols-1 gap-[10px] border-t border-border/20 pt-[20px] sm:grid-cols-2">
               {previous ? (
                 <Link href={`/docs/${params.seriesSlug}/${previous.slug}`} className="group flex min-h-[72px] min-w-0 items-center gap-[10px] rounded-md border border-border/18 bg-card/15 p-[12px] transition-colors hover:bg-card/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  <ChevronLeft className="h-[16px] w-[16px] shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-[2px]" />
+                  <Icon name="chevron-left" className="h-[16px] w-[16px] shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-[2px]" />
                   <span className="min-w-0 flex-1"><span className="block text-[11px] text-muted-foreground">上一篇</span><span className="mt-[4px] block truncate text-[13px] text-foreground/85">{previous.title}</span></span>
                 </Link>
               ) : <div className="hidden sm:block" />}
               {next && (
                 <Link href={`/docs/${params.seriesSlug}/${next.slug}`} className="group flex min-h-[72px] min-w-0 items-center justify-end gap-[10px] rounded-md border border-border/18 bg-card/15 p-[12px] text-right transition-colors hover:bg-card/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  <span className="min-w-0 flex-1"><span className="block text-[11px] text-muted-foreground">下一篇</span><span className="mt-[4px] block truncate text-[13px] text-foreground/85">{next.title}</span></span><ChevronRight className="h-[16px] w-[16px] shrink-0 text-muted-foreground transition-transform group-hover:translate-x-[2px]" />
+                  <span className="min-w-0 flex-1"><span className="block text-[11px] text-muted-foreground">下一篇</span><span className="mt-[4px] block truncate text-[13px] text-foreground/85">{next.title}</span></span><Icon name="chevron-right" className="h-[16px] w-[16px] shrink-0 text-muted-foreground transition-transform group-hover:translate-x-[2px]" />
                 </Link>
               )}
             </div>

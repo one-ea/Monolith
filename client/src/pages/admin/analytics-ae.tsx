@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import type { AEAnalyticsData } from "@/lib/api";
 import { getToken } from "@/lib/api";
-import { Activity, AlertTriangle, CalendarClock, CheckCircle2, Clock, ExternalLink, Gauge, Globe, Hourglass, Languages, LogIn, LogOut, Monitor, MonitorSmartphone, Repeat, Save, Shield, TrendingDown, TrendingUp, UserPlus, Users } from "lucide-react";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 
@@ -68,7 +68,7 @@ export function AnalyticsAEConfigCard() {
   if (loading) {
     return (
       <div className="analytics-section">
-        <div className="analytics-section__title"><Shield className="h-[14px] w-[14px]" />AE 采集配置</div>
+        <div className="analytics-section__title"><Icon name="shield" className="h-[14px] w-[14px]" />AE 采集配置</div>
         <p className="px-[4px] py-[12px] text-[12px] text-muted-foreground">配置加载中...</p>
       </div>
     );
@@ -79,7 +79,7 @@ export function AnalyticsAEConfigCard() {
   return (
     <div className="analytics-section">
       <div className="analytics-section__title">
-        <Shield className="h-[14px] w-[14px]" />
+        <Icon name="shield" className="h-[14px] w-[14px]" />
         AE 采集配置
         <span className="ml-auto flex items-center gap-[10px]">
           {message && <span className="text-[11px] font-normal text-muted-foreground">{message}</span>}
@@ -91,7 +91,7 @@ export function AnalyticsAEConfigCard() {
             onClick={save}
             className="min-h-[34px] px-[12px] text-[12px]"
           >
-            {!saving && <Save className="size-3.5" />}
+            {!saving && <Icon name="save" className="size-3.5" />}
             {saving ? "保存中..." : "保存"}
           </Button>
         </span>
@@ -117,7 +117,7 @@ export function AnalyticsAEConfigCard() {
 
       {credentialsMissing && (
         <div className="mb-[14px] flex gap-[8px] rounded-md border border-amber-600/30 bg-amber-500/8 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-300">
-          <AlertTriangle className="mt-[1px] h-[13px] w-[13px] shrink-0" />
+          <Icon name="alert-triangle" className="mt-[1px] h-[13px] w-[13px] shrink-0" />
           <span>AE 查询凭据未配置时，下方高级维度无法展示（采集不受影响）。出于安全红线，查询令牌只通过 Workers secret 注入，控制台不保存任何密钥明文。</span>
         </div>
       )}
@@ -261,9 +261,9 @@ function DualTrendChart({ data, maxValue }: { data: { date: string; count: numbe
   );
 }
 
-function ListSection({ title, icon: Icon, items, accent, mono }: {
+function ListSection({ title, icon: iconName, items, accent, mono }: {
   title: string;
-  icon: typeof Globe;
+  icon: IconName;
   items: ListItem[];
   accent: "blue" | "green" | "violet" | "amber";
   mono?: boolean;
@@ -272,7 +272,7 @@ function ListSection({ title, icon: Icon, items, accent, mono }: {
   return (
     <div className="analytics-section">
       <h2 className="analytics-section__title">
-        <Icon className="h-[14px] w-[14px]" />
+        <Icon name={iconName} className="h-[14px] w-[14px]" />
         {title}
       </h2>
       <div className="analytics-list">
@@ -422,13 +422,13 @@ function VisitorRatio({ types }: { types: { type: "new" | "returning"; count: nu
       </div>
       <div className="flex items-center justify-between text-[12px]">
         <span className="flex items-center gap-[6px] text-muted-foreground">
-          <UserPlus className="h-[12px] w-[12px]" style={{ color: "oklch(0.78 0 0)" }} />
+          <Icon name="user-plus" className="h-[12px] w-[12px]" style={{ color: "oklch(0.78 0 0)" }} />
           新访客
           <span className="font-mono text-foreground/80">{newCount}</span>
           <span className="font-mono text-muted-foreground">({newPct.toFixed(1)}%)</span>
         </span>
         <span className="flex items-center gap-[6px] text-muted-foreground">
-          <Repeat className="h-[12px] w-[12px]" style={{ color: "oklch(0.78 0.1 78)" }} />
+          <Icon name="repeat" className="h-[12px] w-[12px]" style={{ color: "oklch(0.78 0.1 78)" }} />
           回访
           <span className="font-mono text-foreground/80">{retCount}</span>
           <span className="font-mono text-muted-foreground">({retPct.toFixed(1)}%)</span>
@@ -448,17 +448,16 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
   const maxDay = Math.max(...data.visitsByDay.map((d) => Math.max(d.count, d.uv)), 1);
   const bounceRatePct = (data.bounceRate * 100).toFixed(1);
   const pagesPerVisitor = data.pagesPerVisitor.toFixed(2);
-  const periodDeltaIcon = data.derived.period.change >= 0 ? TrendingUp : TrendingDown;
-  const PeriodDeltaIcon = periodDeltaIcon;
+  const periodDeltaIconName: IconName = data.derived.period.change >= 0 ? "trending-up" : "trending-down";
 
   return (
     <div className="space-y-[20px]">
       <div className="analytics-section">
         <h2 className="analytics-section__title">
-          <Gauge className="h-[14px] w-[14px]" />
+          <Icon name="gauge" className="h-[14px] w-[14px]" />
           Cloudflare 高级维度
           <span className="ml-auto flex items-center gap-[4px] text-[11px] text-muted-foreground font-normal">
-            <PeriodDeltaIcon className="h-[12px] w-[12px]" />
+            <Icon name={periodDeltaIconName} className="h-[12px] w-[12px]" />
             {formatPercent(data.derived.period.changePercent)}
           </span>
         </h2>
@@ -484,7 +483,7 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
       {/* 访问趋势 */}
       <div className="analytics-section">
         <h2 className="analytics-section__title">
-          <Users className="h-[14px] w-[14px]" />
+          <Icon name="users" className="h-[14px] w-[14px]" />
           访问趋势 (PV / UV)
           <span className="ml-auto text-[11px] text-muted-foreground font-normal">
             峰值 {maxDay}
@@ -501,7 +500,7 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[16px]">
         <div className="analytics-section">
           <h2 className="analytics-section__title">
-            <Activity className="h-[14px] w-[14px]" />
+            <Icon name="activity" className="h-[14px] w-[14px]" />
             新老访客占比
             <span className="ml-auto text-[11px] text-muted-foreground font-normal">
               基于 24h 首访界限
@@ -515,7 +514,7 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
         </div>
         <div className="analytics-section">
           <h2 className="analytics-section__title">
-            <Hourglass className="h-[14px] w-[14px]" />
+            <Icon name="hourglass" className="h-[14px] w-[14px]" />
             停留时长分布
             <span className="ml-auto text-[11px] text-muted-foreground font-normal">
               不含 0 秒纯 PV
@@ -532,7 +531,7 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
       {/* 时段热力图 */}
       <div className="analytics-section">
         <h2 className="analytics-section__title">
-          <CalendarClock className="h-[14px] w-[14px]" />
+          <Icon name="calendar-clock" className="h-[14px] w-[14px]" />
           访客时段热力图
           <span className="ml-auto text-[11px] text-muted-foreground font-normal">
             UTC 时间 · 颜色越亮访问越多
@@ -549,14 +548,14 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[16px]">
         <ListSection
           title="入口页 Top 10"
-          icon={LogIn}
+          icon="log-in"
           accent="green"
           mono
           items={data.entryPages.map((i) => ({ name: i.path, count: i.count }))}
         />
         <ListSection
           title="出口页 Top 10"
-          icon={LogOut}
+          icon="logout"
           accent="amber"
           mono
           items={data.exitPages.map((i) => ({ name: i.path, count: i.count }))}
@@ -567,52 +566,52 @@ export function AnalyticsAEAdvancedView({ data }: { data: AEAnalyticsData }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-[16px]">
         <ListSection
           title="国家 / 地区"
-          icon={Globe}
+          icon="globe"
           accent="blue"
           items={data.topCountries.map((i) => ({ name: i.country || "未知地区", count: i.count }))}
         />
         <ListSection
           title="设备类型"
-          icon={Monitor}
+          icon="monitor"
           accent="green"
           items={data.deviceBreakdown.map((i) => ({ name: i.device, count: i.count }))}
         />
         <ListSection
           title="浏览器"
-          icon={MonitorSmartphone}
+          icon="monitor-smartphone"
           accent="violet"
           items={data.browserBreakdown.map((i) => ({ name: i.browser, count: i.count }))}
         />
         <ListSection
           title="操作系统"
-          icon={Monitor}
+          icon="monitor"
           accent="amber"
           items={data.osBreakdown.map((i) => ({ name: i.os, count: i.count }))}
         />
         <ListSection
           title="引荐来源 Top 20"
-          icon={ExternalLink}
+          icon="external-link"
           accent="violet"
           mono
           items={data.topReferersFull.map((i) => ({ name: i.referer, count: i.count }))}
         />
         <ListSection
           title="热门页面"
-          icon={Clock}
+          icon="time"
           accent="amber"
           mono
           items={data.topPages.map((i) => ({ name: i.path, count: i.count }))}
         />
         <ListSection
           title="屏幕分辨率"
-          icon={MonitorSmartphone}
+          icon="monitor-smartphone"
           accent="blue"
           mono
           items={data.topScreens.map((i) => ({ name: i.screen, count: i.count }))}
         />
         <ListSection
           title="语言"
-          icon={Languages}
+          icon="languages"
           accent="green"
           items={data.topLanguages.map((i) => ({ name: i.language, count: i.count }))}
         />

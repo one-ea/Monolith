@@ -14,24 +14,7 @@ import {
   type ContentSuggestion,
   type SearchAnalytics,
 } from "@/lib/api";
-import {
-  AlertTriangle,
-  BarChart3,
-  BookOpen,
-  CheckCircle2,
-  Cloud,
-  ClipboardList,
-  ExternalLink,
-  FileText,
-  Filter,
-  Globe,
-  Lightbulb,
-  Monitor,
-  MousePointer2,
-  Search,
-  TrendingDown,
-  TrendingUp,
-} from "lucide-react";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { Textarea } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { AnalyticsAEAdvancedView, AnalyticsAEConfigCard } from "./analytics-ae";
@@ -60,7 +43,7 @@ function formatShare(value?: number): string {
 function EmptyState({ title, detail }: { title: string; detail: string }) {
   return (
     <div className="analytics-empty">
-      <Lightbulb className="h-[18px] w-[18px]" />
+      <Icon name="lightbulb" className="h-[18px] w-[18px]" />
       <div>
         <div className="analytics-empty__title">{title}</div>
         <div className="analytics-empty__detail">{detail}</div>
@@ -87,7 +70,7 @@ function ConclusionPanel({ insights }: { insights: AnalyticsInsight[] }) {
   return (
     <section className="analytics-section">
       <div className="analytics-section__title">
-        <Lightbulb className="h-[14px] w-[14px]" />
+        <Icon name="lightbulb" className="h-[14px] w-[14px]" />
         本期结论
         <span className="ml-auto text-[11px] font-normal text-muted-foreground">可直接执行</span>
       </div>
@@ -114,13 +97,12 @@ function ConclusionPanel({ insights }: { insights: AnalyticsInsight[] }) {
 
 function KpiCard({ item }: { item: AnalyticsKpi }) {
   const positive = item.change >= 0;
-  const TrendIcon = positive ? TrendingUp : TrendingDown;
   return (
     <article className="analytics-card analytics-card--kpi">
       <div className="flex items-center justify-between gap-[8px]">
         <span className="analytics-card__label">{item.label}</span>
         <span className={`analytics-delta ${positive ? "analytics-delta--up" : "analytics-delta--down"}`}>
-          <TrendIcon className="h-[12px] w-[12px]" />
+          <Icon name={positive ? "trending-up" : "trending-down"} className="h-[12px] w-[12px]" />
           {formatChange(item.change, item.changePercent)}
         </span>
       </div>
@@ -215,9 +197,9 @@ function TrendChart({ data }: { data: AnalyticsTrendPoint[] }) {
   );
 }
 
-function RankSection({ title, icon: Icon, items, empty }: {
+function RankSection({ title, icon: iconName, items, empty }: {
   title: string;
-  icon: typeof Globe;
+  icon: IconName;
   items: RankItem[];
   empty: string;
 }) {
@@ -225,7 +207,7 @@ function RankSection({ title, icon: Icon, items, empty }: {
   return (
     <section className="analytics-section">
       <div className="analytics-section__title">
-        <Icon className="h-[14px] w-[14px]" />
+        <Icon name={iconName} className="h-[14px] w-[14px]" />
         {title}
       </div>
       <div className="analytics-list">
@@ -257,7 +239,7 @@ function ContentSuggestions({ suggestions }: { suggestions: ContentSuggestion[] 
   return (
     <section className="analytics-section">
       <div className="analytics-section__title">
-        <BookOpen className="h-[14px] w-[14px]" />
+        <Icon name="book-open" className="h-[14px] w-[14px]" />
         内容建议
         <span className="ml-auto text-[11px] font-normal text-muted-foreground">置顶 / 内链 / 系列</span>
       </div>
@@ -307,7 +289,7 @@ function PageFilterBar({ filters, value, onChange }: {
   return (
     <section className="analytics-section">
       <div className="analytics-section__title">
-        <Filter className="h-[14px] w-[14px]" />
+        <Icon name="filter" className="h-[14px] w-[14px]" />
         页面筛选
         <span className="ml-auto text-[11px] font-normal text-muted-foreground">联动排行与建议</span>
       </div>
@@ -360,7 +342,7 @@ function LifecycleSection({ lifecycle }: { lifecycle: AnalyticsData["derived"]["
   return (
     <section className="analytics-section">
       <div className="analytics-section__title">
-        <FileText className="h-[14px] w-[14px]" />
+        <Icon name="file-text" className="h-[14px] w-[14px]" />
         内容生命周期
         <span className="ml-auto text-[11px] font-normal text-muted-foreground">新文 / 增长 / 常青 / 衰退</span>
       </div>
@@ -378,7 +360,7 @@ function SearchDemandSection({ search }: { search: SearchAnalytics }) {
   return (
     <section className="analytics-section">
       <div className="analytics-section__title">
-        <Search className="h-[14px] w-[14px]" />
+        <Icon name="search" className="h-[14px] w-[14px]" />
         站内搜索需求
         <span className="ml-auto text-[11px] font-normal text-muted-foreground">
           零结果率 {(search.zeroResultRate * 100).toFixed(1)}%
@@ -423,7 +405,7 @@ function ReportSection({ report }: { report: AnalyticsData["derived"]["report"] 
   return (
     <section className="analytics-section">
       <div className="analytics-section__title">
-        <ClipboardList className="h-[14px] w-[14px]" />
+        <Icon name="clipboard-list" className="h-[14px] w-[14px]" />
         运营周报
         <span className="ml-auto text-[11px] font-normal text-muted-foreground">Markdown 可直接复盘</span>
       </div>
@@ -452,7 +434,7 @@ function AnalyticsSourceStrip({ status, error }: { status: AEStatus; error: AEAn
   return (
     <div className="mt-[20px] flex flex-col gap-[8px] rounded-md border border-border/60 bg-foreground/[0.025] px-[12px] py-[10px] text-[12px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-[8px]">
-        <Cloud className="h-[14px] w-[14px] text-foreground/60" />
+        <Icon name="cloud" className="h-[14px] w-[14px] text-foreground/60" />
         <span className="font-medium text-foreground/75">数据源：运营洞察</span>
         <span>{detail}</span>
       </div>
@@ -468,7 +450,7 @@ function AEAdvancedState({ status, error }: { status: AEStatus; error: AEAnalyti
     return (
       <section className="analytics-section">
         <div className="analytics-section__title">
-          <Cloud className="h-[14px] w-[14px]" />
+          <Icon name="cloud" className="h-[14px] w-[14px]" />
           Cloudflare 高级维度
         </div>
         <div className="p-[12px]">
@@ -488,7 +470,7 @@ function AEAdvancedState({ status, error }: { status: AEStatus; error: AEAnalyti
   return (
     <section className="analytics-section">
       <div className="analytics-section__title">
-        <Cloud className="h-[14px] w-[14px]" />
+        <Icon name="cloud" className="h-[14px] w-[14px]" />
         Cloudflare 高级维度
       </div>
       <EmptyState title={title} detail={detail} />
@@ -554,7 +536,7 @@ export function AdminAnalytics() {
         <div className="flex flex-col gap-[14px] sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="flex items-center gap-[8px] text-[22px] font-semibold tracking-[-0.02em]">
-              <BarChart3 className="h-[20px] w-[20px] text-foreground/70" />
+              <Icon name="chart" className="h-[20px] w-[20px] text-foreground/70" />
               运营洞察
             </h1>
             <p className="mt-[4px] text-[13px] text-muted-foreground">从流量、内容和受众结构里提取下一步动作。</p>
@@ -580,7 +562,7 @@ export function AdminAnalytics() {
         <LoadingState />
       ) : error ? (
         <div className="analytics-error">
-          <AlertTriangle className="h-[18px] w-[18px]" />
+          <Icon name="alert-triangle" className="h-[18px] w-[18px]" />
           {error}
         </div>
       ) : !data ? (
@@ -598,7 +580,7 @@ export function AdminAnalytics() {
 
           <section className="analytics-section">
             <div className="analytics-section__title">
-              <TrendingUp className="h-[14px] w-[14px]" />
+              <Icon name="trending-up" className="h-[14px] w-[14px]" />
               访问趋势与区间对比
               <span className="ml-auto text-[11px] font-normal text-muted-foreground">
                 峰值 {Math.max(...data.derived.trend.map((item) => item.count), 0)} · 日均 {data.derived.period.average}
@@ -615,7 +597,7 @@ export function AdminAnalytics() {
             <ContentSuggestions suggestions={data.derived.contentSuggestions.filter((item) => !item.path || pageMatchesFilter(item.path, pageFilter))} />
             <section className="analytics-section">
               <div className="analytics-section__title">
-                <MousePointer2 className="h-[14px] w-[14px]" />
+                <Icon name="mouse-pointer" className="h-[14px] w-[14px]" />
                 流量集中度
               </div>
               <div className="analytics-concentration">
@@ -632,7 +614,7 @@ export function AdminAnalytics() {
                   <div className="analytics-concentration__label">Top 设备占比</div>
                 </div>
                 <p className="analytics-concentration__explain">
-                  <CheckCircle2 className="h-[14px] w-[14px]" />
+                  <Icon name="check-circle" className="h-[14px] w-[14px]" />
                   {data.derived.concentration.explanation}
                 </p>
               </div>
@@ -649,16 +631,16 @@ export function AdminAnalytics() {
           {aeData ? <AnalyticsAEAdvancedView data={aeData} /> : <AEAdvancedState status={aeStatus} error={aeError} />}
 
           <div className="grid grid-cols-1 gap-[16px] lg:grid-cols-2">
-            <RankSection title="热门页面：排行与业务含义" icon={BookOpen} items={data.topPages.filter((item) => pageMatchesFilter(item.path, pageFilter)).map((item) => ({
+            <RankSection title="热门页面：排行与业务含义" icon="book-open" items={data.topPages.filter((item) => pageMatchesFilter(item.path, pageFilter)).map((item) => ({
               name: item.path,
               count: item.count,
               meaning: data.derived.topRisingPages.find((r) => r.path === item.path)?.change
                 ? `环比 ${formatChange(data.derived.topRisingPages.find((r) => r.path === item.path)?.change || 0, data.derived.topRisingPages.find((r) => r.path === item.path)?.changePercent ?? null)}`
                 : "稳定贡献内容入口",
             }))} empty="暂无页面访问数据" />
-            <RankSection title="引荐来源：结构与风险" icon={ExternalLink} items={sharesToRank(data.derived.shares.referers)} empty="暂无引荐来源数据" />
-            <RankSection title="设备类型：体验优先级" icon={Monitor} items={sharesToRank(data.derived.shares.devices)} empty="暂无设备数据" />
-            <RankSection title="国家 / 地区：受众分布" icon={Globe} items={sharesToRank(data.derived.shares.countries)} empty="暂无地区数据" />
+            <RankSection title="引荐来源：结构与风险" icon="external-link" items={sharesToRank(data.derived.shares.referers)} empty="暂无引荐来源数据" />
+            <RankSection title="设备类型：体验优先级" icon="monitor" items={sharesToRank(data.derived.shares.devices)} empty="暂无设备数据" />
+            <RankSection title="国家 / 地区：受众分布" icon="globe" items={sharesToRank(data.derived.shares.countries)} empty="暂无地区数据" />
           </div>
         </div>
       )}

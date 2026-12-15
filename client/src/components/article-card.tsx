@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import type { PostMeta } from "@/lib/api";
 import { clampCardHeight, clampCardWidth, getArticleCardGridClass, getArticleCardImageMode } from "@/lib/card-layout";
-import { ArrowRight, CalendarDays, FolderOpen, Pin } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { useCallback, useSyncExternalStore, type CSSProperties } from "react";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
@@ -60,7 +60,7 @@ export function ArticleCard({ post, priority = false }: { post: PostMeta; priori
     <div className="mb-[10px] flex flex-wrap items-center gap-[8px]">
       {post.pinned && (
         <Badge variant="outline" className="h-[24px] rounded-[4px] border-amber-500/30 bg-amber-500/10 px-[8px] text-[12px] font-normal tracking-normal text-amber-500/90">
-          <Pin className="h-[12px] w-[12px]" />
+          <Icon name="pin" className="h-[12px] w-[12px]" />
           置顶
         </Badge>
       )}
@@ -68,7 +68,7 @@ export function ArticleCard({ post, priority = false }: { post: PostMeta; priori
         <Badge key={tag} variant="secondary" className={`tag-chip ${tagHueClass(tag)} h-[24px] rounded-[4px] px-[8px] text-[12px] font-normal tracking-normal`}>{tag}</Badge>
       ))}
       <span className="inline-flex items-center gap-[4px] text-[12px] text-muted-foreground">
-        <CalendarDays className="h-[12px] w-[12px]" />
+        <Icon name="calendar" className="h-[12px] w-[12px]" />
         {formatSiteDate(post.createdAt, dateSettings)}
       </span>
     </div>
@@ -81,12 +81,12 @@ export function ArticleCard({ post, priority = false }: { post: PostMeta; priori
       <p className={excerptClass}>{post.excerpt}</p>
       <div className={`mt-auto flex min-h-[36px] items-end justify-between gap-[12px] ${compact ? "pt-[8px]" : "pt-[14px]"}`}>
         <span className="inline-flex min-w-0 items-center gap-[4px] text-[12px] text-muted-foreground">
-          <FolderOpen className="h-[12px] w-[12px] shrink-0" />
+          <Icon name="folder" className="h-[12px] w-[12px] shrink-0" />
           <span className="truncate">{post.category || "未分类"}</span>
         </span>
         <span className="inline-flex items-center gap-[6px] text-[13px] text-muted-foreground transition-colors duration-200 group-hover:text-foreground">
           阅读全文
-          <ArrowRight className="h-[14px] w-[14px] transition-transform duration-200 group-hover:translate-x-[3px]" />
+          <Icon name="arrow-right" className="h-[14px] w-[14px] transition-transform duration-200 group-hover:translate-x-[3px]" />
         </span>
       </div>
     </>

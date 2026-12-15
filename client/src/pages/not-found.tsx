@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { SeoHead } from "@/components/seo-head";
-import { Home, ArrowLeft } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 
 export function NotFoundPage() {
   const [, navigate] = useLocation();
@@ -45,14 +45,14 @@ export function NotFoundPage() {
           onClick={handleBack}
           className="inline-flex items-center gap-[6px] h-[36px] px-[16px] rounded-md text-[13px] font-medium text-muted-foreground bg-accent/30 hover:bg-accent/50 transition-colors duration-200"
         >
-          <ArrowLeft className="h-[14px] w-[14px]" />
+          <Icon name="arrow-left" className="h-[14px] w-[14px]" />
           返回上页
         </button>
         <Link
           href="/"
           className="inline-flex items-center gap-[6px] h-[36px] px-[16px] rounded-md text-[13px] font-medium text-background bg-foreground hover:bg-foreground/90 transition-colors duration-200"
         >
-          <Home className="h-[14px] w-[14px]" />
+          <Icon name="home" className="h-[14px] w-[14px]" />
           回到首页
         </Link>
       </div>

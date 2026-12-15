@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, type ComponentType, type ReactNode } from "react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { getToken } from "@/lib/api";
 import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode, type SiteThemeMode, type Theme } from "@/lib/site-theme";
 import {
@@ -8,7 +8,7 @@ import {
   SNIPPET_PRESETS,
   type CustomSnippet,
 } from "@/lib/custom-injection";
-import { Save, Globe, User, Link2, ToggleLeft, ToggleRight, Code, Rss, Plus, Trash2, GripVertical, Home, Eye, Search, CheckCircle2, AlertTriangle, Clock3, Shield, Moon, Sun, Monitor, Palette, ChevronDown, ChevronRight, Bell, Send, Wand2, Apple, Smartphone, Shapes } from "lucide-react";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -118,17 +118,17 @@ const defaultSettings: Settings = {
 };
 
 type TabId = "identity" | "theme" | "home" | "profile" | "social" | "notify" | "security" | "advanced";
-type TabDefinition = { id: TabId; label: string; icon: typeof Globe };
+type TabDefinition = { id: TabId; label: string; icon: IconName };
 
 const TABS: TabDefinition[] = [
-  { id: "identity", label: "站点身份", icon: Globe },
-  { id: "theme", label: "主题外观", icon: Palette },
-  { id: "home", label: "首页呈现", icon: Home },
-  { id: "profile", label: "作者名片", icon: User },
-  { id: "social", label: "社交与订阅", icon: Link2 },
-  { id: "notify", label: "通知与集成", icon: Bell },
-  { id: "security", label: "安全防护", icon: Shield },
-  { id: "advanced", label: "发现与注入", icon: Code },
+  { id: "identity", label: "站点身份", icon: "globe" },
+  { id: "theme", label: "主题外观", icon: "palette" },
+  { id: "home", label: "首页呈现", icon: "home" },
+  { id: "profile", label: "作者名片", icon: "user" },
+  { id: "social", label: "社交与订阅", icon: "link2" },
+  { id: "notify", label: "通知与集成", icon: "bell" },
+  { id: "security", label: "安全防护", icon: "shield" },
+  { id: "advanced", label: "发现与注入", icon: "code" },
 ];
 
 type HeroActionConfig = { id: string; label: string; href: string };
@@ -155,22 +155,22 @@ const SOCIAL_ICON_OPTIONS: { value: SocialIcon; label: string }[] = [
 const THEME_MODE_OPTIONS: {
   id: SiteThemeMode;
   name: string;
-  icon: ComponentType<{ className?: string }>;
+  icon: IconName;
 }[] = [
-  { id: "dark", name: "暗色", icon: Moon },
-  { id: "light", name: "亮色", icon: Sun },
-  { id: "system", name: "跟随系统", icon: Monitor },
+  { id: "dark", name: "暗色", icon: "moon" },
+  { id: "light", name: "亮色", icon: "sun" },
+  { id: "system", name: "跟随系统", icon: "monitor" },
 ];
 
 const THEME_DESIGN_OPTIONS: {
   id: Theme;
   name: string;
   desc: string;
-  icon: ComponentType<{ className?: string }>;
+  icon: IconName;
 }[] = [
-  { id: "classic", name: "Classic Primer", desc: "GitHub Primer 基线 · 站点默认观感", icon: Shapes },
-  { id: "apple", name: "Apple Theme", desc: "HIG · Liquid Glass 玻璃材质（接替原液态玻璃）", icon: Apple },
-  { id: "pixel", name: "Pixel Theme", desc: "Material 3 Expressive · Container 层级 · 弹簧动效", icon: Smartphone },
+  { id: "classic", name: "Classic Primer", desc: "GitHub Primer 基线 · 站点默认观感", icon: "shapes" },
+  { id: "apple", name: "Apple Theme", desc: "HIG · Liquid Glass 玻璃材质（接替原液态玻璃）", icon: "apple" },
+  { id: "pixel", name: "Pixel Theme", desc: "Material 3 Expressive · Container 层级 · 弹簧动效", icon: "smartphone" },
 ];
 
 function createSocialLink(link: Partial<SocialLinkConfig> = {}): SocialLinkConfig {
@@ -565,16 +565,16 @@ export function AdminSettings() {
             </span>
           )}
           <Button type="button" variant="primary" loading={saving} onClick={handleSave} disabled={!!loadError} className="min-h-[44px] px-[16px] text-[13px]">
-            {!saving && <Save className="size-3.5" />}
+            {!saving && <Icon name="save" className="size-3.5" />}
             {saving ? "保存中..." : "保存更改"}
           </Button>
         </div>
       </div>
 
       <div className="mb-[20px] grid grid-cols-1 gap-[12px] md:grid-cols-3">
-        <ConfigStatusCard icon={Eye} label="前台首屏" value={settings.site_title || "未命名"} detail={settings.hero_description || settings.site_description || "尚未配置首页说明"} />
-        <ConfigStatusCard icon={Search} label="SEO 摘要" value={`${settings.site_description.length}/160`} detail={settings.site_og_image ? "已配置分享图" : "建议补充社交分享图"} />
-        <ConfigStatusCard icon={hasThirdPartyScript ? AlertTriangle : CheckCircle2} label="注入片段" value={customSnippets ? `${injectedSnippetCount}/${customSnippets.length} 启用` : hasThirdPartyScript ? "旧版已注入" : "未注入"} detail={hasThirdPartyScript ? "含外部资源的片段在访客同意后加载" : "当前无片段会向前台注入代码"} />
+        <ConfigStatusCard icon="eye" label="前台首屏" value={settings.site_title || "未命名"} detail={settings.hero_description || settings.site_description || "尚未配置首页说明"} />
+        <ConfigStatusCard icon="search" label="SEO 摘要" value={`${settings.site_description.length}/160`} detail={settings.site_og_image ? "已配置分享图" : "建议补充社交分享图"} />
+        <ConfigStatusCard icon={hasThirdPartyScript ? "alert-triangle" : "check-circle"} label="注入片段" value={customSnippets ? `${injectedSnippetCount}/${customSnippets.length} 启用` : hasThirdPartyScript ? "旧版已注入" : "未注入"} detail={hasThirdPartyScript ? "含外部资源的片段在访客同意后加载" : "当前无片段会向前台注入代码"} />
       </div>
 
       {loadError && (
@@ -607,7 +607,7 @@ export function AdminSettings() {
                   : "text-muted-foreground hover:text-foreground hover:bg-card/40 border border-transparent"
               }`}
             >
-              <tab.icon className={`h-[15px] w-[15px] ${activeTab === tab.id ? "text-foreground/82" : "opacity-60"}`} />
+              <Icon name={tab.icon} className={`h-[15px] w-[15px] ${activeTab === tab.id ? "text-foreground/82" : "opacity-60"}`} />
               {tab.label}
             </button>
           ))}
@@ -632,7 +632,7 @@ export function AdminSettings() {
                   <SettingField label="页脚文本" value={settings.footer_text} onChange={(v) => updateSetting("footer_text", v)} placeholder="© 2026 ..." hint="显示在全站页脚，支持纯文本。" />
                   <div className="grid gap-[12px] sm:grid-cols-2">
                     <label className="block">
-                      <span className="mb-[6px] flex items-center gap-[6px] text-[11px] font-medium text-muted-foreground"><Clock3 className="h-[12px] w-[12px]" />站点时区</span>
+                      <span className="mb-[6px] flex items-center gap-[6px] text-[11px] font-medium text-muted-foreground"><Icon name="clock" className="h-[12px] w-[12px]" />站点时区</span>
                       <select value={settings.site_timezone} onChange={(e) => updateSetting("site_timezone", e.target.value)} className={cn(inputVariants(), "h-[40px]")}>
                         <option value="Asia/Shanghai">Asia/Shanghai（中国标准时间）</option>
                         <option value="UTC">UTC（协调世界时）</option>
@@ -658,7 +658,7 @@ export function AdminSettings() {
 
               <div className="rounded-md border border-border/18 bg-background/24 p-[16px]">
                 <div className="mb-[12px] flex items-center gap-[8px] text-[13px] font-medium text-foreground/80">
-                  <Eye className="h-[14px] w-[14px]" />
+                  <Icon name="eye" className="h-[14px] w-[14px]" />
                   公开呈现预览
                 </div>
                 <div className="rounded-md border border-border/18 bg-card/[0.10] p-[14px]">
@@ -696,12 +696,12 @@ export function AdminSettings() {
                               : "border-border/50 hover:bg-accent/20"
                           }`}
                         >
-                          <option.icon className="h-[15px] w-[15px] shrink-0 text-muted-foreground" />
+                          <Icon name={option.icon} className="h-[15px] w-[15px] shrink-0 text-muted-foreground" />
                           <span className="min-w-0 flex-1">
                             <span className="block text-[13px] font-medium leading-tight text-foreground">{option.name}</span>
                             <span className="block truncate text-[11px] text-muted-foreground">{option.desc}</span>
                           </span>
-                          {themeDesign === option.id && <CheckCircle2 className="h-[14px] w-[14px] shrink-0 text-foreground" />}
+                          {themeDesign === option.id && <Icon name="check-circle" className="h-[14px] w-[14px] shrink-0 text-foreground" />}
                         </button>
                       ))}
                     </div>
@@ -722,7 +722,7 @@ export function AdminSettings() {
                               : "border-border/50 text-muted-foreground hover:bg-accent/20"
                           }`}
                         >
-                          <option.icon className="h-[14px] w-[14px]" />
+                          <Icon name={option.icon} className="h-[14px] w-[14px]" />
                           {option.name}
                         </button>
                       ))}
@@ -761,7 +761,7 @@ export function AdminSettings() {
                     <Input value={item.label} onChange={(e) => updateHeroAction(item.id, { label: e.target.value })} placeholder="入口名称" aria-label="入口名称" className="h-[40px]" />
                     <Input value={item.href} onChange={(e) => updateHeroAction(item.id, { href: e.target.value })} placeholder="/archive 或 #latest-posts" aria-label="入口链接" className="h-[40px] font-mono text-[12px]" />
                     <Button type="button" variant="outline" size="icon" onClick={() => removeHeroAction(item.id)} aria-label={`删除 ${item.label || "入口"}`} className="min-h-[44px] w-full text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 md:w-[44px]">
-                      <Trash2 className="size-4" />
+                      <Icon name="trash" className="size-4" />
                     </Button>
                   </div>
                 ))}
@@ -778,7 +778,7 @@ export function AdminSettings() {
                     <Input value={item.title} onChange={(e) => updateHeroTopic(item.id, { title: e.target.value })} placeholder="主题标题" aria-label="主题标题" className="h-[40px]" />
                     <Input value={item.desc} onChange={(e) => updateHeroTopic(item.id, { desc: e.target.value })} placeholder="一句话解释主题价值" aria-label="主题描述" className="h-[40px]" />
                     <Button type="button" variant="outline" size="icon" onClick={() => removeHeroTopic(item.id)} aria-label={`删除 ${item.title || "主题"}`} className="min-h-[44px] w-full text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 lg:w-[44px]">
-                      <Trash2 className="size-4" />
+                      <Icon name="trash" className="size-4" />
                     </Button>
                   </div>
                 ))}
@@ -847,7 +847,7 @@ export function AdminSettings() {
                     onClick={addSocialLink}
                     className="min-h-[44px] px-[14px] text-[13px]"
                   >
-                    <Plus className="size-3.5" />
+                    <Icon name="plus" className="size-3.5" />
                     添加链接
                   </Button>
                 </div>
@@ -857,7 +857,7 @@ export function AdminSettings() {
                       {socialLinks.map((link) => (
                         <div key={link.id} className="grid gap-[10px] rounded-lg border border-border/15 bg-background/25 p-[12px] lg:grid-cols-[28px_minmax(110px,0.85fr)_minmax(180px,1.4fr)_112px_44px_44px] lg:items-center">
                           <div className="hidden h-[28px] w-[28px] items-center justify-center rounded-md text-muted-foreground lg:flex">
-                            <GripVertical className="h-[14px] w-[14px]" />
+                            <Icon name="grip" className="h-[14px] w-[14px]" />
                           </div>
                           <label className="block">
                             <span className="mb-[6px] block text-[11px] font-medium uppercase tracking-normal text-muted-foreground lg:sr-only">名称</span>
@@ -898,9 +898,9 @@ export function AdminSettings() {
                             className="min-h-[44px] w-full text-muted-foreground hover:text-foreground lg:w-[44px]"
                           >
                             {link.enabled ? (
-                              <ToggleRight className="size-6 text-foreground/80" />
+                              <Icon name="toggle-right" className="size-6 text-foreground/80" />
                             ) : (
-                              <ToggleLeft className="size-6 text-muted-foreground/40" />
+                              <Icon name="toggle-left" className="size-6 text-muted-foreground/40" />
                             )}
                           </Button>
                           <Button
@@ -911,7 +911,7 @@ export function AdminSettings() {
                             aria-label={`删除 ${link.label || "链接"}`}
                             className="min-h-[44px] w-full text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 lg:w-[44px]"
                           >
-                            <Trash2 className="size-4" />
+                            <Icon name="trash" className="size-4" />
                           </Button>
                         </div>
                       ))}
@@ -935,7 +935,7 @@ export function AdminSettings() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
-                        <Rss className="h-[14px] w-[14px] text-foreground/60" /> RSS Feed 源
+                        <Icon name="rss" className="h-[14px] w-[14px] text-foreground/60" /> RSS Feed 源
                       </p>
                       <p className="text-[12px] text-muted-foreground mt-[4px]">
                         {rssEnabled ? "开启状态，访客可订阅最新发布的文章" : "已隐藏，页脚不再展示订阅入口"}
@@ -945,9 +945,9 @@ export function AdminSettings() {
                       className="inline-flex items-center transition-opacity hover:opacity-80"
                     >
                       {rssEnabled ? (
-                        <ToggleRight className="h-[32px] w-[32px] text-foreground/75" />
+                        <Icon name="toggle-right" className="h-[32px] w-[32px] text-foreground/75" />
                       ) : (
-                        <ToggleLeft className="h-[32px] w-[32px] text-muted-foreground/20" />
+                        <Icon name="toggle-left" className="h-[32px] w-[32px] text-muted-foreground/20" />
                       )}
                     </button>
                   </div>
@@ -967,7 +967,7 @@ export function AdminSettings() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
-                        <Code className="h-[14px] w-[14px] text-foreground/60" /> llms.txt / Markdown 输出
+                        <Icon name="code" className="h-[14px] w-[14px] text-foreground/60" /> llms.txt / Markdown 输出
                       </p>
                       <p className="text-[12px] text-muted-foreground mt-[4px]">
                         {llmsEnabled ? "开启状态，向 AI 搜索引擎与 Agent 提供结构化站点索引与全文" : "已关闭，/llms.txt 与 /llms-full.txt 返回 404"}
@@ -978,9 +978,9 @@ export function AdminSettings() {
                       aria-label={llmsEnabled ? "关闭 AI 内容接口" : "开启 AI 内容接口"}
                     >
                       {llmsEnabled ? (
-                        <ToggleRight className="h-[32px] w-[32px] text-foreground/75" />
+                        <Icon name="toggle-right" className="h-[32px] w-[32px] text-foreground/75" />
                       ) : (
-                        <ToggleLeft className="h-[32px] w-[32px] text-muted-foreground/20" />
+                        <Icon name="toggle-left" className="h-[32px] w-[32px] text-muted-foreground/20" />
                       )}
                     </button>
                   </div>
@@ -1010,7 +1010,7 @@ export function AdminSettings() {
                   <SettingField label="Webhook 目标地址" value={settings.webhook_urls} onChange={(v) => updateSetting("webhook_urls", v)} placeholder={"https://hooks.example.com/primary\nhttps://hooks.example.com/backup"} multiline mono hint="每行一个（也支持逗号分隔）；留空回退部署变量 WEBHOOK_URLS，两者皆空则不推送。" />
                   <div className="flex flex-wrap items-center gap-[10px]">
                     <Button type="button" variant="outline" loading={webhookTesting} onClick={testWebhook} className="min-h-[40px] px-[12px] text-[12px] sm:min-h-[36px]">
-                      {!webhookTesting && <Send className="size-3.5" />}
+                      {!webhookTesting && <Icon name="send" className="size-3.5" />}
                       {webhookTesting ? "发送中..." : "发送测试请求"}
                     </Button>
                     <span className="text-[11px] text-muted-foreground">测试读取已保存的目标地址，修改后请先保存。</span>
@@ -1021,7 +1021,7 @@ export function AdminSettings() {
                         <div key={item.url} className="flex items-center justify-between gap-[12px] text-[12px]">
                           <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{item.url}</span>
                           <span className={`inline-flex shrink-0 items-center gap-[6px] font-mono ${item.ok ? "text-foreground/80" : "text-red-700 dark:text-red-400"}`}>
-                            {item.ok ? <CheckCircle2 className="h-[13px] w-[13px]" /> : <AlertTriangle className="h-[13px] w-[13px]" />}
+                            {item.ok ? <Icon name="check-circle" className="h-[13px] w-[13px]" /> : <Icon name="alert-triangle" className="h-[13px] w-[13px]" />}
                             {item.status > 0 ? `HTTP ${item.status}` : "连接失败"}
                           </span>
                         </div>
@@ -1038,7 +1038,7 @@ export function AdminSettings() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
-                        <Search className="h-[14px] w-[14px] text-foreground/60" /> IndexNow 推送
+                        <Icon name="search" className="h-[14px] w-[14px] text-foreground/60" /> IndexNow 推送
                       </p>
                       <p className="text-[12px] text-muted-foreground mt-[4px]">
                         {indexNowEnabled ? "开启状态，已发布文章的变更会即时提交给搜索引擎" : "已关闭，搜索引擎仅靠自然抓取发现更新"}
@@ -1049,9 +1049,9 @@ export function AdminSettings() {
                       aria-label={indexNowEnabled ? "关闭 IndexNow 推送" : "开启 IndexNow 推送"}
                     >
                       {indexNowEnabled ? (
-                        <ToggleRight className="h-[32px] w-[32px] text-foreground/75" />
+                        <Icon name="toggle-right" className="h-[32px] w-[32px] text-foreground/75" />
                       ) : (
-                        <ToggleLeft className="h-[32px] w-[32px] text-muted-foreground/30" />
+                        <Icon name="toggle-left" className="h-[32px] w-[32px] text-muted-foreground/30" />
                       )}
                     </button>
                   </div>
@@ -1061,7 +1061,7 @@ export function AdminSettings() {
                       <SettingField label="IndexNow Key" value={settings.indexnow_key} onChange={(v) => updateSetting("indexnow_key", v)} placeholder="8-128 位字母 / 数字 / 连字符" mono hint="非机密信息，留空则不推送；密钥文件会自动托管在站点根目录供搜索引擎校验。" />
                       <div className="flex flex-wrap items-center gap-[10px]">
                         <Button type="button" variant="outline" onClick={() => updateSetting("indexnow_key", generateIndexNowKey())} className="min-h-[40px] px-[12px] text-[12px] sm:min-h-[36px]">
-                          <Wand2 className="size-3.5" />
+                          <Icon name="wand-2" className="size-3.5" />
                           生成随机密钥
                         </Button>
                         <span className="text-[11px] text-muted-foreground">生成后需点击保存才会生效，保存前旧密钥继续使用。</span>
@@ -1084,7 +1084,7 @@ export function AdminSettings() {
                 <p className="text-[12px] text-muted-foreground mb-[16px]">新评论、友链申请与审核结果通过 Resend 发送邮件提醒。</p>
                 <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[14px] shadow-none">
                   <ConfigStatusCard
-                    icon={integrationStatus?.resendKeyConfigured === false ? AlertTriangle : CheckCircle2}
+                    icon={integrationStatus?.resendKeyConfigured === false ? "alert-triangle" : "check-circle"}
                     label="RESEND_API_KEY"
                     value={integrationStatus === null ? "检测中" : integrationStatus.resendKeyConfigured ? "已配置" : "未配置"}
                     detail={integrationStatus?.resendKeyConfigured ? "Workers secret 就绪，填写收发件人即可发送。" : "在仓库根目录执行 npx wrangler secret put RESEND_API_KEY --name monolith-server 完成配置。"}
@@ -1108,7 +1108,7 @@ export function AdminSettings() {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
-                          <Shield className="h-[14px] w-[14px] text-foreground/60" /> 登录页人机验证
+                          <Icon name="shield" className="h-[14px] w-[14px] text-foreground/60" /> 登录页人机验证
                         </p>
                         <p className="text-[12px] text-muted-foreground mt-[4px]">
                           {turnstileEnabled ? "开启状态，登录前必须通过 Cloudflare 挑战" : "已关闭，仅保留基础速率限制（每 IP 15 分钟 5 次）"}
@@ -1119,9 +1119,9 @@ export function AdminSettings() {
                         aria-label={turnstileEnabled ? "关闭登录人机验证" : "开启登录人机验证"}
                       >
                         {turnstileEnabled ? (
-                          <ToggleRight className="h-[32px] w-[32px] text-foreground/75" />
+                          <Icon name="toggle-right" className="h-[32px] w-[32px] text-foreground/75" />
                         ) : (
-                          <ToggleLeft className="h-[32px] w-[32px] text-muted-foreground/30" />
+                          <Icon name="toggle-left" className="h-[32px] w-[32px] text-muted-foreground/30" />
                         )}
                       </button>
                     </div>
@@ -1138,13 +1138,13 @@ export function AdminSettings() {
                         />
                         <div className="grid gap-[12px] sm:grid-cols-2">
                           <ConfigStatusCard
-                            icon={turnstileSecretOk === false ? AlertTriangle : CheckCircle2}
+                            icon={turnstileSecretOk === false ? "alert-triangle" : "check-circle"}
                             label="服务端密钥 TURNSTILE_SECRET"
                             value={turnstileSecretOk === null ? "检测中" : turnstileSecretOk ? "已配置" : "未配置"}
                             detail={turnstileSecretOk ? "Workers 已持有服务端校验密钥，令牌验证可用。" : "在仓库根目录执行 npx wrangler secret put TURNSTILE_SECRET --name monolith-server 完成配置。"}
                           />
                           <ConfigStatusCard
-                            icon={settings.turnstile_sitekey.trim() ? CheckCircle2 : AlertTriangle}
+                            icon={settings.turnstile_sitekey.trim() ? "check-circle" : "alert-triangle"}
                             label="Turnstile Site Key"
                             value={settings.turnstile_sitekey.trim() ? "已填写" : "未填写"}
                             detail={settings.turnstile_sitekey.trim() ? "保存后登录页将渲染人机验证组件。" : "缺少 Site Key 时人机验证不会生效。"}
@@ -1152,7 +1152,7 @@ export function AdminSettings() {
                         </div>
                         {(!settings.turnstile_sitekey.trim() || turnstileSecretOk === false) && (
                           <div className="flex gap-[8px] rounded-md border border-amber-600/30 bg-amber-500/8 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-300">
-                            <AlertTriangle className="mt-[1px] h-[13px] w-[13px] shrink-0" />
+                            <Icon name="alert-triangle" className="mt-[1px] h-[13px] w-[13px] shrink-0" />
                             <span>
                               开启前需完成两项配置：在 Cloudflare Dashboard → Turnstile 创建站点拿到 Site Key 与 Secret Key；Site Key 填写在上方输入框，Secret Key 通过
                               <code className="mx-[4px] rounded bg-amber-500/15 px-[4px] py-[1px] font-mono">npx wrangler secret put TURNSTILE_SECRET --name monolith-server</code>
@@ -1168,7 +1168,7 @@ export function AdminSettings() {
                 <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[16px] shadow-none">
                   <div>
                     <p className="text-[14px] font-medium text-foreground flex items-center gap-[6px]">
-                      <Clock3 className="h-[14px] w-[14px] text-foreground/60" /> 会话与防护策略
+                      <Icon name="clock" className="h-[14px] w-[14px] text-foreground/60" /> 会话与防护策略
                     </p>
                     <p className="text-[12px] text-muted-foreground mt-[4px]">调整管理会话时长与公开接口速率限制，保存后约 15 秒生效。</p>
                   </div>
@@ -1203,7 +1203,7 @@ export function AdminSettings() {
                 </h2>
                 <p className="text-[12px] text-muted-foreground mb-[16px]">以片段方式向站点注入统计、验证或自定义代码，可独立控制位置、作用域与同意策略。</p>
                 <div className="mb-[16px] flex gap-[8px] rounded-md border border-amber-600/30 bg-amber-500/8 px-[12px] py-[10px] text-[11px] leading-[1.6] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-300">
-                  <AlertTriangle className="mt-[1px] h-[13px] w-[13px] shrink-0" />
+                  <Icon name="alert-triangle" className="mt-[1px] h-[13px] w-[13px] shrink-0" />
                   <span>隐私与安全：片段会在访客浏览器中执行。仅允许带 src 的外部脚本（透传 data-* 属性）与 meta/link 等标签，内联脚本与 iframe 会被过滤；开启「需访客同意」的片段只在访客接受 Cookie 后加载。</span>
                 </div>
 
@@ -1241,7 +1241,7 @@ export function AdminSettings() {
                           title={preset.desc}
                           className="min-h-[38px] px-[12px] text-[12px]"
                         >
-                          <Plus className="size-3.5" />
+                          <Icon name="plus" className="size-3.5" />
                           {preset.id === "blank" ? "空白片段" : preset.name}
                         </Button>
                       ))}
@@ -1298,9 +1298,9 @@ export function AdminSettings() {
                               className="min-h-[44px] w-full text-muted-foreground hover:text-foreground md:w-[44px]"
                             >
                               {snippet.enabled ? (
-                                <ToggleRight className="size-6 text-foreground/80" />
+                                <Icon name="toggle-right" className="size-6 text-foreground/80" />
                               ) : (
-                                <ToggleLeft className="size-6 text-muted-foreground/40" />
+                                <Icon name="toggle-left" className="size-6 text-muted-foreground/40" />
                               )}
                             </Button>
                             <Button
@@ -1311,7 +1311,7 @@ export function AdminSettings() {
                               aria-label={`删除 ${snippet.name || "片段"}`}
                               className="min-h-[44px] w-full text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-400 md:w-[44px]"
                             >
-                              <Trash2 className="size-4" />
+                              <Icon name="trash" className="size-4" />
                             </Button>
                           </div>
 
@@ -1338,9 +1338,9 @@ export function AdminSettings() {
                               className="min-h-[36px] px-[10px] text-[12px] text-muted-foreground hover:text-foreground"
                             >
                               {snippet.requireConsent ? (
-                                <ToggleRight className="size-5 text-foreground/80" />
+                                <Icon name="toggle-right" className="size-5 text-foreground/80" />
                               ) : (
-                                <ToggleLeft className="size-5 text-muted-foreground/40" />
+                                <Icon name="toggle-left" className="size-5 text-muted-foreground/40" />
                               )}
                               需访客同意后加载
                             </Button>
@@ -1353,9 +1353,9 @@ export function AdminSettings() {
                               className="min-h-[36px] px-[8px] text-[12px] text-muted-foreground hover:text-foreground"
                             >
                               {expandedSnippetId === snippet.id ? (
-                                <ChevronDown className="size-3.5" />
+                                <Icon name="chevron-down" className="size-3.5" />
                               ) : (
-                                <ChevronRight className="size-3.5" />
+                                <Icon name="chevron-right" className="size-3.5" />
                               )}
                               代码
                             </Button>
@@ -1394,8 +1394,8 @@ export function AdminSettings() {
   );
 }
 
-function ConfigStatusCard({ icon: Icon, label, value, detail }: {
-  icon: typeof Globe;
+function ConfigStatusCard({ icon: iconName, label, value, detail }: {
+  icon: IconName;
   label: string;
   value: string;
   detail: string;
@@ -1403,7 +1403,7 @@ function ConfigStatusCard({ icon: Icon, label, value, detail }: {
   return (
     <Card className="bg-card/20 p-[14px] shadow-none">
       <div className="flex items-center gap-[8px] text-[11px] font-medium uppercase tracking-normal text-muted-foreground">
-        <Icon className="h-[13px] w-[13px]" />
+        <Icon name={iconName} className="h-[13px] w-[13px]" />
         {label}
       </div>
       <div className="mt-[8px] truncate font-heading text-[18px] font-semibold tracking-[-0.02em] text-foreground/90">{value}</div>
@@ -1432,7 +1432,7 @@ function EditableListSection({ title, detail, actionLabel, onAdd, children }: {
           onClick={onAdd}
           className="min-h-[44px] px-[12px] text-[13px]"
         >
-          <Plus className="size-3.5" />
+          <Icon name="plus" className="size-3.5" />
           {actionLabel}
         </Button>
       </div>

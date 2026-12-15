@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LockKeyhole, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import {
   fetchContentLocks,
   setContentLock,
@@ -101,7 +101,7 @@ export function AdminAccess() {
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Access Control</p>
           <h1 className="mt-[4px] flex items-center gap-[8px] font-heading text-[24px] font-semibold tracking-[-0.03em]">
-            <LockKeyhole className="h-[20px] w-[20px]" />访问控制
+            <Icon name="lock-keyhole" className="h-[20px] w-[20px]" />访问控制
           </h1>
           <p className="mt-[6px] text-[12px] text-muted-foreground">为文章、标签、分类或系列设置一次性密码；读者需要密码才能阅读受保护内容。</p>
         </div>
@@ -111,7 +111,7 @@ export function AdminAccess() {
           onClick={() => void load()}
           className="min-h-[44px] px-[12px] text-[12px] sm:min-h-[36px]"
         >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />刷新
+          <Icon name="refresh" className={`size-3.5 ${loading ? "animate-spin" : ""}`} />刷新
         </Button>
       </header>
 
@@ -171,13 +171,13 @@ export function AdminAccess() {
         </div>
         {loading ? (
           <div className="flex items-center justify-center py-[40px] text-[12px] text-muted-foreground">
-            <LoaderCircle className="mr-[6px] h-[14px] w-[14px] animate-spin" />加载中
+            <Icon name="loading" className="mr-[6px] h-[14px] w-[14px] animate-spin" />加载中
           </div>
         ) : loadError ? (
           <div className="flex flex-col items-center justify-center gap-[10px] py-[40px] text-center">
             <p className="text-[12px] text-red-700 dark:text-red-400">{loadError}</p>
             <Button type="button" variant="outline" size="sm" onClick={() => void load()} className="min-h-[44px] sm:min-h-[34px]">
-              <RefreshCw className="size-3.5" />重试
+              <Icon name="refresh" className="size-3.5" />重试
             </Button>
           </div>
         ) : locks.length === 0 ? (
@@ -200,7 +200,7 @@ export function AdminAccess() {
                   aria-label={`移除 ${lock.name} 的密码`}
                   className="h-[44px] w-[44px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:h-[32px] sm:w-[32px]"
                 >
-                  <Trash2 className="size-3.5" />
+                  <Icon name="trash" className="size-3.5" />
                 </Button>
               </div>
             </div>

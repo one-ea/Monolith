@@ -11,7 +11,7 @@ import {
   resolveTurnstileSitekey,
   runAdminGateInit,
 } from "@/lib/admin-auth-ui";
-import { ArrowRight, KeyRound, ShieldCheck, X } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 
 /**
  * 管理后台暗门组件
@@ -200,7 +200,7 @@ export function AdminGate({
           <div className="flex items-center justify-between border-b border-border/20 px-[18px] py-[14px]">
             <div className="flex items-center gap-[10px]">
               <div className="flex h-[32px] w-[32px] items-center justify-center rounded-md border border-foreground/16 bg-foreground/[0.06] text-foreground/72">
-                <ShieldCheck className="h-[16px] w-[16px]" />
+                <Icon name="shield-check" className="h-[16px] w-[16px]" />
               </div>
               <div>
                 <p id="admin-gate-title" className="text-[13px] font-semibold text-foreground">后台安全验证</p>
@@ -214,7 +214,7 @@ export function AdminGate({
               className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="关闭管理验证"
             >
-              <X className="h-[15px] w-[15px]" />
+              <Icon name="x" className="h-[15px] w-[15px]" />
             </button>
           </div>
 
@@ -229,7 +229,7 @@ export function AdminGate({
                 <div className="mb-[18px]">
                   <div className="mb-[12px] flex items-start gap-[12px]">
                     <div className="mt-[2px] flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-md border border-border/30 bg-background/45 text-foreground">
-                      <KeyRound className="h-[18px] w-[18px]" />
+                      <Icon name="key-round" className="h-[18px] w-[18px]" />
                     </div>
                     <div>
                       <h2 className="text-[18px] font-semibold leading-tight tracking-[-0.01em] text-foreground">进入管理后台</h2>
@@ -315,7 +315,7 @@ export function AdminGate({
                   className="mt-[12px] flex h-[46px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground text-[14px] font-medium text-background transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:translate-y-0 aria-disabled:hover:opacity-40"
                 >
                   {loading ? "验证中..." : "进入控制台"}
-                  {!loading && <ArrowRight className="h-[15px] w-[15px]" />}
+                  {!loading && <Icon name="arrow-right" className="h-[15px] w-[15px]" />}
                 </button>
 
                 <p className="mt-[14px] text-center text-[11px] text-muted-foreground">
