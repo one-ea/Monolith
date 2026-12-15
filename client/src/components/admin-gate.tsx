@@ -6,8 +6,10 @@ import {
   canSubmitAdminLogin,
   createAdminGateSession,
   executeAdminGateSubmit,
+  fetchPublicSettingsWithTimeout,
   focusAdminGateBoundary,
   resolveTurnstileSitekey,
+  runAdminGateInit,
 } from "@/lib/admin-auth-ui";
 import { ArrowRight, KeyRound, ShieldCheck, X } from "lucide-react";
 
@@ -26,6 +28,8 @@ export function AdminGate({
 }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [settingsNotice, setSettingsNotice] = useState("");
+  const [retryingSettings, setRetryingSettings] = useState(false);
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [turnstileSitekey, setTurnstileSitekey] = useState("");
@@ -62,29 +66,32 @@ export function AdminGate({
     setLoading(false);
     setPassword("");
     setError("");
+    setSettingsNotice("");
+    setRetryingSettings(false);
     setTurnstileSitekey("");
     setTurnstileToken("");
     setTurnstileResetKey(0);
     closeButtonRef.current?.focus();
 
-    const settingsPromise = fetchPublicSettings().catch(() => null);
-
-    checkAuth().then(async (ok) => {
-      if (cancelled || !session.isCurrent(openSessionId)) return;
-      if (ok) {
+    void runAdminGateInit(session, openSessionId, {
+      checkAuth,
+      fetchPublicSettings,
+      onAuthenticated: () => {
+        if (cancelled) return;
         onCloseRef.current();
         setLocationRef.current("/admin");
-        return;
-      }
-      const settings = await settingsPromise;
-      if (cancelled || !session.isCurrent(openSessionId)) return;
-      setTurnstileSitekey(resolveTurnstileSitekey(settings));
-      setChecking(false);
-      focusTimer = setTimeout(() => {
-        if (!cancelled && session.isCurrent(openSessionId)) {
-          inputRef.current?.focus();
-        }
-      }, 100);
+      },
+      onUnauthenticated: ({ turnstileSitekey: nextSitekey, settingsNotice: nextNotice }) => {
+        if (cancelled) return;
+        setTurnstileSitekey(nextSitekey);
+        setSettingsNotice(nextNotice);
+        setChecking(false);
+        focusTimer = setTimeout(() => {
+          if (!cancelled && session.isCurrent(openSessionId)) {
+            inputRef.current?.focus();
+          }
+        }, 100);
+      },
     });
 
     return () => {
@@ -93,6 +100,25 @@ export function AdminGate({
       if (focusTimer !== null) clearTimeout(focusTimer);
     };
   }, [open, session]);
+
+  const handleRetrySettings = useCallback(async () => {
+    if (retryingSettings) return;
+    const retrySessionId = session.currentId;
+    setRetryingSettings(true);
+    const outcome = await fetchPublicSettingsWithTimeout(fetchPublicSettings);
+    if (!session.isCurrent(retrySessionId)) return;
+    setRetryingSettings(false);
+    if (outcome.status === "ok") {
+      setTurnstileSitekey(resolveTurnstileSitekey(outcome.settings));
+      setSettingsNotice("");
+      return;
+    }
+    setSettingsNotice(
+      outcome.status === "timeout"
+        ? "安全配置加载超时，可直接尝试登录或点击重试。"
+        : "安全配置加载失败，可直接尝试登录或点击重试。",
+    );
+  }, [retryingSettings, session]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -254,6 +280,23 @@ export function AdminGate({
                     onTokenChange={setTurnstileToken}
                     className="mt-[12px]"
                   />
+                )}
+
+                {settingsNotice && !turnstileRequired && (
+                  <div
+                    role="status"
+                    className="mt-[12px] flex items-center justify-between gap-[8px] rounded-md border border-amber-600/30 bg-amber-500/10 px-[12px] py-[8px] text-[12px] text-amber-800 dark:border-amber-400/25 dark:text-amber-300"
+                  >
+                    <span>{settingsNotice}</span>
+                    <button
+                      type="button"
+                      onClick={handleRetrySettings}
+                      disabled={retryingSettings}
+                      className="min-h-[44px] shrink-0 rounded px-[10px] font-medium underline underline-offset-2 transition-colors hover:bg-amber-500/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                    >
+                      {retryingSettings ? "加载中..." : "重试"}
+                    </button>
+                  </div>
                 )}
 
                 {error && (

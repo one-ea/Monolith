@@ -1,4 +1,5 @@
 export const DEFAULT_ADMIN_LOGIN_ERROR = "登录失败，请重试";
+export const PUBLIC_SETTINGS_TIMEOUT_MS = 4000;
 export const TURNSTILE_API_SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 export const ADMIN_GATE_FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([data-focus-guard])';
@@ -103,6 +104,83 @@ export function createTurnstileScriptLoader(
     inflight = promise;
     return promise;
   };
+}
+
+export type PublicSettingsOutcome =
+  | { status: "ok"; settings: PublicTurnstileSettings | null | undefined }
+  | { status: "timeout" | "error" };
+
+/**
+ * 为公开设置请求提供有界超时，避免挂载或验证弹窗长期停留在 loading 状态。
+ */
+export async function fetchPublicSettingsWithTimeout(
+  fetchPublicSettings: () => Promise<PublicTurnstileSettings | null | undefined>,
+  timeoutMs = PUBLIC_SETTINGS_TIMEOUT_MS,
+): Promise<PublicSettingsOutcome> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const settingsPromise = Promise.resolve().then(() => fetchPublicSettings());
+    const timeoutPromise = new Promise<{ status: "timeout" }>((resolve) => {
+      timer = setTimeout(() => resolve({ status: "timeout" }), timeoutMs);
+    });
+    return await Promise.race([
+      settingsPromise.then(
+        (settings) => ({ status: "ok" as const, settings }),
+        () => ({ status: "error" as const }),
+      ),
+      timeoutPromise,
+    ]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
+/**
+ * 初始化暗门弹窗状态：
+ * - checkAuth() 命中已登录时立即跳转，不被公开设置请求阻塞；
+ * - 未登录分支有界等待公开设置（超时或失败后仍展示表单并提示可重试）。
+ */
+export async function runAdminGateInit(
+  session: AdminGateSession,
+  sessionId: number,
+  deps: {
+    checkAuth: () => Promise<boolean>;
+    fetchPublicSettings: () => Promise<PublicTurnstileSettings | null | undefined>;
+    onAuthenticated: () => void;
+    onUnauthenticated: (result: { turnstileSitekey: string; settingsNotice: string }) => void;
+  },
+  timeoutMs = PUBLIC_SETTINGS_TIMEOUT_MS,
+): Promise<void> {
+  const settingsOutcomePromise = fetchPublicSettingsWithTimeout(deps.fetchPublicSettings, timeoutMs);
+  let authenticated = false;
+  try {
+    authenticated = await deps.checkAuth();
+  } catch {
+    authenticated = false;
+  }
+  if (!session.isCurrent(sessionId)) return;
+  if (authenticated) {
+    deps.onAuthenticated();
+    return;
+  }
+
+  const outcome = await settingsOutcomePromise;
+  if (!session.isCurrent(sessionId)) return;
+  if (outcome.status === "ok") {
+    deps.onUnauthenticated({
+      turnstileSitekey: resolveTurnstileSitekey(outcome.settings),
+      settingsNotice: "",
+    });
+    return;
+  }
+
+  deps.onUnauthenticated({
+    turnstileSitekey: "",
+    settingsNotice:
+      outcome.status === "timeout"
+        ? "安全配置加载超时，可直接尝试登录或点击重试。"
+        : "安全配置加载失败，可直接尝试登录或点击重试。",
+  });
 }
 
 /**

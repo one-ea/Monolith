@@ -8,8 +8,10 @@ import {
   createAdminGateSession,
   createTurnstileScriptLoader,
   executeAdminGateSubmit,
+  fetchPublicSettingsWithTimeout,
   focusAdminGateBoundary,
   resolveTurnstileSitekey,
+  runAdminGateInit,
   type FocusContainerLike,
   type FocusableElementLike,
   type PublicTurnstileSettings,
@@ -543,9 +545,98 @@ describe("AdminGate focus boundary guards", () => {
     expect(adminGateSource).toContain("onCloseRef.current");
     expect(adminGateSource).toContain("disabled={loading}");
     expect(adminGateSource).toContain("aria-disabled={!canSubmit}");
-    expect(adminGateSource).toContain("checkAuth().then(async");
+    expect(adminGateSource).toContain("runAdminGateInit(session, openSessionId");
+    expect(adminGateSource).toContain("fetchPublicSettingsWithTimeout(fetchPublicSettings)");
     expect(adminGateSource).not.toContain("Promise.all([checkAuth()");
     expect(adminGateSource).not.toMatch(/e\.key\s*===\s*["']Tab["']/);
     expect(adminGateSource).toContain("}, [open, session]);");
+  });
+});
+
+describe("AdminGate init timeout & concurrent auth", () => {
+  it("redirects authenticated user immediately even when fetchPublicSettings stays pending", async () => {
+    const session = createAdminGateSession();
+    const sessionId = session.advance();
+    const neverResolvingSettings = new Promise<PublicTurnstileSettings | null>(() => {});
+    let authenticated = false;
+    let showedForm = false;
+
+    await runAdminGateInit(
+      session,
+      sessionId,
+      {
+        checkAuth: async () => true,
+        fetchPublicSettings: () => neverResolvingSettings,
+        onAuthenticated: () => {
+          authenticated = true;
+        },
+        onUnauthenticated: () => {
+          showedForm = true;
+        },
+      },
+      50,
+    );
+
+    expect(authenticated).toBe(true);
+    expect(showedForm).toBe(false);
+  });
+
+  it("recovers from pending fetchPublicSettings via timeout and renders Turnstile when retry succeeds", async () => {
+    const session = createAdminGateSession();
+    const sessionId = session.advance();
+    const neverResolvingSettings = new Promise<PublicTurnstileSettings | null>(() => {});
+    const results: Array<{ turnstileSitekey: string; settingsNotice: string }> = [];
+
+    await runAdminGateInit(
+      session,
+      sessionId,
+      {
+        checkAuth: async () => false,
+        fetchPublicSettings: () => neverResolvingSettings,
+        onAuthenticated: () => {},
+        onUnauthenticated: (res) => results.push(res),
+      },
+      25,
+    );
+
+    expect(results).toEqual([
+      {
+        turnstileSitekey: "",
+        settingsNotice: "安全配置加载超时，可直接尝试登录或点击重试。",
+      },
+    ]);
+
+    const retry = await fetchPublicSettingsWithTimeout(
+      async () => ({ turnstile_enabled: "true", turnstile_sitekey: "0xRETRY" }),
+      25,
+    );
+    expect(retry).toEqual({
+      status: "ok",
+      settings: { turnstile_enabled: "true", turnstile_sitekey: "0xRETRY" },
+    });
+  });
+
+  it("drops late timeout or resolution callbacks once session advances on close/reopen", async () => {
+    const session = createAdminGateSession();
+    const sessionId = session.advance();
+    let unauthenticatedCalled = false;
+
+    const initPromise = runAdminGateInit(
+      session,
+      sessionId,
+      {
+        checkAuth: async () => false,
+        fetchPublicSettings: () => new Promise<PublicTurnstileSettings | null>(() => {}),
+        onAuthenticated: () => {},
+        onUnauthenticated: () => {
+          unauthenticatedCalled = true;
+        },
+      },
+      25,
+    );
+
+    session.advance();
+    await initPromise;
+    expect(unauthenticatedCalled).toBe(false);
   });
 });
