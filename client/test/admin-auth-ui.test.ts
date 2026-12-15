@@ -286,6 +286,41 @@ describe("AdminGate session lifecycle & submit", () => {
     expect(state.error).toBe("");
   });
 
+  it("prompts for password or Turnstile verification when invoked in aria-disabled state", async () => {
+    const session = createAdminGateSession();
+    session.advance();
+    const { state, callbacks } = createHarness();
+
+    await executeAdminGateSubmit(
+      session,
+      {
+        password: "",
+        loading: false,
+        turnstileRequired: true,
+        turnstileToken: "",
+        turnstileSitekey: "0x4AAA",
+      },
+      callbacks,
+    );
+    expect(callbacks.login).not.toHaveBeenCalled();
+    expect(state.error).toBe("请输入管理密码");
+    expect(state.focusCount).toBe(1);
+
+    await executeAdminGateSubmit(
+      session,
+      {
+        password: "secret",
+        loading: false,
+        turnstileRequired: true,
+        turnstileToken: "   ",
+        turnstileSitekey: "0x4AAA",
+      },
+      callbacks,
+    );
+    expect(callbacks.login).not.toHaveBeenCalled();
+    expect(state.error).toBe("请先完成人机验证");
+  });
+
   it("ignores duplicate submissions while already loading", async () => {
     const session = createAdminGateSession();
     session.advance();
@@ -463,47 +498,53 @@ describe("AdminGate focus boundary guards", () => {
     return target;
   }
 
-  it("wraps focus between close button and password input when submit is disabled (Turnstile token missing)", () => {
+  it("keeps aria-disabled submit as the last boundary element so Shift+Tab traverses into Turnstile", () => {
     const closeBtn = createFocusTarget("close");
     const hiddenUsername = createFocusTarget("username", { hidden: true, offsetParent: null });
     const passwordInput = createFocusTarget("password");
-    const disabledSubmit = createFocusTarget("submit", { disabled: true });
+    // 未完成 Turnstile 时提交按钮保持可聚焦（aria-disabled="true"），避免 Shift+Tab 从关闭按钮回绕时跳过 closed shadow root
+    const ariaDisabledSubmit = createFocusTarget("submit", { disabled: false });
 
     const container: FocusContainerLike = {
       querySelectorAll: (selector) => {
         expect(selector).toBe(ADMIN_GATE_FOCUSABLE_SELECTOR);
-        return [closeBtn, hiddenUsername, passwordInput, disabledSubmit];
+        return [closeBtn, hiddenUsername, passwordInput, ariaDisabledSubmit];
       },
     };
 
-    expect(focusAdminGateBoundary(container, "last")).toBe(passwordInput);
-    expect(passwordInput.focused).toBe(1);
-    expect(disabledSubmit.focused).toBe(0);
+    expect(focusAdminGateBoundary(container, "last")).toBe(ariaDisabledSubmit);
+    expect(ariaDisabledSubmit.focused).toBe(1);
+    expect(passwordInput.focused).toBe(0);
     expect(hiddenUsername.focused).toBe(0);
 
     expect(focusAdminGateBoundary(container, "first")).toBe(closeBtn);
     expect(closeBtn.focused).toBe(1);
   });
 
-  it("includes enabled submit button as the last boundary element once Turnstile token is present", () => {
+  it("falls back to password input only when submit is natively disabled during active loading", () => {
     const closeBtn = createFocusTarget("close");
     const passwordInput = createFocusTarget("password");
-    const enabledSubmit = createFocusTarget("submit", { disabled: false });
+    const loadingDisabledSubmit = createFocusTarget("submit", { disabled: true });
 
     const container: FocusContainerLike = {
-      querySelectorAll: () => [closeBtn, passwordInput, enabledSubmit],
+      querySelectorAll: () => [closeBtn, passwordInput, loadingDisabledSubmit],
     };
 
-    expect(focusAdminGateBoundary(container, "last")).toBe(enabledSubmit);
-    expect(enabledSubmit.focused).toBe(1);
+    expect(focusAdminGateBoundary(container, "last")).toBe(passwordInput);
+    expect(passwordInput.focused).toBe(1);
+    expect(loadingDisabledSubmit.focused).toBe(0);
   });
 
-  it("wires sentinel focus guards and ref-stabilized init effect in admin-gate.tsx", () => {
+  it("wires sentinel focus guards, non-blocking auth redirect, and aria-disabled submit in admin-gate.tsx", () => {
     expect(adminGateSource).toContain('data-focus-guard="start"');
     expect(adminGateSource).toContain('data-focus-guard="end"');
     expect(adminGateSource).toContain("focusAdminGateBoundary(modalRef.current, edge)");
     expect(adminGateSource).toContain("executeAdminGateSubmit(");
     expect(adminGateSource).toContain("onCloseRef.current");
+    expect(adminGateSource).toContain("disabled={loading}");
+    expect(adminGateSource).toContain("aria-disabled={!canSubmit}");
+    expect(adminGateSource).toContain("checkAuth().then(async");
+    expect(adminGateSource).not.toContain("Promise.all([checkAuth()");
     expect(adminGateSource).not.toMatch(/e\.key\s*===\s*["']Tab["']/);
     expect(adminGateSource).toContain("}, [open, session]);");
   });

@@ -40,7 +40,7 @@ type(scope): description
 ```bash
 # 一次性安装
 source "$HOME/.nvm/nvm.sh"  # bash/zsh 按需加载 nvm
-nvm install                 # 读取 .nvmrc，安装 Node 22
+nvm install                 # 读取 .nvmrc，安装 Node 22（需 >=22.19.0）
 nvm use
 npm ci
 npm run doctor:local

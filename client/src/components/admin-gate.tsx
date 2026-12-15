@@ -67,13 +67,17 @@ export function AdminGate({
     setTurnstileResetKey(0);
     closeButtonRef.current?.focus();
 
-    Promise.all([checkAuth(), fetchPublicSettings().catch(() => null)]).then(([ok, settings]) => {
+    const settingsPromise = fetchPublicSettings().catch(() => null);
+
+    checkAuth().then(async (ok) => {
       if (cancelled || !session.isCurrent(openSessionId)) return;
       if (ok) {
         onCloseRef.current();
         setLocationRef.current("/admin");
         return;
       }
+      const settings = await settingsPromise;
+      if (cancelled || !session.isCurrent(openSessionId)) return;
       setTurnstileSitekey(resolveTurnstileSitekey(settings));
       setChecking(false);
       focusTimer = setTimeout(() => {
@@ -121,6 +125,8 @@ export function AdminGate({
     },
     [session, password, loading, turnstileRequired, turnstileToken, turnstileSitekey],
   );
+
+  const canSubmit = canSubmitAdminLogin({ password, loading, turnstileRequired, turnstileToken });
 
   // 使用首尾哨兵守卫实现焦点闭环，不劫持 Tab，使浏览器原生 Tab 顺序可进入 Turnstile closed shadow root iframe
   const focusBoundary = useCallback((edge: "first" | "last") => {
@@ -179,7 +185,7 @@ export function AdminGate({
               ref={closeButtonRef}
               type="button"
               onClick={onClose}
-              className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-[36px] md:w-[36px]"
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="关闭管理验证"
             >
               <X className="h-[15px] w-[15px]" />
@@ -261,8 +267,9 @@ export function AdminGate({
 
                 <button
                   type="submit"
-                  disabled={!canSubmitAdminLogin({ password, loading, turnstileRequired, turnstileToken })}
-                  className="mt-[12px] flex h-[46px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground text-[14px] font-medium text-background transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:translate-y-0 disabled:opacity-40"
+                  disabled={loading}
+                  aria-disabled={!canSubmit}
+                  className="mt-[12px] flex h-[46px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground text-[14px] font-medium text-background transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:translate-y-0 aria-disabled:hover:opacity-40"
                 >
                   {loading ? "验证中..." : "进入控制台"}
                   {!loading && <ArrowRight className="h-[15px] w-[15px]" />}

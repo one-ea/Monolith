@@ -33,7 +33,7 @@
     "test": "vitest run"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19.0"
   },
   "devDependencies": {
     "brace-expansion": "5.1.4",

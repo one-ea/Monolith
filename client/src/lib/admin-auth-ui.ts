@@ -234,7 +234,12 @@ export async function executeAdminGateSubmit(
   input: AdminGateSubmitInput,
   callbacks: AdminGateSubmitCallbacks,
 ): Promise<void> {
-  if (input.loading || !input.password) return;
+  if (input.loading) return;
+  if (!input.password) {
+    callbacks.setError("请输入管理密码");
+    callbacks.focusPassword();
+    return;
+  }
   const trimmedToken = input.turnstileToken.trim();
   if (input.turnstileRequired && !trimmedToken) {
     callbacks.setError("请先完成人机验证");

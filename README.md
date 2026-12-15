@@ -128,7 +128,7 @@ Monolith 是一个面向个人创作者的全栈博客系统：前端运行在 C
 
 ### 环境要求
 
-- Node.js `>= 22`
+- Node.js `>= 22.19.0`
 - npm
 - Cloudflare 账户（部署到 Cloudflare 时需要）
 
