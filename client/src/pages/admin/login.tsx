@@ -1,42 +1,15 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { login, checkAuth, fetchPublicSettings } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-
-type TurnstileRenderOptions = {
-  sitekey: string;
-  theme?: "light" | "dark" | "auto";
-  callback?: (token: string) => void;
-  "error-callback"?: () => void;
-  "expired-callback"?: () => void;
-};
-
-type TurnstileApi = {
-  render: (el: HTMLElement, options: TurnstileRenderOptions) => string;
-  reset: (widgetId?: string) => void;
-  remove: (widgetId?: string) => void;
-};
-
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-  }
-}
-
-function loadTurnstileScript(boot: () => void, onError: () => void) {
-  const existing = document.querySelector<HTMLScriptElement>("script[data-turnstile-api]");
-  const script = existing ?? document.createElement("script");
-  if (!existing) {
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.dataset.turnstileApi = "true";
-    document.head.appendChild(script);
-  }
-  script.addEventListener("load", boot, { once: true });
-  script.addEventListener("error", onError, { once: true });
-}
+import { TurnstileWidget } from "@/components/turnstile-widget";
+import {
+  canSubmitAdminLogin,
+  classifyAdminLoginError,
+  resolveTurnstileSitekey,
+} from "@/lib/admin-auth-ui";
 
 export function AdminLogin() {
   const [password, setPassword] = useState("");
@@ -45,94 +18,70 @@ export function AdminLogin() {
   const [, setLocation] = useLocation();
   const [turnstileSitekey, setTurnstileSitekey] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
-  const [widgetError, setWidgetError] = useState(false);
-  const widgetRef = useRef<HTMLDivElement>(null);
-  const widgetIdRef = useRef<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     document.title = "管理登录 | Monolith";
-    checkAuth().then((ok) => { if (ok) setLocation("/admin"); });
+    checkAuth().then((ok) => {
+      if (mountedRef.current && ok) setLocation("/admin");
+    });
     fetchPublicSettings()
       .then((settings) => {
-        if (settings.turnstile_enabled === "true" && settings.turnstile_sitekey) {
-          setTurnstileSitekey(settings.turnstile_sitekey);
+        if (mountedRef.current) {
+          setTurnstileSitekey(resolveTurnstileSitekey(settings));
         }
       })
       .catch(() => {});
-  }, [setLocation]);
-
-  // 加载 Turnstile 脚本并渲染挑战组件，主题切换时重建以保持明暗一致
-  useEffect(() => {
-    if (!turnstileSitekey) return;
-    let observer: MutationObserver | null = null;
-    let cancelled = false;
-
-    const siteTheme = (): "light" | "dark" =>
-      document.documentElement.getAttribute("data-mode") === "light" ? "light" : "dark";
-
-    const renderWidget = () => {
-      if (cancelled || !widgetRef.current || !window.turnstile) return;
-      if (widgetIdRef.current !== null) {
-        window.turnstile.remove(widgetIdRef.current);
-        widgetIdRef.current = null;
-      }
-      setTurnstileToken("");
-      widgetIdRef.current = window.turnstile.render(widgetRef.current, {
-        sitekey: turnstileSitekey,
-        theme: siteTheme(),
-        callback: (token) => setTurnstileToken(token),
-        "error-callback": () => setTurnstileToken(""),
-        "expired-callback": () => setTurnstileToken(""),
-      });
-    };
-
-    const boot = () => {
-      if (cancelled) return;
-      renderWidget();
-      observer = new MutationObserver(renderWidget);
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
-    };
-
-    if (window.turnstile) {
-      boot();
-    } else {
-      loadTurnstileScript(boot, () => setWidgetError(true));
-    }
-
     return () => {
-      cancelled = true;
-      observer?.disconnect();
-      if (widgetIdRef.current !== null) {
-        window.turnstile?.remove(widgetIdRef.current);
-        widgetIdRef.current = null;
-      }
+      mountedRef.current = false;
     };
-  }, [turnstileSitekey]);
-
-  const resetTurnstile = useCallback(() => {
-    setTurnstileToken("");
-    if (widgetIdRef.current !== null) window.turnstile?.reset(widgetIdRef.current);
-  }, []);
+  }, [setLocation]);
 
   const turnstileRequired = Boolean(turnstileSitekey);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (turnstileRequired && !turnstileToken) {
+    if (loading || !password) return;
+    const trimmedToken = turnstileToken.trim();
+    if (turnstileRequired && !trimmedToken) {
       setError("请先完成人机验证");
       return;
     }
     setError("");
     setLoading(true);
     try {
-      await login(password, turnstileToken || undefined);
+      await login(password, trimmedToken || undefined);
+      if (!mountedRef.current) return;
       setLocation("/admin");
     } catch (err) {
-      const { code, message } = err as Error & { code?: string };
-      if (code === "turnstile_required" || code === "turnstile_invalid") resetTurnstile();
-      setError(message || "密码错误，请重试");
+      if (!mountedRef.current) return;
+      const classified = classifyAdminLoginError(err, {
+        turnstileRequired,
+        sentTurnstileToken: Boolean(trimmedToken),
+      });
+      setError(classified.message);
+      if (classified.shouldResetTurnstile) {
+        setTurnstileToken("");
+        setTurnstileResetKey((prev) => prev + 1);
+      }
+      if (classified.shouldReloadSettings && !turnstileSitekey) {
+        fetchPublicSettings()
+          .then((settings) => {
+            if (!mountedRef.current) return;
+            const resolved = resolveTurnstileSitekey(settings);
+            if (resolved) setTurnstileSitekey(resolved);
+          })
+          .catch(() => {});
+      }
+      if (classified.shouldClearPassword) {
+        setPassword("");
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -161,7 +110,10 @@ export function AdminLogin() {
             name="password"
             type="password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError("");
+            }}
             placeholder="管理密码"
             autoComplete="current-password"
             aria-label="管理员密码"
@@ -169,19 +121,18 @@ export function AdminLogin() {
             className="h-[44px] pr-[48px] text-[14px]"
           />
           {turnstileRequired && (
-            <div className="mx-[-8px] flex min-h-[65px] items-center justify-center" aria-label="人机验证">
-              <div ref={widgetRef} />
-            </div>
+            <TurnstileWidget
+              sitekey={turnstileSitekey}
+              resetKey={turnstileResetKey}
+              onTokenChange={setTurnstileToken}
+            />
           )}
-          {turnstileRequired && widgetError && (
-            <p className="text-[12px] text-muted-foreground">人机验证组件加载失败，请检查网络后刷新重试。</p>
-          )}
-          {error && <p className="text-[13px] text-red-700 dark:text-red-400">{error}</p>}
+          {error && <p role="alert" className="text-[13px] text-red-700 dark:text-red-400">{error}</p>}
           <Button
             type="submit"
             variant="primary"
             loading={loading}
-            disabled={!password || (turnstileRequired && !turnstileToken)}
+            disabled={!canSubmitAdminLogin({ password, loading, turnstileRequired, turnstileToken })}
             className="h-[44px] w-full text-[14px]"
           >
             {loading ? "登录中..." : "登录"}

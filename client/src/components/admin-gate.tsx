@@ -1,13 +1,23 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
-import { checkAuth, login } from "@/lib/api";
+import { checkAuth, fetchPublicSettings, login } from "@/lib/api";
+import { TurnstileWidget } from "@/components/turnstile-widget";
+import {
+  canSubmitAdminLogin,
+  createAdminGateSession,
+  executeAdminGateSubmit,
+  fetchPublicSettingsWithTimeout,
+  focusAdminGateBoundary,
+  resolveTurnstileSitekey,
+  runAdminGateInit,
+} from "@/lib/admin-auth-ui";
 import { ArrowRight, KeyRound, ShieldCheck, X } from "lucide-react";
 
 /**
  * 管理后台暗门组件
  * 触发方式：双击 Logo / Ctrl+Shift+A
  * 已登录 → 直接跳转 /admin
- * 未登录 → 弹出内联密码框
+ * 未登录 → 弹出内联密码框（同步支持 Turnstile 人机验证）
  */
 export function AdminGate({
   open,
@@ -18,87 +28,148 @@ export function AdminGate({
 }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [settingsNotice, setSettingsNotice] = useState("");
+  const [retryingSettings, setRetryingSettings] = useState(false);
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [turnstileSitekey, setTurnstileSitekey] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [, setLocation] = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const setLocationRef = useRef(setLocation);
+  // 每次打开/关闭递增会话代际，确保关闭或重开前的旧异步请求不污染当前周期状态
+  const [session] = useState(createAdminGateSession);
 
-  // 打开时立即检查是否已登录
   useEffect(() => {
-    if (!open) return;
+    onCloseRef.current = onClose;
+    setLocationRef.current = setLocation;
+  }, [onClose, setLocation]);
+
+  const turnstileRequired = Boolean(turnstileSitekey);
+
+  // 打开时同步检查登录态与公共 Turnstile 配置（不依赖 onClose/setLocation 引用，避免父组件重渲染重置弹窗）
+  useEffect(() => {
+    const openSessionId = session.advance();
+
+    if (!open) {
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    let focusTimer: ReturnType<typeof setTimeout> | null = null;
     setChecking(true);
+    setLoading(false);
     setPassword("");
     setError("");
+    setSettingsNotice("");
+    setRetryingSettings(false);
+    setTurnstileSitekey("");
+    setTurnstileToken("");
+    setTurnstileResetKey(0);
+    closeButtonRef.current?.focus();
 
-    checkAuth().then((ok) => {
-      if (ok) {
-        // 已登录，直接跳转
-        onClose();
-        setLocation("/admin");
-      } else {
+    void runAdminGateInit(session, openSessionId, {
+      checkAuth,
+      fetchPublicSettings,
+      onAuthenticated: () => {
+        if (cancelled) return;
+        onCloseRef.current();
+        setLocationRef.current("/admin");
+      },
+      onUnauthenticated: ({ turnstileSitekey: nextSitekey, settingsNotice: nextNotice }) => {
+        if (cancelled) return;
+        setTurnstileSitekey(nextSitekey);
+        setSettingsNotice(nextNotice);
         setChecking(false);
-        // 聚焦输入框
-        setTimeout(() => inputRef.current?.focus(), 100);
-      }
+        focusTimer = setTimeout(() => {
+          if (!cancelled && session.isCurrent(openSessionId)) {
+            inputRef.current?.focus();
+          }
+        }, 100);
+      },
     });
-  }, [open, onClose, setLocation]);
+
+    return () => {
+      cancelled = true;
+      session.advance();
+      if (focusTimer !== null) clearTimeout(focusTimer);
+    };
+  }, [open, session]);
+
+  const handleRetrySettings = useCallback(async () => {
+    if (retryingSettings) return;
+    const retrySessionId = session.currentId;
+    setRetryingSettings(true);
+    const outcome = await fetchPublicSettingsWithTimeout(fetchPublicSettings);
+    if (!session.isCurrent(retrySessionId)) return;
+    setRetryingSettings(false);
+    if (outcome.status === "ok") {
+      setTurnstileSitekey(resolveTurnstileSitekey(outcome.settings));
+      setSettingsNotice("");
+      return;
+    }
+    setSettingsNotice(
+      outcome.status === "timeout"
+        ? "安全配置加载超时，可直接尝试登录或点击重试。"
+        : "安全配置加载失败，可直接尝试登录或点击重试。",
+    );
+  }, [retryingSettings, session]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!password.trim()) return;
-
-      setLoading(true);
-      setError("");
-      try {
-        await login(password);
-        onClose();
-        setLocation("/admin");
-      } catch {
-        setError("密码错误");
-        setPassword("");
-        inputRef.current?.focus();
-      } finally {
-        setLoading(false);
-      }
+      await executeAdminGateSubmit(
+        session,
+        {
+          password,
+          loading,
+          turnstileRequired,
+          turnstileToken,
+          turnstileSitekey,
+        },
+        {
+          login,
+          fetchPublicSettings,
+          setLoading,
+          setError,
+          setPassword,
+          setTurnstileSitekey,
+          setTurnstileToken,
+          resetTurnstile: () => setTurnstileResetKey((prev) => prev + 1),
+          focusPassword: () => inputRef.current?.focus(),
+          onSuccess: () => {
+            onCloseRef.current();
+            setLocationRef.current("/admin");
+          },
+        },
+      );
     },
-    [password, onClose, setLocation]
+    [session, password, loading, turnstileRequired, turnstileToken, turnstileSitekey],
   );
 
-  // ESC 关闭，并将键盘焦点限制在弹窗内
+  const canSubmit = canSubmitAdminLogin({ password, loading, turnstileRequired, turnstileToken });
+
+  // 使用首尾哨兵守卫实现焦点闭环，不劫持 Tab，使浏览器原生 Tab 顺序可进入 Turnstile closed shadow root iframe
+  const focusBoundary = useCallback((edge: "first" | "last") => {
+    focusAdminGateBoundary(modalRef.current, edge);
+  }, []);
+
+  // ESC 关闭弹窗
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
-        return;
-      }
-
-      if (e.key !== "Tab") return;
-
-      const focusableElements = Array.from(
-        modalRef.current?.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        ) || []
-      ).filter((element) => !element.hasAttribute("disabled") && element.offsetParent !== null);
-
-      if (focusableElements.length === 0) return;
-
-      const first = focusableElements[0];
-      const last = focusableElements[focusableElements.length - 1];
-
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -118,7 +189,14 @@ export function AdminGate({
         aria-labelledby="admin-gate-title"
         className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 animate-in fade-in slide-in-from-top-2 duration-200"
       >
-        <div className="overflow-hidden rounded-md border border-border/35 bg-card/95 shadow-[0_28px_90px_oklch(0_0_0_/_38%)] backdrop-blur-xl">
+        <span
+          tabIndex={0}
+          aria-hidden="true"
+          data-focus-guard="start"
+          className="sr-only"
+          onFocus={() => focusBoundary("last")}
+        />
+        <div className="max-h-[92vh] overflow-y-auto rounded-md border border-border/35 bg-card/95 shadow-[0_28px_90px_oklch(0_0_0_/_38%)] backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-border/20 px-[18px] py-[14px]">
             <div className="flex items-center gap-[10px]">
               <div className="flex h-[32px] w-[32px] items-center justify-center rounded-md border border-foreground/16 bg-foreground/[0.06] text-foreground/72">
@@ -130,16 +208,17 @@ export function AdminGate({
               </div>
             </div>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label="关闭管理验证"
             >
               <X className="h-[15px] w-[15px]" />
             </button>
           </div>
 
-          <div className="p-[22px]">
+          <div className="p-[20px] sm:p-[22px]">
             {checking ? (
               <div className="flex min-h-[180px] flex-col items-center justify-center gap-[12px] text-center text-[13px] text-muted-foreground">
                 <div className="h-[28px] w-[28px] rounded-full border-2 border-foreground/10 border-t-cyan-400 animate-spin" />
@@ -194,16 +273,46 @@ export function AdminGate({
                   className="h-[46px] w-full rounded-md border border-border/45 bg-background/55 px-[14px] pr-[48px] text-[15px] text-foreground outline-none transition-all placeholder:text-muted-foreground focus:border-foreground/35 focus:ring-1 focus:ring-foreground/12"
                 />
 
+                {turnstileRequired && (
+                  <TurnstileWidget
+                    sitekey={turnstileSitekey}
+                    resetKey={turnstileResetKey}
+                    onTokenChange={setTurnstileToken}
+                    className="mt-[12px]"
+                  />
+                )}
+
+                {settingsNotice && !turnstileRequired && (
+                  <div
+                    role="status"
+                    className="mt-[12px] flex items-center justify-between gap-[8px] rounded-md border border-amber-600/30 bg-amber-500/10 px-[12px] py-[8px] text-[12px] text-amber-800 dark:border-amber-400/25 dark:text-amber-300"
+                  >
+                    <span>{settingsNotice}</span>
+                    <button
+                      type="button"
+                      onClick={handleRetrySettings}
+                      disabled={retryingSettings}
+                      className="min-h-[44px] shrink-0 rounded px-[10px] font-medium underline underline-offset-2 transition-colors hover:bg-amber-500/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                    >
+                      {retryingSettings ? "加载中..." : "重试"}
+                    </button>
+                  </div>
+                )}
+
                 {error && (
-                  <p className="mt-[10px] rounded-md border border-red-400/20 bg-red-400/8 px-[10px] py-[8px] text-center text-[12px] text-red-400/90">
+                  <p
+                    role="alert"
+                    className="mt-[12px] rounded-md border border-red-600/25 bg-red-500/10 px-[12px] py-[8px] text-center text-[12px] text-red-700 dark:border-red-500/25 dark:text-red-400"
+                  >
                     {error}
                   </p>
                 )}
 
                 <button
                   type="submit"
-                  disabled={loading || !password.trim()}
-                  className="mt-[14px] flex h-[46px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground text-[14px] font-medium text-background transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:translate-y-0 disabled:opacity-40"
+                  disabled={loading}
+                  aria-disabled={!canSubmit}
+                  className="mt-[12px] flex h-[46px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground text-[14px] font-medium text-background transition-all hover:-translate-y-[2px] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:translate-y-0 aria-disabled:hover:opacity-40"
                 >
                   {loading ? "验证中..." : "进入控制台"}
                   {!loading && <ArrowRight className="h-[15px] w-[15px]" />}
@@ -216,6 +325,13 @@ export function AdminGate({
             )}
           </div>
         </div>
+        <span
+          tabIndex={0}
+          aria-hidden="true"
+          data-focus-guard="end"
+          className="sr-only"
+          onFocus={() => focusBoundary("first")}
+        />
       </div>
     </>
   );
