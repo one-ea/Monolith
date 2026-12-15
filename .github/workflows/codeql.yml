@@ -40,6 +40,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Initialize CodeQL (JS/TS with custom config)
         if: matrix.use-config-file
@@ -66,31 +68,4 @@ jobs:
 
       - name: Enforce CodeQL SARIF threshold on fork PRs
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork
-        shell: bash
-        run: |
-          node -e '
-            const fs = require("node:fs");
-            const path = require("node:path");
-            const dir = path.resolve("../results");
-            if (!fs.existsSync(dir)) process.exit(0);
-            const sarifFiles = fs.readdirSync(dir).filter((f) => f.endsWith(".sarif"));
-            let errorCount = 0;
-            let totalCount = 0;
-            for (const file of sarifFiles) {
-              const doc = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
-              for (const run of doc.runs || []) {
-                for (const res of run.results || []) {
-                  totalCount += 1;
-                  const level = res.level || "warning";
-                  if (level === "error") {
-                    errorCount += 1;
-                    const loc = res.locations?.[0]?.physicalLocation?.artifactLocation?.uri || "unknown";
-                    const line = res.locations?.[0]?.physicalLocation?.region?.startLine || 0;
-                    console.error(`[CodeQL error] ${res.ruleId} at ${loc}:${line}: ${res.message?.text || ""}`);
-                  }
-                }
-              }
-            }
-            console.log(`CodeQL fork PR summary (${sarifFiles.length} sarif files): ${totalCount} total results, ${errorCount} error-level results.`);
-            if (errorCount > 0) process.exit(1);
-          '
+        run: node scripts/check-codeql-sarif.mjs ../results

@@ -3,6 +3,7 @@ import { Separator } from "@/components/ui/separator";
 import { fetchComments, submitComment, checkAuth, type CommentData } from "@/lib/api";
 import { buildCommentForest, commentIndentStep, type CommentTreeNode } from "@/lib/comments-state";
 import { Icon } from "@/components/ui/icon";
+import { REQUIRED_MARK_CLASS, StatusBanner } from "@/components/status-notice";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
 
@@ -75,7 +76,7 @@ function CommentForm({ slug, parent, isAdminLoggedIn, onSubmitted, onCancel }: C
       )}
       <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2">
         <div>
-          <label htmlFor={`comment-name${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground">昵称 <span className="text-red-700 dark:text-red-400">*</span></label>
+          <label htmlFor={`comment-name${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground">昵称 <span className={REQUIRED_MARK_CLASS}>*</span></label>
           <input id={`comment-name${fieldSuffix}`} type="text" value={authorName} onChange={(event) => setAuthorName(event.target.value)} placeholder={isAdminLoggedIn ? "博主" : "你的昵称"} className={inputClass} maxLength={50} required={!isAdminLoggedIn} />
         </div>
         <div>
@@ -85,11 +86,18 @@ function CommentForm({ slug, parent, isAdminLoggedIn, onSubmitted, onCancel }: C
       </div>
       <input type="text" name="_hp" style={{ display: "none" }} tabIndex={-1} autoComplete="off" />
       <div>
-        <label htmlFor={`comment-content${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground">{parent ? "回复" : "评论"} <span className="text-red-700 dark:text-red-400">*</span></label>
+        <label htmlFor={`comment-content${fieldSuffix}`} className="mb-[4px] block text-[12px] font-medium text-muted-foreground">{parent ? "回复" : "评论"} <span className={REQUIRED_MARK_CLASS}>*</span></label>
         <textarea id={`comment-content${fieldSuffix}`} value={content} onChange={(event) => setContent(event.target.value)} placeholder={parent ? `回复 ${parent.authorName}...` : "写下你的想法..."} className={`${inputClass} min-h-[100px] resize-y`} maxLength={2000} required />
         <div className="mt-[4px] text-right text-[11px] text-muted-foreground">{content.length}/2000</div>
       </div>
-      {message && <div className={`rounded-md border px-[12px] py-[8px] text-[13px] ${message.type === "success" ? "border-foreground/12 bg-foreground/[0.06] text-foreground/82" : "border-red-600/25 bg-red-500/10 text-red-700 dark:border-red-500/20 dark:text-red-400"}`}>{message.text}</div>}
+      {message && (
+        <StatusBanner
+          tone={message.type === "success" ? "neutral" : "error"}
+          className="rounded-md border px-[12px] py-[8px] text-[13px]"
+        >
+          {message.text}
+        </StatusBanner>
+      )}
       <div className="flex items-center gap-[8px]">
         <button type="submit" disabled={submitting || (!isAdminLoggedIn && !authorName.trim()) || !content.trim()} className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md bg-foreground px-[16px] py-[8px] text-[13px] font-medium text-background transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[36px]">
           <Icon name="send" className="h-[14px] w-[14px]" />{submitting ? "提交中..." : parent ? "提交回复" : "发表评论"}

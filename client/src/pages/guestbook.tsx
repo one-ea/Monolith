@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icon";
+import { INLINE_ERROR_TEXT_CLASS, StatusBanner } from "@/components/status-notice";
 import { SeoHead } from "@/components/seo-head";
 import {
   fetchGuestbookMessages,
@@ -174,7 +175,7 @@ export function GuestbookPage() {
                 </button>
               )}
               {loadError && messages.length > 0 && (
-                <p role="alert" className="text-center text-[12px] text-red-700 dark:text-red-300">更多留言加载失败，请重试</p>
+                <p role="alert" className={`text-center text-[12px] ${INLINE_ERROR_TEXT_CLASS}`}>更多留言加载失败，请重试</p>
               )}
             </div>
           )}
@@ -224,9 +225,9 @@ export function GuestbookPage() {
             />
             <div className="text-right text-[11px] text-muted-foreground">{form.content.length}/2000</div>
             {notice && (
-              <div role="status" aria-live="polite" className={`rounded-md border px-[12px] py-[10px] text-[12px] ${notice.type === "success" ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-300" : "border-red-600/30 bg-red-500/10 text-red-700 dark:border-red-500/25 dark:text-red-300"}`}>
+              <StatusBanner tone={notice.type === "success" ? "success" : "error"}>
                 {notice.text}
-              </div>
+              </StatusBanner>
             )}
             <button
               type="submit"

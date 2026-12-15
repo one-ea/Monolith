@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/icon";
+import { LoadErrorNotice, StatusBanner } from "@/components/status-notice";
 import { SeoHead } from "@/components/seo-head";
 import { applyFriendLink, fetchFriends, type FriendLink } from "@/lib/api";
 
@@ -114,16 +115,10 @@ export function FriendsPage() {
               ))}
             </div>
           ) : loadError ? (
-            <div className="rounded-md border border-dashed border-red-600/30 bg-red-500/8 px-[18px] py-[40px] text-center dark:border-red-500/25">
-              <p className="text-[13px] text-red-700 dark:text-red-300">{loadError}</p>
-              <button
-                type="button"
-                onClick={() => setRetryKey((value) => value + 1)}
-                className="mt-[12px] inline-flex h-[38px] items-center justify-center rounded-md border border-border/30 px-[12px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                重试
-              </button>
-            </div>
+            <LoadErrorNotice
+              message={loadError}
+              onRetry={() => setRetryKey((value) => value + 1)}
+            />
           ) : sortedLinks.length === 0 ? (
             <div className="rounded-md border border-dashed border-border/25 px-[18px] py-[48px] text-center">
               <Icon name="link2" className="mx-auto mb-[10px] h-[22px] w-[22px] text-muted-foreground/24" />
@@ -182,9 +177,9 @@ export function FriendsPage() {
               <input value={form.ownerEmail} onChange={(e) => updateField("ownerEmail", e.target.value)} className={inputClass} placeholder="邮箱，可选" />
             </div>
             {message && (
-              <div className={`rounded-md border px-[12px] py-[10px] text-[12px] ${message.type === "success" ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/20 dark:text-emerald-300" : "border-red-600/30 bg-red-500/10 text-red-700 dark:border-red-500/20 dark:text-red-300"}`}>
+              <StatusBanner tone={message.type === "success" ? "success" : "error"}>
                 {message.text}
-              </div>
+              </StatusBanner>
             )}
             <button
               type="submit"
