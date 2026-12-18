@@ -7,9 +7,26 @@ import { REQUIRED_MARK_CLASS, StatusBanner } from "@/components/status-notice";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
 
-function avatarUrl(name: string, size = 40): string {
-  const seed = encodeURIComponent(name.trim() || "U");
-  return `https://api.dicebear.com/7.x/initials/svg?seed=${seed}&size=${size}`;
+const AVATAR_TONES = [
+  "bg-blue-500/15 text-blue-700 dark:bg-blue-400/20 dark:text-blue-200",
+  "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-400/20 dark:text-emerald-200",
+  "bg-amber-500/15 text-amber-800 dark:bg-amber-400/20 dark:text-amber-200",
+  "bg-violet-500/15 text-violet-700 dark:bg-violet-400/20 dark:text-violet-200",
+  "bg-rose-500/15 text-rose-700 dark:bg-rose-400/20 dark:text-rose-200",
+  "bg-cyan-500/15 text-cyan-800 dark:bg-cyan-400/20 dark:text-cyan-200",
+];
+
+function getAvatarTone(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_TONES[hash % AVATAR_TONES.length];
+}
+
+function getAuthorInitial(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? Array.from(trimmed)[0].toUpperCase() : "访";
 }
 
 type CommentFormProps = {
@@ -72,7 +89,11 @@ function CommentForm({ slug, parent, isAdminLoggedIn, onSubmitted, onCancel }: C
           <span>已验证博主身份 · {parent ? `回复 ${parent.authorName}` : "发表评论"}</span>
         </div>
       ) : (
-        parent && <p className="text-[12px] text-muted-foreground">回复 {parent.authorName} · 审核通过后公开</p>
+        <p className="text-[12px] text-muted-foreground">
+          {parent
+            ? `回复 ${parent.authorName} · 评论审核通过后公开，邮箱仅用于回复通知，不对外展示。`
+            : "评论审核通过后公开展示；邮箱为可选项，仅用于接收回复通知，不会对外公开。"}
+        </p>
       )}
       <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2">
         <div>
@@ -115,7 +136,16 @@ function CommentItem({ node, slug, depth, replyingTo, setReplyingTo, isAdminLogg
   return (
     <div className={depth === 0 ? "border-t border-border/20 first:border-t-0" : ""} style={{ marginLeft: `${indent}px` }}>
       <article id={`comment-${comment.id}`} className={`group flex gap-[10px] py-[14px] sm:gap-[12px] ${depth > 0 ? "border-l border-border/25 pl-[10px] sm:pl-[14px]" : ""}`}>
-        <img src={avatarUrl(comment.authorName)} alt={comment.authorName} className={`h-[32px] w-[32px] shrink-0 rounded-full bg-card/30 ring-1 ${comment.isAdmin ? "ring-primary/60 ring-2" : "ring-border/20"} sm:h-[36px] sm:w-[36px]`} loading="lazy" />
+        <div
+          aria-hidden="true"
+          className={`flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-[13px] font-semibold ring-1 sm:h-[36px] sm:w-[36px] ${
+            comment.isAdmin
+              ? "bg-primary/15 text-primary ring-2 ring-primary/60"
+              : `${getAvatarTone(comment.authorName)} ring-border/25`
+          }`}
+        >
+          {getAuthorInitial(comment.authorName)}
+        </div>
         <div className="min-w-0 flex-1">
           <div className="mb-[4px] flex flex-wrap items-center gap-x-[8px] gap-y-[2px]">
             <span className="text-[14px] font-medium text-foreground">{comment.authorName}</span>

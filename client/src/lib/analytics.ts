@@ -55,15 +55,16 @@ type TrackBody = {
   duration: number;
 };
 
-function send(body: TrackBody, useBeacon: boolean): void {
+function send(body: TrackBody, preferBeacon = true): void {
   const json = JSON.stringify(body);
-  if (useBeacon && navigator.sendBeacon) {
-    // sendBeacon 在 unload 时最可靠
+  if (preferBeacon && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+    // sendBeacon 在路由切换与页面卸载时均不触发中止噪音，且不阻塞主线程
     const blob = new Blob([json], { type: "application/json" });
-    navigator.sendBeacon(TRACK_ENDPOINT, blob);
-    return;
+    if (navigator.sendBeacon(TRACK_ENDPOINT, blob)) {
+      return;
+    }
   }
-  // keepalive 让请求在页面切换时也能完成
+  // 回退方案：keepalive 让请求在页面切换时也能完成
   fetch(TRACK_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -95,7 +96,7 @@ export function trackPageview(path: string, website = "default"): void {
         visitorId: getVisitorId(),
         duration: Date.now() - pageEnterAt,
       },
-      false,
+      true,
     );
   }
 
@@ -112,7 +113,7 @@ export function trackPageview(path: string, website = "default"): void {
       visitorId: getVisitorId(),
       duration: 0,
     },
-    false,
+    true,
   );
 }
 

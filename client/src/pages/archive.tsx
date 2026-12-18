@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -6,9 +6,15 @@ import { fetchPosts, type PostMeta } from "@/lib/api";
 import { AnimateIn } from "@/hooks/use-animate";
 import { SeoHead } from "@/components/seo-head";
 import { PublishingCadence } from "@/components/publishing-cadence";
+import { LoadErrorNotice } from "@/components/status-notice";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate, getSiteDateYear, getSiteDateYearMonth } from "@/lib/date-format";
 import { tagHueClass } from "@/lib/tag-color";
+
+function compareByCreatedDesc(a: PostMeta, b: PostMeta): number {
+  const diff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  return diff !== 0 ? diff : b.slug.localeCompare(a.slug);
+}
 
 export function ArchivePage() {
   const { dateSettings } = useSiteSettings();
@@ -41,22 +47,54 @@ export function ArchivePage() {
   const selectedCategory = params.get("category") || "";
   const selectedTag = params.get("tag") || "";
   const selectedMonth = params.get("month") || "";
-  const visiblePosts = posts.filter((post) => {
-    if (selectedCategory && post.category !== selectedCategory) return false;
-    if (selectedTag && !post.tags.includes(selectedTag)) return false;
-    if (selectedMonth && getSiteDateYearMonth(post.createdAt, dateSettings) !== selectedMonth) return false;
-    return true;
-  });
 
-  const handleSelectMonth = (monthKey: string) => {
+  const categoryOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const post of posts) {
+      const category = post.category?.trim();
+      if (category) counts.set(category, (counts.get(category) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN"));
+  }, [posts]);
+
+  const tagOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const post of posts) {
+      for (const tag of post.tags) {
+        counts.set(tag, (counts.get(tag) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN"))
+      .slice(0, 14);
+  }, [posts]);
+
+  const visiblePosts = useMemo(
+    () =>
+      posts
+        .filter((post) => {
+          if (selectedCategory && post.category !== selectedCategory) return false;
+          if (selectedTag && !post.tags.includes(selectedTag)) return false;
+          if (selectedMonth && getSiteDateYearMonth(post.createdAt, dateSettings) !== selectedMonth) return false;
+          return true;
+        })
+        .sort(compareByCreatedDesc),
+    [posts, selectedCategory, selectedTag, selectedMonth, dateSettings],
+  );
+
+  const updateFilter = (key: "category" | "tag" | "month", value: string) => {
     const next = new URLSearchParams(searchString);
-    if (monthKey) {
-      next.set("month", monthKey);
+    if (value) {
+      next.set(key, value);
     } else {
-      next.delete("month");
+      next.delete(key);
     }
     const qs = next.toString();
     setLocation(qs ? `/archive?${qs}` : "/archive");
+  };
+
+  const handleSelectMonth = (monthKey: string) => {
+    updateFilter("month", monthKey);
   };
 
   const grouped = new Map<string, PostMeta[]>();
@@ -110,28 +148,83 @@ export function ArchivePage() {
       <Separator className="my-[24px] bg-border/25" />
 
       {!loading && !error && posts.length > 0 && (
-        <PublishingCadence
-          posts={posts}
-          dateSettings={dateSettings}
-          variant="full"
-          selectedMonth={selectedMonth}
-          onSelectMonth={handleSelectMonth}
-        />
+        <>
+          <PublishingCadence
+            posts={posts}
+            dateSettings={dateSettings}
+            variant="full"
+            selectedMonth={selectedMonth}
+            onSelectMonth={handleSelectMonth}
+          />
+          {(categoryOptions.length > 0 || tagOptions.length > 0) && (
+            <div className="mb-[24px] space-y-[12px] rounded-md border border-border/16 bg-background/20 p-[14px]">
+              {categoryOptions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-[6px]">
+                  <span className="mr-[4px] text-[12px] text-muted-foreground">分类：</span>
+                  <button
+                    type="button"
+                    onClick={() => updateFilter("category", "")}
+                    aria-pressed={!selectedCategory}
+                    className={`min-h-[36px] rounded-md border px-[10px] text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                      !selectedCategory
+                        ? "border-foreground/50 bg-foreground text-background font-medium"
+                        : "border-border/25 bg-background/35 text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                    }`}
+                  >
+                    全部
+                  </button>
+                  {categoryOptions.map(([cat, count]) => {
+                    const active = selectedCategory === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => updateFilter("category", active ? "" : cat)}
+                        aria-pressed={active}
+                        className={`min-h-[36px] rounded-md border px-[10px] text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                          active
+                            ? "border-foreground/50 bg-foreground text-background font-medium"
+                            : "border-border/25 bg-background/35 text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                        }`}
+                      >
+                        {cat} <span className="ml-[2px] opacity-75">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {tagOptions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-[6px]">
+                  <span className="mr-[4px] text-[12px] text-muted-foreground">热门标签：</span>
+                  {tagOptions.map(([tag]) => {
+                    const active = selectedTag === tag;
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => updateFilter("tag", active ? "" : tag)}
+                        aria-pressed={active}
+                        className={`min-h-[36px] rounded-md border px-[10px] text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                          active
+                            ? "border-foreground/50 bg-foreground text-background font-medium"
+                            : "border-border/20 bg-background/25 text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                        }`}
+                      >
+                        #{tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
 
       {loading ? (
         <div className="space-y-[12px]">{[1, 2, 3, 4].map((i) => <div key={i} className="h-[44px] animate-pulse rounded bg-card/20" />)}</div>
       ) : error ? (
-        <div className="rounded-md border border-dashed border-red-600/25 bg-red-500/8 px-[20px] py-[52px] text-center dark:border-red-400/25 dark:bg-red-400/8">
-          <p className="text-[15px] font-medium text-red-700 dark:text-red-400">{error}</p>
-          <button
-            type="button"
-            onClick={loadPosts}
-            className="mt-[14px] inline-flex min-h-[40px] items-center rounded-md border border-border/20 px-[12px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            重试
-          </button>
-        </div>
+        <LoadErrorNotice message={error} onRetry={loadPosts} />
       ) : visiblePosts.length === 0 ? (
         <div className="rounded-md border border-dashed border-border/25 bg-background/20 px-[20px] py-[52px] text-center">
           <p className="text-[15px] font-medium text-foreground/80">
@@ -155,7 +248,12 @@ export function ArchivePage() {
               {grouped.get(year)!.map((post) => (
                 <Link key={post.slug} href={`/posts/${post.slug}`} className="group grid min-h-[52px] grid-cols-[86px_minmax(0,1fr)] items-center gap-[12px] border-b border-border/10 px-[12px] py-[10px] transition-all duration-200 last:border-b-0 hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[106px_minmax(0,1fr)_160px]">
                   <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted-foreground">{formatSiteDate(post.createdAt, dateSettings).replace(/\d{4}年/, "")}</span>
-                  <span className="min-w-0 truncate text-[15px] text-foreground transition-colors duration-200 group-hover:text-foreground/82">{post.title}</span>
+                  <span className="min-w-0 truncate text-[15px] text-foreground transition-colors duration-200 group-hover:text-foreground/82">
+                    {post.pinned && (
+                      <span className="mr-[6px] inline-block rounded-[3px] border border-border/35 bg-card/40 px-[5px] py-[1px] align-middle text-[10px] font-medium text-muted-foreground">置顶</span>
+                    )}
+                    {post.title}
+                  </span>
                   <div className="ml-auto hidden shrink-0 gap-[4px] sm:flex">
                     {post.tags.slice(0, 1).map((tag) => (
                       <Badge key={tag} variant="outline" className={`tag-chip ${tagHueClass(tag)} h-[20px] rounded-[3px] px-[6px] text-[11px] font-normal`}>{tag}</Badge>

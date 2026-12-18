@@ -33,7 +33,8 @@ type UnlockEnv = {
   UNLOCK_TTL_HOURS?: string;
 };
 
-const keyCache = new Map<string, Promise<CryptoKey>>();
+// 只缓存已解析的 CryptoKey，不跨请求缓存未决 Promise
+const keyCache = new Map<string, CryptoKey>();
 
 export function getUnlockSecret(env: UnlockEnv): string {
   const dedicated = env.UNLOCK_SECRET?.trim();
@@ -66,26 +67,24 @@ function fromBase64Url(value: string): Uint8Array | null {
   }
 }
 
-function getHmacKey(secret: string): Promise<CryptoKey> {
+async function getHmacKey(secret: string): Promise<CryptoKey> {
   const cached = keyCache.get(secret);
   if (cached) return cached;
 
-  const promise = (async () => {
-    // 域分离：即使 UNLOCK_SECRET 回退到 JWT_SECRET，签名 key 也与后台 JWT 不同。
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(`monolith-unlock-token-v1:${secret}`)
-    );
-    return crypto.subtle.importKey(
-      "raw",
-      digest,
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign", "verify"]
-    );
-  })();
-  keyCache.set(secret, promise);
-  return promise;
+  // 域分离：即使 UNLOCK_SECRET 回退到 JWT_SECRET，签名 key 也与后台 JWT 不同。
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`monolith-unlock-token-v1:${secret}`)
+  );
+  const key = await crypto.subtle.importKey(
+    "raw",
+    digest,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"]
+  );
+  keyCache.set(secret, key);
+  return key;
 }
 
 export function grantKey(grant: Pick<UnlockGrant, "k" | "v">): string {

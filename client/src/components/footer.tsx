@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { AnimateIn } from "@/hooks/use-animate";
+import { Icon } from "@/components/ui/icon";
 import { fetchNavPages, type NavPage } from "@/lib/api";
 import { useSiteSettings } from "@/lib/site-settings";
 
@@ -43,34 +44,58 @@ function EdgeBadge() {
   );
 }
 
+const STATIC_FOOTER_LINKS = [
+  { href: "/archive", label: "归档" },
+  { href: "/about", label: "关于" },
+  { href: "/privacy", label: "隐私政策" },
+];
+
 export function Footer() {
   const currentYear = new Date().getFullYear();
   const [navPages, setNavPages] = useState<NavPage[]>([]);
   const { settings } = useSiteSettings();
 
   useEffect(() => {
-    fetchNavPages().then(setNavPages);
+    fetchNavPages().then(setNavPages).catch(() => {});
   }, []);
 
   const displayText = settings.footer_text || `© ${currentYear} Monolith. 使用 Hono + Vite 构建，部署于 Cloudflare 边缘。`;
+  const rssEnabled = settings.rss_enabled !== "false";
 
   return (
     <footer className="app-footer mt-auto border-t border-border/40">
       <AnimateIn animation="animate-fade-in" className="mx-auto flex max-w-[1440px] flex-col items-center gap-[12px] px-[20px] py-[28px] lg:px-[40px]">
-        {navPages.length > 0 && (
-          <nav className="flex flex-wrap items-center justify-center gap-x-[16px] gap-y-[4px]">
-            {navPages.map((p) => (
-              <Link
-                key={p.slug}
-                href={`/page/${p.slug}`}
-                className="text-[13px] text-muted-foreground transition-colors duration-200 hover:text-foreground"
-              >
-                {p.title}
-              </Link>
-            ))}
-          </nav>
-        )}
-        <p className="text-[12px] text-muted-foreground">{displayText}</p>
+        <nav aria-label="页脚导航" className="flex flex-wrap items-center justify-center gap-x-[16px] gap-y-[6px]">
+          {STATIC_FOOTER_LINKS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="inline-flex min-h-[36px] items-center text-[13px] text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {item.label}
+            </Link>
+          ))}
+          {rssEnabled && (
+            <a
+              href="/rss.xml"
+              className="inline-flex min-h-[36px] items-center gap-[5px] text-[13px] text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              title="订阅 RSS 全文源"
+            >
+              <Icon name="rss" className="h-[13px] w-[13px]" />
+              <span>RSS 订阅</span>
+            </a>
+          )}
+          {navPages.map((p) => (
+            <Link
+              key={p.slug}
+              href={`/page/${p.slug}`}
+              className="inline-flex min-h-[36px] items-center text-[13px] text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {p.title}
+            </Link>
+          ))}
+        </nav>
+        <p className="text-center text-[12px] text-muted-foreground">{displayText}</p>
         <EdgeBadge />
       </AnimateIn>
     </footer>
