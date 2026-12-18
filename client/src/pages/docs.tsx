@@ -226,7 +226,7 @@ export function DocsPage() {
     );
   }
 
-  if (!loading && seriesLocked && params.seriesSlug) {
+  if (seriesLocked && params.seriesSlug) {
     return (
       <>
         <SeoHead title="受保护的文档系列" description="这个文档系列需要密码才能阅读。" url={`/docs/${params.seriesSlug}`} noindex />
@@ -240,7 +240,7 @@ export function DocsPage() {
     );
   }
 
-  if (!loading && lockedLocks.length > 0) {
+  if (lockedLocks.length > 0) {
     const lockedSlug = params.slug ?? readmeItem?.slug ?? seriesPosts[0]?.slug;
     if (lockedSlug) {
       return (

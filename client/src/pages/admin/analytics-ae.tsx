@@ -5,15 +5,6 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 
-function formatDuration(ms: number): string {
-  if (!ms || ms <= 0) return "-";
-  const sec = Math.round(ms / 1000);
-  if (sec < 60) return `${sec} 秒`;
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min} 分`;
-  return `${(sec / 3600).toFixed(1)} 小时`;
-}
-
 type ListItem = { name: string; count: number };
 
 type AEStatus = {

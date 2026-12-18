@@ -120,8 +120,8 @@ export function Navbar() {
               >
                 <Icon name="menu" className="h-[18px] w-[18px]" />
               </SheetTrigger>
-              <SheetContent side="right" className="w-[280px] bg-background/95 backdrop-blur-xl">
-                <nav className="flex flex-col gap-[4px] pt-[40px]">
+              <SheetContent side="right" closeLabel="关闭导航菜单" className="w-[280px] bg-background/95 backdrop-blur-xl">
+                <nav className="flex flex-col gap-[4px] pt-[56px]">
                   {navLinks.map((link) => (
                     <Link
                       key={link.href}

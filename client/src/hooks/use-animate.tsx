@@ -1,40 +1,84 @@
 import { useEffect, useRef, useState } from "react";
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 /**
  * 滚动进入视口时触发动画
- * @param threshold 触发阈值（0-1），默认 0.1
- * @param once 是否只触发一次，默认 true
+ * - 尊重 prefers-reduced-motion（直接可见）
+ * - 快速滚动、锚点跳转或已滚过视口的元素立即显现，并取消交错延迟避免长久透明滞留
  */
-export function useInView(threshold = 0.1, once = true) {
+export function useInView(threshold = 0, once = true) {
   const ref = useRef<HTMLDivElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
+  const [state, setState] = useState<{ isVisible: boolean; immediate: boolean }>(() => ({
+    isVisible: prefersReducedMotion(),
+    immediate: prefersReducedMotion(),
+  }));
 
   useEffect(() => {
+    if (state.isVisible && once) return;
     const el = ref.current;
     if (!el) return;
 
+    if (prefersReducedMotion() || typeof IntersectionObserver === "undefined") {
+      setState({ isVisible: true, immediate: true });
+      return;
+    }
+
+    const revealIfReached = (immediate: boolean) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 160) {
+        setState({ isVisible: true, immediate });
+        return true;
+      }
+      return false;
+    };
+
+    // 若用户已经向下滚动过，再挂载的卡片直接快速显现不叠加长延迟
+    if (revealIfReached(window.scrollY > 80)) return;
+
+    let done = false;
+    const finish = (immediate: boolean) => {
+      if (done && once) return;
+      done = true;
+      setState({ isVisible: true, immediate });
+    };
+
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
+        if (entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight + 160) {
+          finish(true);
           if (once) observer.disconnect();
         } else if (!once) {
-          setIsVisible(false);
+          setState({ isVisible: false, immediate: false });
         }
       },
-      { threshold }
+      { threshold, rootMargin: "160px 0px 160px 0px" }
     );
 
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [threshold, once]);
+    const onScroll = () => {
+      if (revealIfReached(true) && once) {
+        observer.disconnect();
+        window.removeEventListener("scroll", onScroll);
+      }
+    };
 
-  return { ref, isVisible };
+    observer.observe(el);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [threshold, once, state.isVisible]);
+
+  return { ref, isVisible: state.isVisible, immediate: state.immediate };
 }
 
 /**
  * 动画入场组件
- * 包裹任意内容，进入视口时触发 CSS 动画
+ * 包裹任意内容，进入或经过视口时触发 CSS 动画
  */
 export function AnimateIn({
   children,
@@ -49,12 +93,13 @@ export function AnimateIn({
   className?: string;
   as?: React.ElementType;
 }) {
-  const { ref, isVisible } = useInView(0.08);
+  const { ref, isVisible, immediate } = useInView(0);
+  const appliedDelay = immediate ? "" : delay;
 
   return (
     <Tag
       ref={ref}
-      className={`${isVisible ? animation : "opacity-0"} ${delay} ${className}`}
+      className={`${isVisible ? `${animation} ${appliedDelay}` : "opacity-0"} ${className}`}
       style={{ willChange: isVisible ? "auto" : "transform, opacity" }}
     >
       {children}

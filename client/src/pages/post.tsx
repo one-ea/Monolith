@@ -32,7 +32,7 @@ function getRenderedPostCacheKey(post: Pick<Post, "slug" | "updatedAt">) {
 }
 
 export function PostPage() {
-  const { dateSettings } = useSiteSettings();
+  const { settings, dateSettings } = useSiteSettings();
   const params = useParams<{ slug: string }>();
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState(true);
@@ -264,7 +264,7 @@ export function PostPage() {
     );
   }
 
-  if (!loading && lockedLocks.length > 0 && params.slug) {
+  if (lockedLocks.length > 0 && params.slug) {
     return (
       <>
         <SeoHead
@@ -283,15 +283,66 @@ export function PostPage() {
   }
 
   if (error || !post) {
+    const isNotFound = error === "文章未找到" || !error;
+    const openSearch = () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
+    };
     return (
       <>
         <SeoHead title={error || "文章未找到"} url={params.slug ? `/posts/${params.slug}` : undefined} noindex />
-        <div className="flex flex-1 items-center justify-center">
-          <h1 className="text-[20px] text-muted-foreground">{error || "文章未找到"}</h1>
+        <div className="mx-auto flex w-full max-w-[540px] flex-1 flex-col items-center justify-center px-[16px] py-[56px] text-center">
+          <div className="mb-[14px] flex h-[48px] w-[48px] items-center justify-center rounded-full border border-border/25 bg-card/20 text-muted-foreground">
+            <Icon name={isNotFound ? "file-text" : "alert-triangle"} className="h-[20px] w-[20px]" />
+          </div>
+          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">
+            {error || "文章未找到"}
+          </h1>
+          <p className="mt-[8px] text-[14px] leading-[1.7] text-muted-foreground">
+            {isNotFound
+              ? "这篇文章可能已被移动、重命名或尚未公开。你可以返回首页、按归档浏览，或直接搜索站内内容。"
+              : "网络或边缘服务暂时波动，你可以重试加载或先浏览站内其他内容。"}
+          </p>
+          <div className="mt-[24px] flex flex-wrap items-center justify-center gap-[10px]">
+            {!isNotFound && params.slug && (
+              <button
+                type="button"
+                onClick={() => void loadPost(params.slug)}
+                className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md bg-foreground px-[16px] text-[13px] font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Icon name="refresh" className="h-[14px] w-[14px]" />
+                重新加载
+              </button>
+            )}
+            <Link
+              href="/"
+              className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md bg-foreground px-[16px] text-[13px] font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Icon name="arrow-left" className="h-[14px] w-[14px]" />
+              返回首页
+            </Link>
+            <Link
+              href="/archive"
+              className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md border border-border/30 bg-background/40 px-[16px] text-[13px] text-foreground transition-colors hover:border-foreground/35 hover:bg-accent/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Icon name="book-open" className="h-[14px] w-[14px]" />
+              浏览归档
+            </Link>
+            <button
+              type="button"
+              onClick={openSearch}
+              className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md border border-border/30 bg-background/40 px-[16px] text-[13px] text-muted-foreground transition-colors hover:border-foreground/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Icon name="search" className="h-[14px] w-[14px]" />
+              搜索文章
+            </button>
+          </div>
         </div>
       </>
     );
   }
+
+  const readingMinutes = estimateReadingMinutes(post.content);
+  const rssEnabled = settings.rss_enabled !== "false";
 
   return (
     <>
@@ -329,22 +380,22 @@ export function PostPage() {
           {readingMode && (
             <div className="reading-stele-bar mb-[20px] flex flex-wrap items-center justify-between gap-[10px] pb-[14px]">
               <div className="flex min-w-0 items-center gap-[8px]">
-                <span className="font-mono text-[10px] uppercase tracking-[0.08em]">Stele Mode</span>
+                <span className="shrink-0 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.08em]">石碑阅读</span>
                 <span aria-hidden="true">·</span>
                 <span className="truncate text-[12px] font-medium">{post.title}</span>
               </div>
               <div className="flex shrink-0 items-center gap-[10px]">
-                <span className="font-mono text-[11px] tabular-nums">
-                  {Math.round(readingProgress)}% · ~{estimateReadingMinutes(post.content)} min
+                <span className="whitespace-nowrap font-mono text-[11px] tabular-nums">
+                  {Math.round(readingProgress)}% · 约 {readingMinutes} 分钟
                 </span>
                 <button
                   type="button"
                   onClick={() => setReadingMode(false)}
-                  className="inline-flex min-h-[32px] items-center gap-[4px] rounded border border-current/25 px-[8px] text-[11px] transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-[44px] items-center gap-[4px] whitespace-nowrap rounded border border-current/25 px-[10px] text-[12px] transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[32px] sm:px-[8px] sm:text-[11px]"
                   aria-label="退出石碑阅读模式"
                 >
                   <Icon name="x" className="h-[12px] w-[12px]" />
-                  退出 (ESC)
+                  <span>退出<span className="hidden sm:inline"> (ESC)</span></span>
                 </button>
               </div>
             </div>
@@ -380,15 +431,17 @@ export function PostPage() {
               {post.tags.map((tag) => (
                 <Badge key={tag} variant="secondary" className={`tag-chip ${tagHueClass(tag)} h-[22px] rounded-[4px] px-[8px] text-[12px] font-normal`}>{tag}</Badge>
               ))}
-              <span className="text-[12px] text-muted-foreground">{formatSiteDate(post.createdAt, dateSettings)}</span>
-              <span className="text-[12px] text-muted-foreground inline-flex items-center gap-[4px]"><Icon name="eye" className="h-[12px] w-[12px]" />{(post.viewCount ?? 0).toLocaleString()}</span>
+              <span className="whitespace-nowrap text-[12px] text-muted-foreground">{formatSiteDate(post.createdAt, dateSettings)}</span>
+              <span className="inline-flex items-center gap-[4px] whitespace-nowrap text-[12px] text-muted-foreground"><Icon name="clock" className="h-[12px] w-[12px]" />约 {readingMinutes} 分钟阅读</span>
+              <span className="inline-flex items-center gap-[4px] whitespace-nowrap text-[12px] text-muted-foreground"><Icon name="eye" className="h-[12px] w-[12px]" />{(post.viewCount ?? 0).toLocaleString()}</span>
             </div>
             <h1 className="font-heading text-[30px] font-semibold tracking-[-0.035em] leading-[1.08] sm:text-[40px] lg:text-[48px]">{post.title}</h1>
             <p className="mt-[18px] max-w-[680px] text-[16px] leading-[1.85] text-muted-foreground">{post.excerpt}</p>
-            <div className="mt-[20px] grid grid-cols-2 gap-[8px] border-t border-border/16 pt-[14px] text-[12px] text-muted-foreground sm:grid-cols-3">
-              <span>发布：{formatSiteDate(post.createdAt, dateSettings)}</span>
-              <span>浏览：{(post.viewCount ?? 0).toLocaleString()}</span>
-              <span className="col-span-2 sm:col-span-1">更新：{formatSiteDate(post.updatedAt, dateSettings)}</span>
+            <div className="mt-[20px] flex flex-wrap items-center gap-x-[20px] gap-y-[6px] border-t border-border/16 pt-[14px] text-[12px] text-muted-foreground">
+              <span className="whitespace-nowrap">发布：{formatSiteDate(post.createdAt, dateSettings)}</span>
+              <span className="whitespace-nowrap">阅读：约 {readingMinutes} 分钟</span>
+              <span className="whitespace-nowrap">浏览：{(post.viewCount ?? 0).toLocaleString()}</span>
+              <span className="whitespace-nowrap">更新：{formatSiteDate(post.updatedAt, dateSettings)}</span>
             </div>
           </header>
 
@@ -411,11 +464,21 @@ export function PostPage() {
 
           <Separator className="mt-[48px] bg-border/30" />
           <div className="mt-[24px] flex items-center justify-between flex-wrap gap-[16px] animate-fade-in delay-4">
-            <div className="flex items-center gap-[16px]">
+            <div className="flex flex-wrap items-center gap-[14px]">
               <Link href="/" className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-x-[2px] hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 <Icon name="arrow-left" className="h-[14px] w-[14px]" />返回首页
               </Link>
-              <span className="text-[12px] text-muted-foreground hidden sm:inline-block">发布于 {formatSiteDate(post.createdAt, dateSettings)}</span>
+              {rssEnabled && (
+                <a
+                  href="/rss.xml"
+                  className="inline-flex min-h-[44px] items-center gap-[5px] rounded-md text-[13px] text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  title="通过 RSS 订阅后续更新"
+                >
+                  <Icon name="rss" className="h-[13px] w-[13px]" />
+                  <span>RSS 订阅</span>
+                </a>
+              )}
+              <span className="hidden text-[12px] text-muted-foreground sm:inline-block">发布于 {formatSiteDate(post.createdAt, dateSettings)}</span>
             </div>
             
             {/* 分享按钮组件 */}
@@ -455,7 +518,7 @@ export function PostPage() {
         updatePreference={updatePreference}
         onReset={resetPreferences}
         progress={readingProgress}
-        readingMinutes={estimateReadingMinutes(post.content)}
+        readingMinutes={readingMinutes}
       />
     </>
   );

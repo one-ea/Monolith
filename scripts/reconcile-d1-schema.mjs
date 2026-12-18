@@ -9,7 +9,8 @@ const serverRoot = resolve(projectRoot, "server");
 function parseArgs(argv) {
   const options = {
     mode: "local",
-    database: "monolith-db",
+    database: "",
+    env: "",
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -28,7 +29,22 @@ function parseArgs(argv) {
     if (arg === "--database") {
       options.database = argv[i + 1] || options.database;
       i += 1;
+      continue;
     }
+
+    if (arg === "--env") {
+      options.env = argv[i + 1] || "";
+      i += 1;
+    }
+  }
+
+  if (options.env && !/^[A-Za-z0-9_-]+$/.test(options.env)) {
+    console.error(`\n[error] 无效的 --env 参数：${options.env}`);
+    process.exit(1);
+  }
+
+  if (!options.database) {
+    options.database = options.env === "dev" ? "monolith-db-dev" : "monolith-db";
   }
 
   return options;
@@ -54,6 +70,10 @@ function d1Scope(mode) {
   return mode === "remote" ? "--remote" : "--local";
 }
 
+function envArgs(options) {
+  return options.env ? ["--env", options.env] : [];
+}
+
 function queryTableColumns(options, table) {
   const output = runWrangler(
     [
@@ -61,6 +81,7 @@ function queryTableColumns(options, table) {
       "execute",
       options.database,
       d1Scope(options.mode),
+      ...envArgs(options),
       "--yes",
       "--json",
       "--command",
@@ -88,6 +109,7 @@ function addColumn(options, table, column) {
       "execute",
       options.database,
       d1Scope(options.mode),
+      ...envArgs(options),
       "--yes",
       "--command",
       `ALTER TABLE ${table} ADD COLUMN ${column.sql};`,
@@ -116,7 +138,7 @@ const RECONCILE_COLUMNS = {
 };
 
 const options = parseArgs(process.argv.slice(2));
-console.log(`[info] D1 schema reconcile: ${options.database} (${options.mode})`);
+console.log(`[info] D1 schema reconcile: ${options.database} (${options.mode}${options.env ? `, env=${options.env}` : ""})`);
 
 const postsColumns = queryTableColumns(options, "posts");
 if (postsColumns.size === 0) {
@@ -159,6 +181,7 @@ runWrangler(
     "execute",
     options.database,
     d1Scope(options.mode),
+    ...envArgs(options),
     "--yes",
     "--command",
     `CREATE TABLE IF NOT EXISTS content_locks (

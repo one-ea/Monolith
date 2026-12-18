@@ -40,3 +40,33 @@ dataset = "monolith_analytics"
 # 定时触发器 (每 1 分钟执行一次)
 [triggers]
 crons = ["* * * * *"]
+
+# ──────────────────────────────────────────────
+# dev 预发布 / 预览环境（由 dev 分支自动发布，与生产完全隔离）
+# ──────────────────────────────────────────────
+[env.dev]
+name = "monolith-server-dev"
+
+[env.dev.vars]
+SITE_ORIGIN = "https://dev.monolith-client.pages.dev"
+AUTO_SCHEMA_MIGRATION = "false"
+CLOUDFLARE_ACCOUNT_ID = ""
+CLOUDFLARE_ZONE_ID = ""
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "monolith-db-dev"
+database_id = "7785ade8-8051-431e-8bcd-6d0f474bc5d1"
+migrations_dir = "src/migrations"
+
+[[env.dev.r2_buckets]]
+binding = "BUCKET"
+bucket_name = "monolith-assets-dev"
+
+[[env.dev.analytics_engine_datasets]]
+binding = "AE"
+dataset = "monolith_analytics_dev"
+
+# 预览环境不重复运行生产定时任务
+[env.dev.triggers]
+crons = []

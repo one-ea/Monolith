@@ -178,9 +178,9 @@ npm run deploy:cloudflare
 
 | 方案 | 状态 | 适用场景 |
 |------|------|---------|
-| 本机 CLI `npm run deploy:cloudflare` | ✅ 生产验证 | 首次部署推荐 |
-| 不覆盖 secret 分步链路 | ✅ 生产验证 | 已上线站点日常更新 |
-| GitHub Actions `Cloudflare Deploy` | ✅ 生产验证（含部署后自动健康检查） | 手动触发的一键 CI 部署 |
+| GitHub Actions `Cloudflare Deploy`（自动双环境） | ✅ 生产验证 | `dev` 推送自动发预览（`monolith-server-dev` + `monolith-db-dev` → `dev.monolith-client.pages.dev`）；`main` 推送自动发生态生产（不覆盖生产 secret，含全套健康检查） |
+| 本机 CLI `npm run deploy:cloudflare -- --branch main --keep-secrets` | ✅ 生产验证 | 本机直连补发或首次初始化部署（`--branch dev` 自动隔离至 `dev` 环境） |
+| 不覆盖 secret 分步链路 | ✅ 生产验证 | 高级排错或单步重发 |
 
 ---
 

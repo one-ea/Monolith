@@ -125,6 +125,7 @@ export function SearchOverlay() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [palette, setPalette] = useState<PaletteData>(() => paletteCache ?? { tags: [], slugs: [] });
   const [paletteStatus, setPaletteStatus] = useState<PaletteLoadStatus>(() => (paletteCache ? "ready" : "loading"));
@@ -239,6 +240,7 @@ export function SearchOverlay() {
     setQuery("");
     setResults([]);
     setLoading(false);
+    setSearchError(null);
     setSelectedIndex(0);
     setDeepLinkSearch(false);
   }, [open, cancelSearch]);
@@ -247,23 +249,34 @@ export function SearchOverlay() {
   const doSearch = useCallback(async (q: string) => {
     if (!q.trim()) {
       setResults([]);
+      setSearchError(null);
       setLoading(false);
       return;
     }
     const controller = new AbortController();
     searchRequestRef.current = controller;
     setLoading(true);
+    setSearchError(null);
     try {
       const res = await fetch(`${API_BASE}/api/search?q=${encodeURIComponent(q)}&limit=10`, {
         signal: controller.signal,
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (!controller.signal.aborted) {
+          setResults([]);
+          setSearchError("搜索服务暂时不可用，请稍后重试。");
+        }
+        return;
+      }
       const data = await res.json();
       if (controller.signal.aborted) return;
       setResults(data);
       setSelectedIndex(0);
     } catch {
-      /* 静默处理 */
+      if (!controller.signal.aborted) {
+        setResults([]);
+        setSearchError("网络连接异常，搜索请求未能完成。");
+      }
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -284,6 +297,7 @@ export function SearchOverlay() {
   const handleInputChange = (value: string) => {
     cancelSearch();
     setQuery(value);
+    setSearchError(null);
     setDeepLinkSearch(false);
     setSelectedIndex(0);
     if (isCommandInput(value)) {
@@ -478,7 +492,22 @@ export function SearchOverlay() {
             )
           ) : (
             <>
-          {query.trim() && !loading && results.length === 0 && (
+          {searchError && !loading && (
+            <div role="alert" className="flex flex-col items-center justify-center px-[16px] py-[44px] text-center">
+              <Icon name="alert-triangle" className="mb-[10px] h-[28px] w-[28px] text-red-700 dark:text-red-300" />
+              <p className="text-[14px] font-medium text-red-700 dark:text-red-300">{searchError}</p>
+              <button
+                type="button"
+                onClick={() => void doSearch(query)}
+                className="mt-[14px] inline-flex min-h-[44px] items-center gap-[6px] rounded-md border border-border/30 bg-background/40 px-[14px] text-[12px] text-foreground transition-colors hover:border-foreground/35 hover:bg-accent/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]"
+              >
+                <Icon name="refresh" className="h-[13px] w-[13px]" />
+                重新搜索
+              </button>
+            </div>
+          )}
+
+          {!searchError && query.trim() && !loading && results.length === 0 && (
             <div className="flex flex-col items-center justify-center py-[48px] text-muted-foreground">
               <Icon name="search" className="h-[32px] w-[32px] mb-[12px] opacity-40" />
               <p className="text-[14px] text-foreground/82">未找到相关文章</p>
@@ -586,7 +615,9 @@ export function SearchOverlay() {
                 ? `${commandItems.length} 条命令`
                 : loading
                   ? "搜索中"
-                  : `${results.length} 条结果`}
+                  : searchError
+                    ? "搜索失败"
+                    : `${results.length} 条结果`}
             </span>
           )}
         </div>
@@ -603,9 +634,11 @@ export function SearchTrigger() {
 
   return (
     <button
+      type="button"
       onClick={triggerSearch}
-      className="inline-flex items-center justify-center h-[32px] w-[32px] rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/30 transition-all duration-200 cursor-pointer"
+      className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-all duration-200 hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[36px] sm:w-[36px]"
       title="搜索与命令 (Ctrl+K)"
+      aria-label="搜索与命令"
     >
       <Icon name="search" className="h-[16px] w-[16px]" />
     </button>
