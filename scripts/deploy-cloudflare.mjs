@@ -16,7 +16,9 @@ function parseArgs(argv) {
   const options = {
     pagesProject: "monolith-client",
     branch: "main",
+    env: "",
     apiBase: process.env.MONOLITH_API_BASE || "",
+    keepSecrets: false,
     skipMigrate: false,
     skipReconcile: false,
     skipServer: false,
@@ -39,9 +41,20 @@ function parseArgs(argv) {
       continue;
     }
 
+    if (arg === "--env") {
+      options.env = argv[i + 1] || "";
+      i += 1;
+      continue;
+    }
+
     if (arg === "--api-base") {
       options.apiBase = argv[i + 1] || options.apiBase;
       i += 1;
+      continue;
+    }
+
+    if (arg === "--keep-secrets") {
+      options.keepSecrets = true;
       continue;
     }
 
@@ -62,6 +75,7 @@ function parseArgs(argv) {
 
     if (arg === "--skip-client") {
       options.skipClient = true;
+      continue;
     }
 
     if (arg === "--skip-purge") {
@@ -69,7 +83,29 @@ function parseArgs(argv) {
     }
   }
 
+  // branch=dev 默认走隔离的 Wrangler dev 环境，避免误触生产 Worker/D1
+  if (!options.env && options.branch === "dev") {
+    options.env = "dev";
+  }
+  if (options.env === "production") {
+    options.env = "";
+  }
+  if (options.env && !/^[A-Za-z0-9_-]+$/.test(options.env)) {
+    failHard(`无效的 --env 参数：${options.env}`);
+  }
+
   return options;
+}
+
+function resolveDeployTargets(options) {
+  const isDevEnv = options.env === "dev";
+  return {
+    wranglerEnv: options.env,
+    wranglerEnvArgs: options.env ? ["--env", options.env] : [],
+    d1Database: isDevEnv ? "monolith-db-dev" : "monolith-db",
+    workerName: isDevEnv ? "monolith-server-dev" : "monolith-server",
+    pagesEnv: resolvePagesEnv(options.branch),
+  };
 }
 
 function runResult(command, args, extra = {}) {
@@ -262,15 +298,15 @@ function checkPrerequisites(options) {
     }
   }
 
-  if (!options.skipServer && !process.env.ADMIN_PASSWORD) {
+  if (!options.skipServer && !options.keepSecrets && !process.env.ADMIN_PASSWORD) {
     errors.push(
-      "未设置 ADMIN_PASSWORD。请先在当前 shell 中设置后台登录密码，例如：`export ADMIN_PASSWORD='换成强密码'`。",
+      "未设置 ADMIN_PASSWORD。请设置后台登录密码，或若线上已有 secret 则追加 `--keep-secrets`。",
     );
   }
 
-  if (!options.skipServer && !process.env.JWT_SECRET) {
+  if (!options.skipServer && !options.keepSecrets && !process.env.JWT_SECRET) {
     errors.push(
-      "未设置 JWT_SECRET。请先生成并设置 JWT 签名密钥，例如：`export JWT_SECRET=\"$(openssl rand -base64 32)\"`。",
+      "未设置 JWT_SECRET。请设置 JWT 签名密钥，或若线上已有 secret 则追加 `--keep-secrets`。",
     );
   }
 
@@ -353,6 +389,10 @@ function printPrerequisiteHints() {
 }
 
 const options = parseArgs(process.argv.slice(2));
+const targets = resolveDeployTargets(options);
+console.log(
+  `[info] 部署目标：branch=${options.branch}, worker=${targets.workerName}, d1=${targets.d1Database}, pagesEnv=${targets.pagesEnv}${options.keepSecrets ? " (keep-secrets)" : ""}`
+);
 printPrerequisiteHints();
 checkPrerequisites(options);
 resolveCloudflareAccountId();
@@ -364,48 +404,62 @@ if (options.skipReconcile && !options.skipMigrate) {
 }
 
 if (!options.skipReconcile) {
-  runStep("补齐远程 D1 schema 兼容列", "node", [
+  runStep(`补齐远程 D1 (${targets.d1Database}) schema 兼容列`, "node", [
     "scripts/reconcile-d1-schema.mjs",
     "--remote",
+    "--database",
+    targets.d1Database,
+    ...targets.wranglerEnvArgs,
   ]);
 }
 
 if (!options.skipMigrate) {
   // 预建库可能执行过 SQL 但没有写入 d1_migrations；先按结构补记，
   // 避免 0003 之类的 ALTER 因重复列中止整条迁移链。
-  runStep("检查并修复 D1 迁移记录", "node", [
+  runStep(`检查并修复 D1 (${targets.d1Database}) 迁移记录`, "node", [
     "scripts/repair-d1-migrations.mjs",
     "--remote",
+    "--database",
+    targets.d1Database,
+    ...targets.wranglerEnvArgs,
   ]);
   // 绕过 npm workspace shim 直接调 wrangler，避免 Windows 双层 shell 转发吞 stdin
   // 显式 pipe "y\n" 兜底 wrangler "Ok to proceed?" 交互（非 TTY 环境下也能放行）
   runStep(
-    "应用远程数据库迁移",
+    `应用远程数据库迁移 (${targets.d1Database})`,
     "npx",
-    ["wrangler", "d1", "migrations", "apply", "monolith-db", "--remote"],
+    ["wrangler", "d1", "migrations", "apply", targets.d1Database, "--remote", ...targets.wranglerEnvArgs],
     { cwd: `${projectRoot}/server`, input: "y\n" },
   );
   if (!options.skipReconcile) {
-    runStep("复核远程 D1 schema 兼容列", "node", [
+    runStep(`复核远程 D1 (${targets.d1Database}) schema 兼容列`, "node", [
       "scripts/reconcile-d1-schema.mjs",
       "--remote",
+      "--database",
+      targets.d1Database,
+      ...targets.wranglerEnvArgs,
     ]);
   }
 }
 
 if (!options.skipServer) {
-  runStep("写入 Backend 的 ADMIN_PASSWORD", "npx", [
-    "wrangler", "secret", "put", "ADMIN_PASSWORD", "--name", "monolith-server"
-  ], { input: `${process.env.ADMIN_PASSWORD}\n`, cwd: `${projectRoot}/server` });
+  if (!options.keepSecrets) {
+    runStep(`写入 ${targets.workerName} 的 ADMIN_PASSWORD`, "npx", [
+      "wrangler", "secret", "put", "ADMIN_PASSWORD", ...targets.wranglerEnvArgs,
+    ], { input: `${process.env.ADMIN_PASSWORD}`, cwd: `${projectRoot}/server` });
 
-  runStep("写入 Backend 的 JWT_SECRET", "npx", [
-    "wrangler", "secret", "put", "JWT_SECRET", "--name", "monolith-server"
-  ], { input: `${process.env.JWT_SECRET}\n`, cwd: `${projectRoot}/server` });
+    runStep(`写入 ${targets.workerName} 的 JWT_SECRET`, "npx", [
+      "wrangler", "secret", "put", "JWT_SECRET", ...targets.wranglerEnvArgs,
+    ], { input: `${process.env.JWT_SECRET}`, cwd: `${projectRoot}/server` });
+  } else {
+    console.log(`\n[skip] 已启用 --keep-secrets，保留 ${targets.workerName} 现有业务 secret 不覆盖。`);
+  }
 
+  const deployEnvArgs = targets.wranglerEnv ? ["--env", targets.wranglerEnv] : ["--env="];
   const deployOutput = runCapture(
-    "部署 Cloudflare Workers 后端",
+    `部署 Cloudflare Workers 后端 (${targets.workerName})`,
     "npx",
-    ["wrangler", "deploy", "--var", `CLOUDFLARE_ACCOUNT_ID:${resolvedAccountId}`],
+    ["wrangler", "deploy", ...deployEnvArgs, "--var", `CLOUDFLARE_ACCOUNT_ID:${resolvedAccountId}`],
     { cwd: `${projectRoot}/server` },
   );
   if (!options.apiBase) {
@@ -419,7 +473,7 @@ if (!options.skipClient) {
     process.exit(1);
   }
 
-  const pagesEnv = resolvePagesEnv(options.branch);
+  const pagesEnv = targets.pagesEnv;
 
   const pagesSecretArgs = [
     "wrangler",
@@ -432,8 +486,8 @@ if (!options.skipClient) {
     "--env",
     pagesEnv,
   ];
-  console.log(`\n==> 写入 Cloudflare Pages 的 API_BASE`);
-  let pagesSecret = runResult("npx", pagesSecretArgs, { input: `${options.apiBase}\n`, stdio: "pipe" });
+  console.log(`\n==> 写入 Cloudflare Pages (${pagesEnv}) 的 API_BASE`);
+  let pagesSecret = runResult("npx", pagesSecretArgs, { input: options.apiBase.trim(), stdio: "pipe" });
   printResultOutput(pagesSecret);
 
   if (pagesSecret.error || pagesSecret.status !== 0) {
@@ -442,8 +496,8 @@ if (!options.skipClient) {
     }
     console.warn("[warn] Pages 项目不存在，创建后重试 API_BASE 写入。");
     ensurePagesProject(options.pagesProject, options.branch);
-    console.log(`\n==> 重试写入 Cloudflare Pages 的 API_BASE`);
-    pagesSecret = runResult("npx", pagesSecretArgs, { input: `${options.apiBase}\n`, stdio: "pipe" });
+    console.log(`\n==> 重试写入 Cloudflare Pages (${pagesEnv}) 的 API_BASE`);
+    pagesSecret = runResult("npx", pagesSecretArgs, { input: options.apiBase.trim(), stdio: "pipe" });
     printResultOutput(pagesSecret);
   }
 
