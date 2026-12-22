@@ -69,6 +69,7 @@ AGENTS.md
 CLAUDE.md
 GEMINI.md
 opencode.json
+skills-lock.json
 
 # 临时调试与隔离目录
 .playwright-mcp/

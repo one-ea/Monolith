@@ -22,7 +22,7 @@ describe("check-push-boundaries", () => {
       "server/test/search.test.ts",
       "packages/seo-core/src/index.ts",
       "scripts/check-push-boundaries.mjs",
-      "docs/design-system/audit.md",
+      "docs/brand.md",
       ".github/workflows/ci.yml",
       "server/.env.example",
     ];
@@ -69,6 +69,7 @@ describe("check-push-boundaries", () => {
       ["CLAUDE.md", "ai-context-file"],
       ["GEMINI.md", "ai-context-file"],
       ["opencode.json", "ai-context-file"],
+      ["skills-lock.json", "ai-context-file"],
       ["scripts/maintain-agent-context.mjs", "ai-context-file"],
       ["scripts/maintain-codex-context.mjs", "ai-context-file"],
       [".vscode/settings.json", "ide-os-clutter"],

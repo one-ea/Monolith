@@ -30,7 +30,6 @@ export const ALLOWED_ROOT_FILES = new Set([
   "package-lock.json",
   "package.json",
   "release-please-config.json",
-  "skills-lock.json",
   "vitest.config.mts",
 ]);
 
@@ -58,10 +57,10 @@ export const FORBIDDEN_RULES = [
   },
   {
     id: "ai-context-file",
-    reason: "本机 AI 入口与维护脚本禁止入库",
+    reason: "本机 AI 入口、技能锁文件与维护脚本禁止入库",
     test: (p) =>
       /^(?:AGENTS|CLAUDE|GEMINI)\.md$/i.test(p) ||
-      /^opencode\.json$/i.test(p) ||
+      /^(?:opencode|skills-lock)\.json$/i.test(p) ||
       /^scripts\/maintain-(?:agent|codex)-context\.mjs$/i.test(p),
   },
   {
