@@ -22,7 +22,6 @@ describe("check-push-boundaries", () => {
       "server/test/search.test.ts",
       "packages/seo-core/src/index.ts",
       "scripts/check-push-boundaries.mjs",
-      "docs/brand.md",
       ".github/workflows/ci.yml",
       "server/.env.example",
     ];
@@ -101,9 +100,9 @@ describe("check-push-boundaries", () => {
   });
 
   it("parses NUL-delimited git output including non-ASCII filenames without quoting issues", () => {
-    const rawGitOutput = "docs/说明.md\0client/src/App.tsx\0server/.envrc\0";
+    const rawGitOutput = "client/说明.md\0client/src/App.tsx\0server/.envrc\0";
     const parsed = parseGitNullSeparatedPaths(rawGitOutput);
-    expect(parsed).toEqual(["docs/说明.md", "client/src/App.tsx", "server/.envrc"]);
+    expect(parsed).toEqual(["client/说明.md", "client/src/App.tsx", "server/.envrc"]);
 
     const violations = evaluateTrackedPaths(parsed);
     expect(violations).toEqual([

@@ -98,7 +98,6 @@ tests/output/
 # ✅ scripts/reconcile-d1-schema.mjs   — 部署前 D1 schema 兼容补齐
 # ✅ server/src/migrations/         — D1 正式迁移，生产 schema 入口
 # ✅ .github/                       — CI/CD workflows、CodeQL、Issue/PR 模板
-# ✅ .coderabbit.yaml               — CodeRabbit 路径级代码审查规则
 # ✅ .gitleaks.toml                 — Gitleaks 密钥扫描自定义规则
 # ✅ .nvmrc / vitest.config.mts     — Node 22 与 Vitest 基准配置
 # ✅ release-please-config.json / .release-please-manifest.json — 自动发版配置

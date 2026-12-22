@@ -95,7 +95,7 @@ npm run build              # 前端生产构建
 
 ## 推送目录与安全边界
 
-- **允许推送的顶层目录**：仅限 `.github/`、`client/`（含 `functions/`）、`docs/`、`packages/`、`scripts/`、`server/`，以及登记在 `scripts/check-push-boundaries.mjs` 中的根目录配置文件（锁文件仅保留 `package-lock.json`）。
+- **允许推送的顶层目录**：仅限 `.github/`、`client/`（含 `functions/`）、`packages/`、`scripts/`、`server/`，以及登记在 `scripts/check-push-boundaries.mjs` 中的根目录配置文件（锁文件仅保留 `package-lock.json`）。
 - **严禁推送**：`.env*`（除 `.env.example`）、`.dev.vars*`、私钥证书（`*.pem` / `*.key`）、IDE 配置（`.vscode/` / `.idea/`）、本机 AI 代理上下文（`.agents/` / `.claude/` / `.codex/` / `.cursor/`、`AGENTS.md` / `CLAUDE.md` / `GEMINI.md`）、非 npm 锁文件（`pnpm-lock.yaml` / `yarn.lock` / `bun.lock*`）、构建/运行态产物（`dist/` / `.wrangler/` / `*.sqlite*`）及临时目录（`tmp/` / `tests/output/`）。
 
 ## 代码质量与审查准则

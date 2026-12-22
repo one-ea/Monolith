@@ -7,14 +7,12 @@ import { pathToFileURL } from "node:url";
 export const ALLOWED_TOP_LEVEL_DIRS = new Set([
   ".github",
   "client",
-  "docs",
   "packages",
   "scripts",
   "server",
 ]);
 
 export const ALLOWED_ROOT_FILES = new Set([
-  ".coderabbit.yaml",
   ".editorconfig",
   ".gitignore",
   ".gitleaks.toml",
