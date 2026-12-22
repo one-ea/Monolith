@@ -1,8 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" role="img" aria-labelledby="title desc">
   <title id="title">Monolith</title>
-  <desc id="desc">Monolith geometric M mark and wordmark.</desc>
-  <rect width="256" height="256" rx="56" fill="#0d1117"/>
-  <path fill="#f0f6fc" d="M56 64h36l36 46 36-46h36v128h-36v-71l-36 46-36-46v71H56z"/>
-  <rect x="124" y="88" width="8" height="80" rx="4" fill="#4493f8"/>
-  <text x="304" y="164" fill="#f0f6fc" font-family="Space Grotesk, Work Sans, sans-serif" font-size="100" font-weight="600" letter-spacing="-4">MONOLITH</text>
+  <desc id="desc">Monolith split-stele emblem and wordmark (dark mode).</desc>
+  <defs>
+    <linearGradient id="lk-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#161d27"/>
+      <stop offset="100%" stop-color="#0d1117"/>
+    </linearGradient>
+    <linearGradient id="lk-left" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dde6f0"/>
+    </linearGradient>
+    <linearGradient id="lk-right" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="lk-core" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#79c0ff"/>
+      <stop offset="50%" stop-color="#4493f8"/>
+      <stop offset="100%" stop-color="#1f6feb"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(8 8) scale(0.46875)">
+    <rect width="512" height="512" rx="112" fill="url(#lk-bg)"/>
+    <rect x="4" y="4" width="504" height="504" rx="108" fill="none" stroke="#30363d" stroke-width="5"/>
+    <path fill="url(#lk-left)" d="M138 140L234 90v324H124l14-274z"/>
+    <path fill="url(#lk-right)" d="M278 90l96 50 14 274H278V90z"/>
+    <path fill="url(#lk-core)" d="M244 86l12-14 12 14v328h-24V86z"/>
+    <rect x="108" y="426" width="296" height="10" rx="5" fill="#30363d"/>
+    <rect x="234" y="426" width="44" height="10" rx="5" fill="#4493f8"/>
+  </g>
+  <text x="292" y="136" fill="#f0f6fc" font-family="Space Grotesk, Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="96" font-weight="700" letter-spacing="6">MONOLITH</text>
+  <rect x="296" y="160" width="48" height="4" rx="2" fill="#4493f8"/>
+  <text x="360" y="170" fill="#8b949e" font-family="Inter, Segoe UI, Noto Sans SC, sans-serif" font-size="22" font-weight="500" letter-spacing="4">EDGE-NATIVE BLOG · GPL-3.0</text>
 </svg>

@@ -1,14 +1,63 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
-  <title id="title">Monolith — Edge Journal / Code Archive</title>
-  <desc id="desc">Monolith personal technology blog and edge computing archive.</desc>
+  <title id="title">Monolith — Edge-Native Blog</title>
+  <desc id="desc">Monolith v3 personal technology blog built on Cloudflare Workers, Pages, D1 and R2.</desc>
+  <defs>
+    <radialGradient id="og-glow" cx="26%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#4493f8" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#1f6feb" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0d1117" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="og-left" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dde6f0"/>
+    </linearGradient>
+    <linearGradient id="og-right" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="og-core" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#79c0ff"/>
+      <stop offset="50%" stop-color="#4493f8"/>
+      <stop offset="100%" stop-color="#1f6feb"/>
+    </linearGradient>
+    <linearGradient id="og-card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#161d27"/>
+      <stop offset="100%" stop-color="#0f141c"/>
+    </linearGradient>
+  </defs>
   <rect width="1200" height="630" fill="#0d1117"/>
-  <path stroke="#30363d" stroke-width="1" opacity=".55" d="M0 126h1200M0 252h1200M0 378h1200M0 504h1200M120 0v630M240 0v630M360 0v630M480 0v630M600 0v630M720 0v630M840 0v630M960 0v630M1080 0v630"/>
-  <g transform="translate(116 118) scale(.77)">
-    <rect width="512" height="512" rx="112" fill="#161b22"/>
-    <path fill="#f0f6fc" d="M112 128h72l72 92 72-92h72v256h-72V242l-72 92-72-92v142h-72z"/>
-    <rect x="248" y="176" width="16" height="160" rx="8" fill="#4493f8"/>
+  <!-- Architectural grid -->
+  <path stroke="#21262d" stroke-width="1" d="M0 105h1200M0 210h1200M0 315h1200M0 420h1200M0 525h1200M120 0v630M240 0v630M360 0v630M480 0v630M600 0v630M720 0v630M840 0v630M960 0v630M1080 0v630"/>
+  <rect width="1200" height="630" fill="url(#og-glow)"/>
+  <!-- Subtle outer frame -->
+  <rect x="28" y="28" width="1144" height="574" rx="20" fill="none" stroke="#30363d" stroke-width="1.5" stroke-opacity="0.7"/>
+  <!-- Emblem -->
+  <g transform="translate(104 128) scale(0.73)">
+    <rect width="512" height="512" rx="112" fill="url(#og-card)"/>
+    <rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="#30363d" stroke-width="3"/>
+    <path fill="url(#og-left)" d="M138 140L234 90v324H124l14-274z"/>
+    <path fill="url(#og-right)" d="M278 90l96 50 14 274H278V90z"/>
+    <path fill="url(#og-core)" d="M244 86l12-14 12 14v328h-24V86z"/>
+    <rect x="108" y="426" width="296" height="10" rx="5" fill="#30363d"/>
+    <rect x="234" y="426" width="44" height="10" rx="5" fill="#4493f8"/>
   </g>
-  <text x="570" y="290" fill="#f0f6fc" font-family="Space Grotesk, Work Sans, sans-serif" font-size="88" font-weight="600" letter-spacing="-3">MONOLITH</text>
-  <text x="576" y="350" fill="#8b949e" font-family="Work Sans, Noto Sans SC, sans-serif" font-size="25">代码 · 设计 · 边缘计算</text>
-  <rect x="576" y="386" width="64" height="4" rx="2" fill="#4493f8"/>
+  <!-- Copy -->
+  <g transform="translate(546 196)">
+    <rect x="0" y="0" width="142" height="32" rx="16" fill="#1f6feb" fill-opacity="0.18" stroke="#4493f8" stroke-opacity="0.45"/>
+    <text x="71" y="21" text-anchor="middle" fill="#79c0ff" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600" letter-spacing="2">V3 · GPL-3.0</text>
+    <text x="0" y="128" fill="#f0f6fc" font-family="Space Grotesk, Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="2">MONOLITH</text>
+    <rect x="2" y="156" width="76" height="5" rx="2.5" fill="#4493f8"/>
+    <text x="2" y="206" fill="#b1bac4" font-family="Inter, Segoe UI, Noto Sans SC, Microsoft YaHei, sans-serif" font-size="28" font-weight="400">Edge-Native Blog · Stele Reading Mode</text>
+    <!-- Tech stack chips -->
+    <g transform="translate(2 246)" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="500">
+      <rect x="0" y="0" width="136" height="34" rx="8" fill="#161b22" stroke="#30363d"/>
+      <text x="68" y="22" text-anchor="middle" fill="#e6edf3">Cloudflare</text>
+      <rect x="148" y="0" width="110" height="34" rx="8" fill="#161b22" stroke="#30363d"/>
+      <text x="203" y="22" text-anchor="middle" fill="#e6edf3">React 19</text>
+      <rect x="270" y="0" width="102" height="34" rx="8" fill="#161b22" stroke="#30363d"/>
+      <text x="321" y="22" text-anchor="middle" fill="#e6edf3">Hono 5</text>
+      <rect x="384" y="0" width="112" height="34" rx="8" fill="#161b22" stroke="#30363d"/>
+      <text x="440" y="22" text-anchor="middle" fill="#e6edf3">D1 / R2</text>
+    </g>
+  </g>
 </svg>

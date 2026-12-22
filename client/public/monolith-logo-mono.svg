@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
   <title id="title">Monolith</title>
-  <desc id="desc">Monolith geometric M mark.</desc>
-  <path fill="currentColor" d="M112 128h72l72 92 72-92h72v256h-72V242l-72 92-72-92v142h-72z"/>
+  <desc id="desc">Monochrome carved monolith stele mark with a negative-space vertical aperture.</desc>
+  <path fill="currentColor" d="M126 126L236 68v344H110l16-286zm150-58l110 58 16 286H276V68z"/>
+  <rect x="96" y="428" width="320" height="16" rx="8" fill="currentColor"/>
 </svg>

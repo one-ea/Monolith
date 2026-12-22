@@ -1,7 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
   <title id="title">Monolith</title>
-  <desc id="desc">A geometric M formed by monolithic pillars with a blue edge core.</desc>
-  <rect width="512" height="512" rx="112" fill="#0d1117"/>
-  <path fill="#f0f6fc" d="M112 128h72l72 92 72-92h72v256h-72V242l-72 92-72-92v142h-72z"/>
-  <rect x="248" y="176" width="16" height="160" rx="8" fill="#4493f8"/>
+  <desc id="desc">A carved dark-mode monolith stele split by an edge-blue vertical aperture.</desc>
+  <defs>
+    <linearGradient id="ml-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#161d27"/>
+      <stop offset="100%" stop-color="#0d1117"/>
+    </linearGradient>
+    <linearGradient id="ml-left" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dde6f0"/>
+    </linearGradient>
+    <linearGradient id="ml-right" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="ml-core" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#79c0ff"/>
+      <stop offset="45%" stop-color="#4493f8"/>
+      <stop offset="100%" stop-color="#1f6feb"/>
+    </linearGradient>
+    <radialGradient id="ml-aura" cx="50%" cy="46%" r="44%">
+      <stop offset="0%" stop-color="#4493f8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0d1117" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#ml-bg)"/>
+  <rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="#30363d" stroke-width="3" stroke-opacity="0.85"/>
+  <rect width="512" height="512" rx="112" fill="url(#ml-aura)"/>
+  <!-- Carved left monolith face -->
+  <path fill="url(#ml-left)" d="M138 140L234 90v324H124l14-274z"/>
+  <path fill="#f0f6fc" fill-opacity="0.45" d="M138 140l18 8-12 266h-20z"/>
+  <!-- Shaded right monolith face -->
+  <path fill="url(#ml-right)" d="M278 90l96 50 14 274H278V90z"/>
+  <path fill="#0d1117" fill-opacity="0.16" d="M356 148l18-8 14 274h-20z"/>
+  <!-- Edge-blue vertical aperture / reading cursor core -->
+  <path fill="url(#ml-core)" d="M244 86l12-14 12 14v328h-24V86z"/>
+  <!-- Grounded architectural plinth bar -->
+  <rect x="108" y="426" width="296" height="10" rx="5" fill="#30363d"/>
+  <rect x="234" y="426" width="44" height="10" rx="5" fill="#4493f8"/>
 </svg>

@@ -1,7 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
   <title id="title">Monolith</title>
-  <desc id="desc">A geometric M formed by monolithic pillars with a blue edge core.</desc>
-  <rect width="512" height="512" rx="112" fill="#f6f8fa"/>
-  <path fill="#24292f" d="M112 128h72l72 92 72-92h72v256h-72V242l-72 92-72-92v142h-72z"/>
-  <rect x="248" y="176" width="16" height="160" rx="8" fill="#0969da"/>
+  <desc id="desc">A carved light-mode monolith stele split by an edge-blue vertical aperture.</desc>
+  <defs>
+    <linearGradient id="ml-l-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f6f8fa"/>
+    </linearGradient>
+    <linearGradient id="ml-l-left" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#24292f"/>
+      <stop offset="100%" stop-color="#1f2328"/>
+    </linearGradient>
+    <linearGradient id="ml-l-right" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#57606a"/>
+      <stop offset="100%" stop-color="#3b434b"/>
+    </linearGradient>
+    <linearGradient id="ml-l-core" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#218bff"/>
+      <stop offset="100%" stop-color="#0969da"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#ml-l-bg)"/>
+  <rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="#d0d7de" stroke-width="3"/>
+  <!-- Carved left monolith face -->
+  <path fill="url(#ml-l-left)" d="M138 140L234 90v324H124l14-274z"/>
+  <!-- Shaded right monolith face -->
+  <path fill="url(#ml-l-right)" d="M278 90l96 50 14 274H278V90z"/>
+  <!-- Edge-blue vertical aperture / reading cursor core -->
+  <path fill="url(#ml-l-core)" d="M244 86l12-14 12 14v328h-24V86z"/>
+  <!-- Grounded architectural plinth bar -->
+  <rect x="108" y="426" width="296" height="10" rx="5" fill="#d0d7de"/>
+  <rect x="234" y="426" width="44" height="10" rx="5" fill="#0969da"/>
 </svg>
