@@ -1,0 +1,54 @@
+name: ✨ 功能建议 (Feature Request)
+description: 提出新功能构想、体验优化或架构改进建议
+title: "[Feature] "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出改进想法！Monolith 坚持 **内容优先 · 边缘原生 · 控制台全站管控** 的设计哲学；
+        请注意数据库层面以 **Cloudflare D1** 为一等公民，Turso / PostgreSQL 仅保持 schema 与接口维护同步。
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: 建议类别
+      options:
+        - 写作与内容管理
+        - 阅读体验 / 主题与无障碍
+        - 控制台与配置项
+        - SEO / GEO / RSS / MCP
+        - 性能与安全增强
+        - 部署与开发者体验
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与痛点
+      description: 这项改进试图解决什么问题？当前流程有哪些不便？
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望方案
+      description: 清晰描述你希望实现的功能或交互方式。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 替代方案与参考
+      description: 是否考虑过其他实现方案？如有同类产品参考或原型截图也欢迎附上。
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: 协作意愿（可选）
+      options:
+        - label: 我愿意在方案确认后提交 Pull Request 协助实现（基于 GNU GPL-3.0 协议）
+          required: false

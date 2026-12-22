@@ -28,6 +28,7 @@ describe("check-push-boundaries", () => {
     ];
 
     expect(evaluateTrackedPaths(validPaths)).toEqual([]);
+    expect(ALLOWED_ROOT_FILES.has("CODE_OF_CONDUCT.md")).toBe(true);
     expect(ALLOWED_TOP_LEVEL_DIRS.has("client")).toBe(true);
     expect(ALLOWED_TOP_LEVEL_DIRS.has("server")).toBe(true);
   });

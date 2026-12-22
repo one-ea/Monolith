@@ -21,6 +21,7 @@ export const ALLOWED_ROOT_FILES = new Set([
   ".nvmrc",
   ".release-please-manifest.json",
   "CHANGELOG.md",
+  "CODE_OF_CONDUCT.md",
   "CONTRIBUTING.md",
   "LICENSE",
   "PRIVACY.md",

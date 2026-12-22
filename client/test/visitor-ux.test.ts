@@ -125,8 +125,9 @@ describe("visitor UX & privacy regressions", () => {
 
   it("keeps visitor-facing UX invariants in source files", () => {
     const privacySrc = readClientSource("pages/privacy.tsx");
-    expect(privacySrc).toContain("最后更新：2026-04-19 · Last updated: 2026-04-19");
+    expect(privacySrc).toContain("最后更新：2026-12-22 · Last updated: 2026-12-22");
     expect(privacySrc).not.toContain("2025-04-19");
+    expect(privacySrc).not.toContain("2026-04-19");
     expect(privacySrc).toContain("重置 Cookie 偏好");
     expect(privacySrc).toContain('className="table-wrapper"');
 

@@ -38,7 +38,7 @@ export function PrivacyPage() {
       />
       <h1 className="text-[28px] font-semibold tracking-[-0.02em]">隐私政策</h1>
       <p className="text-[13px] text-muted-foreground mt-[4px] mb-[24px]">
-        最后更新：2026-04-19 · Last updated: 2026-04-19
+        最后更新：2026-12-22 · Last updated: 2026-12-22
       </p>
       <div className="prose-monolith space-y-[24px]">
         <section>
@@ -102,7 +102,7 @@ export function PrivacyPage() {
                 <tr className="border-b border-border/10">
                   <td className="py-[8px] pr-[12px]">认证 Token</td>
                   <td className="py-[8px] pr-[12px]">管理员登录</td>
-                  <td className="py-[8px]">7 天</td>
+                  <td className="py-[8px]">1 / 7 / 30 天（默认 7 天）</td>
                 </tr>
                 <tr>
                   <td className="py-[8px] pr-[12px]">_gdpr_consent</td>
@@ -146,7 +146,7 @@ export function PrivacyPage() {
           <h2>数据存储与处理</h2>
           <ul>
             <li>所有数据存储在 Cloudflare 边缘网络（Workers + D1/R2），位于就近的数据中心</li>
-            <li>评论者邮箱仅用于管理员审核通知，不会在评论旁公开显示</li>
+            <li>评论者邮箱仅用于管理员审核通知，不会在评论旁公开显示；评论头像在本地渲染，不请求第三方头像服务</li>
             <li>我们不出售、共享或传输用户数据给第三方</li>
           </ul>
         </section>

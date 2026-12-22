@@ -10,8 +10,8 @@ language: "zh-CN"
 
 # 语气：专业简洁，关注代码质量
 tone_instructions: >
-  请用简洁专业的中文回复，重点关注代码质量、类型安全和性能优化。
-  对于 UI 组件的改动，请注意响应式布局和双主题（暗色/亮色）兼容性。
+  请用简洁专业的中文回复，重点关注代码质量、安全边界、类型安全与边缘性能。
+  对于 UI 组件改动，请核验三套视觉预设（classic/apple/pixel）、暗色/亮色双模式（data-mode）与 375/768/1440px 响应式布局。
 
 # 开启早期测试功能
 early_access: true
@@ -55,7 +55,7 @@ reviews:
   suggested_labels: true
   auto_apply_labels: true
 
-  # 推荐审查者（个人项目暂时关闭）
+  # 推荐审查者（个人项目关闭）
   suggested_reviewers: false
   auto_assign_reviewers: false
 
@@ -84,15 +84,23 @@ reviews:
     - label: "backend"
       instructions: "当 PR 包含 server/ 目录下的文件变更时应用此标签"
     - label: "docs"
-      instructions: "当 PR 仅包含 README.md、Wiki 或 .md 文件变更时应用此标签"
+      instructions: "当 PR 仅包含 README.md、GOVERNANCE/政策文档、docs/ 或 .md 文件变更时应用此标签"
     - label: "styles"
       instructions: "当 PR 主要修改 CSS/样式文件（如 globals.css）或 UI 组件外观时应用此标签"
+    - label: "theme"
+      instructions: "当 PR 修改主题预设（classic/apple/pixel）、明暗模式切换或设计令牌时应用此标签"
     - label: "bug"
       instructions: "当 PR 标题或描述包含 fix/bugfix/修复 关键词时应用此标签"
     - label: "feature"
       instructions: "当 PR 标题或描述包含 feat/feature/新增 关键词时应用此标签"
     - label: "security"
-      instructions: "当 PR 修改认证、鉴权、secret 处理、Turnstile、速率限制或 CORS 相关代码时应用此标签"
+      instructions: "当 PR 修改认证、鉴权、secret 处理、Turnstile、速率限制、净化逻辑或 CORS/SSRF 相关代码时应用此标签"
+    - label: "ci"
+      instructions: "当 PR 修改 .github/workflows/、.github/dependabot.yml 或自动化脚本时应用此标签"
+    - label: "deploy"
+      instructions: "当 PR 修改 server/wrangler.toml 或 scripts/deploy-cloudflare.mjs 等部署配置时应用此标签"
+    - label: "breaking-change"
+      instructions: "当 PR 标题包含 !: 或正文包含 BREAKING CHANGE: 破坏性变更（含许可证大版本切换）时应用此标签"
 
   # ── 文件过滤 ──
   path_filters:
@@ -116,13 +124,16 @@ reviews:
     - "!GEMINI.md"
     - "!pnpm-lock.yaml"
     - "!yarn.lock"
-    # 排除临时脚本与测试输出（AGENTS.md 约定目录）
+    # 排除临时脚本与测试输出
     - "!tmp/**"
     - "!tmp-pages-state/**"
     - "!tests/output/**"
     - "!eslint-*.sarif"
-    # 排除数据库迁移文件（由 drizzle 工具链生成，schema 一致性走 drizzle-sync-check 流程）
+    # 排除历史 SQL 迁移文件（正式迁移在 server/src/migrations/ 手工维护并配合 reconcile-d1-schema.mjs 对齐）
     - "!server/src/migrations/**"
+    # 排除开源协议标准全文与自动生成日志
+    - "!LICENSE"
+    - "!CHANGELOG.md"
     # 排除二进制资源（审查无意义）
     - "!**/*.png"
     - "!**/*.jpg"
@@ -136,11 +147,11 @@ reviews:
     # 全局规则：适用于所有路径
     - path: "**"
       instructions: >
-        Monolith 是部署在 Cloudflare Workers/Pages 的全栈边缘博客（React 19 + Hono + D1/R2/Turso/PostgreSQL/imgbed）。全局审查红线：
+        Monolith 是部署在 Cloudflare Workers/Pages 的全栈边缘博客（React 19 + Hono 5 + D1/R2/Turso/PostgreSQL/imgbed，GPL-3.0）。全局审查红线：
         1. 密码、token、cookie、私钥、连接串等真实 secret 不得写入代码、配置、迁移、种子或日志输出；发现即标记为严重问题。
         2. 禁止推送黑名单目录或非权威锁文件（.env* 除 .env.example、.dev.vars、.vscode/、.agents/、.claude/、.codex/、pnpm-lock.yaml、yarn.lock、tmp/ 等）。
         3. SQL 必须参数化，禁止 sql.raw() 或字符串拼接查询；口令/Token 比对必须使用恒时比较（secretEquals）。
-        4. Cloudflare Workers 与 Pages Functions 环境不得引入 Node 原生模块。
+        4. Cloudflare Workers 与 Pages Functions 环境不得引入 Node 原生模块，且严禁在模块级 Map/WeakMap 中缓存未完成的 Promise 跨请求复用（会触发 Workers handle_cross_request_promise_resolution 500 故障）。
         5. 行为配置应进 D1 settings 键值（控制台可管理）；Workers env/secret 仅放凭据与基础设施拓扑，新增 env 变量需说明为何不能进控制台设置。
         6. 数据库 schema、查询语义或存储行为变化必须同步 D1/Turso/PostgreSQL 三个适配器以及 R2/S3/imgbed 抽象，单适配器改动需标记提醒。
         7. 独立 IO 应并发处理（Promise.all）；变更涉及 Bug 或安全修复需配套回归测试；提交信息遵循 Conventional Commits。
@@ -148,16 +159,16 @@ reviews:
     - path: "client/src/components/**"
       instructions: >
         这是 React 前端组件目录。审查时请关注：
-        1. 是否同时兼容暗色和亮色主题（检查 CSS 变量和 data-theme）
-        2. 响应式布局是否完整（375px / 768px / 1440px 三档，无横向滚动，触控目标 ≥44px）
-        3. 无障碍访问（aria 标签、键盘导航）
-        4. 组件是否保持单一职责；禁止全局 zoom
+        1. 是否同时兼容暗色/亮色双模式（[data-mode="light"] / [data-mode="dark"]）与三套视觉预设（[data-theme="classic|apple|pixel"]），正文满足 WCAG AA（≥4.5:1）
+        2. 响应式布局是否完整（375px / 768px / 1440px 三档，无横向滚动，移动端触控目标 ≥44px）
+        3. 无障碍访问（aria 标签、键盘导航、focus-visible）
+        4. 组件保持单一职责；禁止全局 zoom；评论头像必须本地渲染（不得引入 DiceBear/Gravatar 等第三方外链）
 
     - path: "client/src/lib/**"
       instructions: >
         前端核心逻辑库（API 客户端、站点设置、主题、注入引擎、SEO 分析）。审查时请重点关注：
-        1. custom-injection.ts 是安全边界：仅允许带 src 的外部脚本（透传 data-*/crossorigin），内联脚本与 style/iframe/form 必须被过滤；外部脚本按片段只能执行一次（SPA 路由切换不得重复执行统计脚本）
-        2. site-theme.ts 与 index.html 内联脚本的主题解析逻辑必须保持一致（cookie 格式 mode|style + 白名单校验）；设置加载完成（ready）前不得用默认主题覆盖内联脚本的初始值
+        1. custom-injection.ts 是安全边界：仅允许带 src 的外部脚本（透传 data-*/crossorigin），内联脚本与 style/iframe/form 必须被过滤；外部脚本按片段只能执行一次（SPA 路由切换不得重复执行统计脚本），且不得落入首屏 localStorage 缓存
+        2. site-theme.ts 与 index.html 内联脚本的主题解析逻辑必须保持一致（cookie 格式 mode|design + 白名单校验 + 读者本地明暗偏好）；设置加载完成（ready）前不得用默认主题覆盖内联脚本初始值
         3. api.ts 的错误处理需透传服务端错误码与消息（如 turnstile_required、429 限速）
         4. effect 依赖数组：涉及 location/settings 的 effect 需检查重复执行的副作用
 
@@ -165,8 +176,8 @@ reviews:
       instructions: >
         页面级组件。审查时请关注：
         1. 数据加载、竞态请求取消和错误处理是否完善
-        2. SEO 相关（页面标题、meta 标签）
-        3. 导航和路由是否正确
+        2. SEO 相关（SeoHead 页面标题、meta 标签与 canonical）
+        3. 导航、路由与宽表格横向滚动容器（table-wrapper）是否完整
         4. admin/ 下的控制台页面修改设置时，注意 PUT /api/admin/settings 是全量合并语义，新增设置键要同步加入 Settings 类型和默认值
 
     - path: "client/src/pages/admin/**"
@@ -180,9 +191,9 @@ reviews:
     - path: "client/src/globals.css"
       instructions: >
         全局样式和 CSS 变量系统。审查时请关注：
-        1. [data-theme="light"] 和默认暗色主题的变量是否配对
-        2. OKLCH 色值的明度/色度是否合理
-        3. 是否有遗漏的选择器未覆盖亮色模式
+        1. [data-mode="light"] 与默认暗色模式（[data-mode="dark"]）以及三套预设 [data-theme="classic|apple|pixel"] 的变量是否配对完整
+        2. OKLCH 色值的明度/色度在浅色与深色背景下均满足 WCAG AA（≥4.5:1）
+        3. 是否有遗漏的选择器未覆盖亮色模式或触发移动端横向溢出
 
     - path: "server/src/index.ts"
       instructions: >
@@ -197,8 +208,8 @@ reviews:
         存储适配器层（数据库 + 对象存储）。审查时请关注：
         1. 接口实现是否完整（IDatabase / IObjectStorage），D1/Turso/PostgreSQL 三方行为一致性
         2. SQL 注入防护（参数化查询）
-        3. settings 表为自由 key-value（saveSettings 逐键 upsert），新增设置键无需迁移，但需确认三个适配器均支持
-        4. 错误处理和边界情况
+        3. 严禁跨请求缓存未完成 Promise（如 schema 初始化应使用已完成标记 WeakSet 而非缓存 Promise）
+        4. settings 表为自由 key-value（saveSettings 逐键 upsert），新增设置键无需迁移，但需确认三个适配器均支持
 
     - path: "server/src/analytics/**"
       instructions: >
@@ -211,14 +222,16 @@ reviews:
       instructions: >
         Workers 部署配置。审查时请关注：
         1. [vars] 只允许非敏感配置；凭据必须走 wrangler secret put，发现疑似 secret 明文即标记严重问题
-        2. 绑定（D1/R2/AE/cron）变更需说明对 Turso/PG 部署路径的影响
+        2. [env.dev] 预览环境绑定（monolith-server-dev / monolith-db-dev / monolith-assets-dev）必须与顶层生产资源严格隔离，防止误写生产数据
+        3. 绑定（D1/R2/AE/cron）变更需说明对 Turso/PG 部署路径的影响
 
     - path: "scripts/**"
       instructions: >
-        部署与运维脚本（deploy-cloudflare.mjs、reconcile-d1-schema.mjs 等）。审查时请关注：
-        1. secret 只通过 stdin/环境注入，不得出现在命令行参数、日志或错误输出
-        2. 部署链路顺序：远程 D1 migrations → schema reconcile → Workers secret/deploy → Pages API_BASE → build → Pages deploy，不得跳过迁移直接部署
-        3. 与 release-please 流程的边界（不手动 npm version / git tag / gh release）
+        部署与运维脚本（deploy-cloudflare.mjs、reconcile-d1-schema.mjs、check-push-boundaries.mjs 等）。审查时请关注：
+        1. secret 只通过 stdin/环境注入，不得出现在命令行参数、日志或错误输出；保持 --keep-secrets 不覆盖生产密钥能力
+        2. 双环境隔离（--env dev / --branch dev 仅操作 dev 资源，生产部署显式传 --env= 避免多环境歧义）
+        3. 部署链路顺序：远程 D1 migrations → schema reconcile → Workers deploy → Pages API_BASE → build → Pages deploy
+        4. 与 release-please 流程的边界（不手动 npm version / git tag / gh release）
 
     - path: "client/functions/**"
       instructions: >
@@ -226,7 +239,7 @@ reviews:
         1. 代理目标 URL 构建、origin 校验与请求头传递/清理；禁止透传敏感内部头或绕过 CORS 白名单
         2. 安全响应头一致性：/api/* 强制 X-Frame-Options: DENY，仅 /cdn/* 豁免以支持 PDF iframe 嵌入
         3. 爬虫预渲染（_markdown.ts / _prerender.ts）必须拦截 javascript:/data: 与控制字符绕过，并正确设置 Vary: User-Agent
-        4. sitemap.xml / robots.txt / rss.xml 必须保留公开 Pages origin，不得泄漏 workers.dev 源站地址
+        4. sitemap.xml / robots.txt / rss.xml / llms.txt 必须保留公开 Pages origin，不得泄漏 workers.dev 源站地址
         5. 改动必须通过独立类型检查 npx tsc -p client/functions --noEmit
 
     - path: "packages/seo-core/**"
@@ -239,9 +252,9 @@ reviews:
     - path: ".github/workflows/**"
       instructions: >
         GitHub Actions 工作流配置。审查时请关注：
-        1. 每个 workflow 必须声明最小 permissions（默认 contents: read）
+        1. 每个 workflow 必须声明最小 permissions（默认 contents: read），actions/checkout 优先设置 persist-credentials: false
         2. 第三方 Action 优先 pin 到完整 commit SHA；Node 版本与 .nvmrc（22）一致
-        3. 严禁在步骤日志或输出中打印任何 secret 或 token
+        3. 禁止在 shell run: 中直接内联不可信 ${{ ... }} 表达式（应通过 env: 传参），严禁打印任何 secret 或 token
 
   # ── 自动审查 ──
   auto_review:
@@ -249,7 +262,7 @@ reviews:
     auto_incremental_review: true
     auto_pause_after_reviewed_commits: 5
     drafts: false
-    # 忽略 bot 的 PR
+    # 忽略草稿 / 暂勿合并 PR
     ignore_title_keywords:
       - "WIP"
       - "DO NOT MERGE"
@@ -275,8 +288,8 @@ reviews:
       mode: "warning"
       requirements: >
         PR 标题应遵循 Conventional Commits 格式：
-        type(scope): description
-        类型包括：feat, fix, docs, style, refactor, perf, test, chore
+        type(scope): description 或破坏性变更 type(scope)!: description
+        允许类型：feat, fix, docs, style, refactor, perf, test, deps, build, ci, chore
     description:
       mode: "warning"
     docstrings:
@@ -284,7 +297,7 @@ reviews:
 
   # ── 工具配置 ──
   tools:
-    # Lint：仓库以 ESLint 为唯一权威（npm run lint），biome 会产生重复/冲突规则，关闭
+    # Lint：仓库以 ESLint 为唯一权威（npm run lint），关闭 biome 避免规则冲突
     biome:
       enabled: false
     eslint:

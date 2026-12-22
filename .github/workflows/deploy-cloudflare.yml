@@ -19,6 +19,8 @@ on:
     paths-ignore:
       - "**/*.md"
       - ".github/ISSUE_TEMPLATE/**"
+      - ".github/dependabot.yml"
+      - ".coderabbit.yaml"
       - "LICENSE"
   workflow_dispatch:
     inputs:
