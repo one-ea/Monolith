@@ -38,7 +38,7 @@ export function PrivacyPage() {
       />
       <h1 className="text-[28px] font-semibold tracking-[-0.02em]">隐私政策</h1>
       <p className="text-[13px] text-muted-foreground mt-[4px] mb-[24px]">
-        最后更新：2026-04-19 · Last updated: 2026-04-19
+        最后更新：2026-12-22 · Last updated: 2026-12-22
       </p>
       <div className="prose-monolith space-y-[24px]">
         <section>
@@ -94,20 +94,53 @@ export function PrivacyPage() {
               <thead>
                 <tr className="border-b border-border/20">
                   <th className="text-left py-[8px] pr-[12px]">标识项</th>
+                  <th className="text-left py-[8px] pr-[12px]">位置</th>
                   <th className="text-left py-[8px] pr-[12px]">用途</th>
                   <th className="text-left py-[8px]">持续时间</th>
                 </tr>
               </thead>
               <tbody>
                 <tr className="border-b border-border/10">
-                  <td className="py-[8px] pr-[12px]">认证 Token</td>
-                  <td className="py-[8px] pr-[12px]">管理员登录</td>
-                  <td className="py-[8px]">7 天</td>
+                  <td className="py-[8px] pr-[12px]"><code>monolith_site_theme</code></td>
+                  <td className="py-[8px] pr-[12px]">Cookie</td>
+                  <td className="py-[8px] pr-[12px]">首屏主题防闪烁</td>
+                  <td className="py-[8px]">1 年</td>
+                </tr>
+                <tr className="border-b border-border/10">
+                  <td className="py-[8px] pr-[12px]"><code>monolith_unlock</code></td>
+                  <td className="py-[8px] pr-[12px]">HttpOnly Cookie</td>
+                  <td className="py-[8px] pr-[12px]">加密内容解锁凭证（仅 <code>/api</code>）</td>
+                  <td className="py-[8px]">默认 12 小时（1–168 小时，改密失效）</td>
+                </tr>
+                <tr className="border-b border-border/10">
+                  <td className="py-[8px] pr-[12px]"><code>_gdpr_consent</code></td>
+                  <td className="py-[8px] pr-[12px]">localStorage</td>
+                  <td className="py-[8px] pr-[12px]">记录第三方脚本隐私同意状态</td>
+                  <td className="py-[8px]">1 年</td>
+                </tr>
+                <tr className="border-b border-border/10">
+                  <td className="py-[8px] pr-[12px]"><code>monolith_vid</code></td>
+                  <td className="py-[8px] pr-[12px]">localStorage</td>
+                  <td className="py-[8px] pr-[12px]">内置第一方匿名统计 UV 标识（无 PII）</td>
+                  <td className="py-[8px]">30 天</td>
+                </tr>
+                <tr className="border-b border-border/10">
+                  <td className="py-[8px] pr-[12px]"><code>monolith_reader_theme</code> / <code>monolith_reading_preferences</code> / <code>reactions:*</code></td>
+                  <td className="py-[8px] pr-[12px]">localStorage</td>
+                  <td className="py-[8px] pr-[12px]">本机明暗、石碑排版与表情表态记忆</td>
+                  <td className="py-[8px]">直至清除浏览器数据</td>
+                </tr>
+                <tr className="border-b border-border/10">
+                  <td className="py-[8px] pr-[12px]"><code>monolith_public_settings_v1</code></td>
+                  <td className="py-[8px] pr-[12px]">localStorage</td>
+                  <td className="py-[8px] pr-[12px]">非可执行公开站点配置缓存（不含脚本）</td>
+                  <td className="py-[8px]">随访问刷新</td>
                 </tr>
                 <tr>
-                  <td className="py-[8px] pr-[12px]">_gdpr_consent</td>
-                  <td className="py-[8px] pr-[12px]">本地存储记录隐私同意状态</td>
-                  <td className="py-[8px]">1 年</td>
+                  <td className="py-[8px] pr-[12px]"><code>monolith_token</code></td>
+                  <td className="py-[8px] pr-[12px]">localStorage</td>
+                  <td className="py-[8px] pr-[12px]">管理员控制台 JWT 登录令牌（仅管理员）</td>
+                  <td className="py-[8px]">可选 1 / 7 / 30 天（服务端上限 90 天）</td>
                 </tr>
               </tbody>
             </table>
@@ -115,10 +148,10 @@ export function PrivacyPage() {
         </section>
 
         <section>
-          <h2>第三方脚本同意机制</h2>
+          <h2>第一方统计与第三方脚本同意机制</h2>
           <p>
-            当站点配置了第三方脚本（如 Google Analytics）时，访客将看到 Cookie 同意横幅。
-            在您明确同意之前，第三方脚本<strong>不会</strong>被加载。您可以随时在此撤回或重新选择授权状态。
+            内置第一方匿名统计（<code>monolith_vid</code> 与 <code>/api/track</code>）默认运行，不含跨站 Cookie、原始 IP 或个人身份信息，可由站长在后台关闭。
+            当站点配置了勾选「需要同意」的第三方脚本时，访客将看到底部 Cookie 同意横幅；在您明确同意之前，这些第三方脚本<strong>不会</strong>被加载。您可以随时在此撤回或重新选择授权状态。
           </p>
           <div className="not-prose mt-[16px] flex flex-col gap-[12px] rounded-md border border-border/25 bg-card/15 p-[16px] sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
@@ -146,7 +179,7 @@ export function PrivacyPage() {
           <h2>数据存储与处理</h2>
           <ul>
             <li>所有数据存储在 Cloudflare 边缘网络（Workers + D1/R2），位于就近的数据中心</li>
-            <li>评论者邮箱仅用于管理员审核通知，不会在评论旁公开显示</li>
+            <li>评论者邮箱仅用于管理员审核通知，不会在评论旁公开显示；评论头像在本地渲染，不请求第三方头像服务</li>
             <li>我们不出售、共享或传输用户数据给第三方</li>
           </ul>
         </section>

@@ -1,14 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
-  <title id="title">Monolith — Edge Journal / Code Archive</title>
-  <desc id="desc">Monolith personal technology blog and edge computing archive.</desc>
-  <rect width="1200" height="630" fill="#0d1117"/>
-  <path stroke="#30363d" stroke-width="1" opacity=".55" d="M0 126h1200M0 252h1200M0 378h1200M0 504h1200M120 0v630M240 0v630M360 0v630M480 0v630M600 0v630M720 0v630M840 0v630M960 0v630M1080 0v630"/>
-  <g transform="translate(116 118) scale(.77)">
-    <rect width="512" height="512" rx="112" fill="#161b22"/>
-    <path fill="#f0f6fc" d="M112 128h72l72 92 72-92h72v256h-72V242l-72 92-72-92v142h-72z"/>
-    <rect x="248" y="176" width="16" height="160" rx="8" fill="#4493f8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Monolith — Built for writers. Tuned for the edge.</title>
+  <desc id="desc">Monolith V3 Celestial Editorial Open Graph social share card.</desc>
+  <!-- Outer matte obsidian frame -->
+  <rect width="1200" height="630" fill="#141314"/>
+  <!-- Inner editorial card matching Stitch showcase -->
+  <rect x="44" y="44" width="1112" height="542" rx="10" fill="#1c1b1c" stroke="#47464b" stroke-width="2"/>
+
+  <!-- Top bar: brand mark + wordmark | version metadata -->
+  <g transform="translate(104 96)">
+    <g transform="scale(0.68)">
+      <path d="M16 48V16h8v32h-8Z" fill="#e5e2e2"/>
+      <path d="M28 48V24h8v24h-8Z" fill="#c8c5cd"/>
+      <path d="M40 48V16h8v32h-8Z" fill="#e5e2e2"/>
+      <line x1="12" y1="48" x2="52" y2="48" stroke="#929095" stroke-width="1.5"/>
+    </g>
+    <text x="58" y="30" fill="#e5e2e2" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="2">MONOLITH</text>
+    <text x="992" y="29" text-anchor="end" fill="#929095" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="500" letter-spacing="2">V3 · GPL-3.0</text>
   </g>
-  <text x="570" y="290" fill="#f0f6fc" font-family="Space Grotesk, Work Sans, sans-serif" font-size="88" font-weight="600" letter-spacing="-3">MONOLITH</text>
-  <text x="576" y="350" fill="#8b949e" font-family="Work Sans, Noto Sans SC, sans-serif" font-size="25">代码 · 设计 · 边缘计算</text>
-  <rect x="576" y="386" width="64" height="4" rx="2" fill="#4493f8"/>
+
+  <!-- Primary editorial headline -->
+  <g transform="translate(104 252)">
+    <text x="0" y="0" fill="#e5e2e2" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="78" font-weight="700" letter-spacing="-2.5">Built for writers. Tuned</text>
+    <text x="0" y="88" fill="#e5e2e2" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="78" font-weight="700" letter-spacing="-2.5">for the edge.</text>
+    <text x="2" y="150" fill="#c8c5cd" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="26" font-weight="400">Edge-native personal publishing with Stele reading mode, instant</text>
+    <text x="2" y="186" fill="#c8c5cd" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="26" font-weight="400">Ctrl+K search, and crawler-ready prerendering.</text>
+  </g>
+
+  <!-- Bottom hairline divider & metadata -->
+  <line x1="104" y1="498" x2="1096" y2="498" stroke="#47464b" stroke-width="1.5"/>
+  <text x="104" y="542" fill="#929095" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" letter-spacing="1">monolith-client.pages.dev</text>
+  <text x="1096" y="542" text-anchor="end" fill="#c8c5cd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="500" letter-spacing="2">CLOUDFLARE WORKERS · D1 · R2</text>
 </svg>

@@ -1,11 +1,13 @@
 # Dependabot 依赖版本更新 & 安全告警配置
 # 文档：https://docs.github.com/code-security/dependabot/dependabot-version-updates
+# 所有更新 PR 默认面向 dev 分支，经隔离预览环境与 CI 门禁验证后再合入 main
 
 version: 2
 updates:
-  # 根目录 npm 依赖（concurrently 等）
+  # 根目录 npm 依赖（concurrently、vitest 等）
   - package-ecosystem: "npm"
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: "monthly"
       time: "09:00"
@@ -29,6 +31,7 @@ updates:
   # 前端（client）npm 依赖
   - package-ecosystem: "npm"
     directory: "/client"
+    target-branch: "dev"
     schedule:
       interval: "monthly"
       time: "09:00"
@@ -53,6 +56,7 @@ updates:
   # 后端（server）npm 依赖
   - package-ecosystem: "npm"
     directory: "/server"
+    target-branch: "dev"
     schedule:
       interval: "monthly"
       time: "09:00"
@@ -77,6 +81,7 @@ updates:
   # GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: "monthly"
       time: "09:00"
@@ -84,6 +89,7 @@ updates:
     open-pull-requests-limit: 1
     labels:
       - "dependencies"
+      - "ci"
     commit-message:
       prefix: "chore(ci)"
     groups:

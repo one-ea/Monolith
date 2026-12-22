@@ -1,8 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" fill="none" role="img" aria-labelledby="title desc">
   <title id="title">Monolith</title>
-  <desc id="desc">Monolith geometric M mark and wordmark.</desc>
-  <rect width="256" height="256" rx="56" fill="#0d1117"/>
-  <path fill="#f0f6fc" d="M56 64h36l36 46 36-46h36v128h-36v-71l-36 46-36-46v71H56z"/>
-  <rect x="124" y="88" width="8" height="80" rx="4" fill="#4493f8"/>
-  <text x="304" y="164" fill="#f0f6fc" font-family="Space Grotesk, Work Sans, sans-serif" font-size="100" font-weight="600" letter-spacing="-4">MONOLITH</text>
+  <desc id="desc">Monolith Celestial Editorial architectural mark and wordmark (dark mode).</desc>
+  <!-- Subtle dark framed mark -->
+  <g transform="translate(16 32)">
+    <rect width="176" height="176" rx="10" fill="#141314"/>
+    <rect x="2" y="2" width="172" height="172" rx="8" stroke="#47464b" stroke-width="3"/>
+    <g transform="scale(2.75)">
+      <path d="M16 48V16h8v32h-8Z" fill="#e5e2e2"/>
+      <path d="M28 48V24h8v24h-8Z" fill="#c8c5cd"/>
+      <path d="M40 48V16h8v32h-8Z" fill="#e5e2e2"/>
+      <line x1="12" y1="48" x2="52" y2="48" stroke="#929095" stroke-width="1"/>
+    </g>
+  </g>
+  <!-- Editorial pill & wordmark -->
+  <g transform="translate(232 34)">
+    <rect x="0" y="0" width="154" height="30" rx="15" fill="#1c1b1c" stroke="#47464b" stroke-width="1.5"/>
+    <circle cx="20" cy="15" r="3.5" fill="#e5e2e2"/>
+    <text x="34" y="20" fill="#c8c5cd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="500" letter-spacing="1.5">V3 · GPL-3.0</text>
+    <text x="0" y="114" fill="#e5e2e2" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-2">MONOLITH</text>
+    <text x="2" y="156" fill="#929095" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="25" font-weight="400">Built for writers. Tuned for the edge.</text>
+  </g>
 </svg>

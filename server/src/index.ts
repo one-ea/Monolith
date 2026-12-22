@@ -25,6 +25,7 @@ import {
 } from "./security/password";
 import { secretEquals } from "./security/secret-compare";
 import { authenticateAdminBearer, type AdminJwtPayload } from "./security/admin-auth";
+import { isSafeOutboundHttpsUrl, validateWebdavTarget } from "./security/outbound-url";
 import {
   createUnlockToken,
   getUnlockSecret,
@@ -139,6 +140,29 @@ app.use("*", async (c, next) => {
 });
 
 /* ── Webhook 通知辅助函数 ──────────────────────────── */
+async function fetchWebhookSafely(url: string, body: string): Promise<Response> {
+  if (!isSafeOutboundHttpsUrl(url)) {
+    throw new Error("仅允许 HTTPS 外部 Webhook 地址");
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      redirect: "manual",
+      signal: controller.signal,
+    });
+    if (res.status >= 300 && res.status < 400) {
+      throw new Error("Webhook 目标返回重定向，已拒绝");
+    }
+    return res;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function triggerWebhook(c: any, eventName: string, payload: any) {
   let settings: Record<string, string> = {};
   try { settings = await c.get("db")?.getSettings(); } catch { /* 通知路径容错，失败不阻断业务 */ }
@@ -148,11 +172,15 @@ async function triggerWebhook(c: any, eventName: string, payload: any) {
   if (urls.length === 0) return;
 
   const data = JSON.stringify({ event: eventName, timestamp: new Date().toISOString(), payload });
-  
-  const promises = urls.map((url: string) => 
-    fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: data })
-      .catch(err => console.error("Webhook notification failed for", url, err))
-  );
+
+  const promises = urls.map((url: string) => {
+    if (!isSafeOutboundHttpsUrl(url)) {
+      console.warn("Webhook notification skipped for disallowed URL:", url);
+      return Promise.resolve();
+    }
+    return fetchWebhookSafely(url, data)
+      .catch((err) => console.error("Webhook notification failed for", url, err));
+  });
 
   if (c.executionCtx && c.executionCtx.waitUntil) {
     c.executionCtx.waitUntil(Promise.allSettled(promises));
@@ -528,65 +556,6 @@ async function buildBackupPreview(
     settingsKeys,
     riskLevel,
   };
-}
-
-function normalizeHostname(hostname: string): string {
-  return hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
-}
-
-function isBlockedIpv4(hostname: string): boolean {
-  const parts = hostname.split(".");
-  if (parts.length !== 4) return false;
-  const bytes = parts.map((part) => Number(part));
-  if (bytes.some((byte, index) => !/^\d+$/.test(parts[index]) || !Number.isInteger(byte) || byte < 0 || byte > 255)) {
-    return false;
-  }
-  const [a, b] = bytes;
-  return a === 0
-    || a === 10
-    || a === 127
-    || (a === 100 && b >= 64 && b <= 127)
-    || (a === 169 && b === 254)
-    || (a === 172 && b >= 16 && b <= 31)
-    || (a === 192 && (b === 0 || b === 168))
-    || (a === 198 && (b === 18 || b === 19))
-    || a >= 224;
-}
-
-function isBlockedIpv6(hostname: string): boolean {
-  if (!hostname.includes(":")) return false;
-  const host = hostname.toLowerCase();
-  if (host === "::" || host === "::1" || host === "0:0:0:0:0:0:0:1") return true;
-  if (host.startsWith("fc") || host.startsWith("fd") || /^fe[89ab]/.test(host) || host.startsWith("ff")) return true;
-  if (host.startsWith("::ffff:")) return isBlockedIpv4(host.slice("::ffff:".length));
-  return false;
-}
-
-function isBlockedWebdavHostname(hostname: string): boolean {
-  const host = normalizeHostname(hostname);
-  if (!host || host === "localhost" || host.endsWith(".localhost")) return true;
-  return isBlockedIpv4(host) || isBlockedIpv6(host);
-}
-
-function validateWebdavTarget(url: string): { ok: true; baseUrl: string } | { ok: false; error: string } {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:") {
-      return { ok: false, error: "仅允许 HTTPS 协议的 WebDAV 地址" };
-    }
-    if (parsed.username || parsed.password) {
-      return { ok: false, error: "WebDAV 地址不允许包含用户名或密码" };
-    }
-    if (parsed.search || parsed.hash) {
-      return { ok: false, error: "WebDAV 地址不允许包含查询参数或锚点" };
-    }
-    if (isBlockedWebdavHostname(parsed.hostname)) {
-      return { ok: false, error: "不允许内网地址" };
-    }
-    return { ok: true, baseUrl: `${parsed.origin}${parsed.pathname.replace(/\/$/, "")}` };
-  } catch {
-    return { ok: false, error: "无效的 WebDAV 地址" };
-  }
 }
 
 async function fetchWebdav(url: string, init: RequestInit): Promise<Response> {
@@ -2494,15 +2463,9 @@ function extractExternalImageUrls(content: string): string[] {
   return Array.from(urls);
 }
 
-/** SSRF 防护：仅允许 https:// 开头的外部图片地址 */
+/** SSRF 防护：仅允许 https:// 开头的外部图片地址（复用统一出站 URL 校验） */
 function isSafeImageUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:") return false;
-    return !isBlockedWebdavHostname(parsed.hostname);
-  } catch {
-    return false;
-  }
+  return isSafeOutboundHttpsUrl(url);
 }
 
 async function fetchImageWithLimit(url: string, redirectCount = 0): Promise<{ body: ArrayBuffer; contentType: string }> {
@@ -3177,15 +3140,18 @@ app.post("/api/admin/test-webhook", async (c) => {
   const urls = raw.split(/[\n,]/).map((u) => u.trim()).filter(Boolean);
   if (urls.length === 0) return c.json({ error: "未配置 webhook 目标，请先填写并保存" }, 400);
   const results = await Promise.all(urls.map(async (url) => {
+    if (!isSafeOutboundHttpsUrl(url)) {
+      return { url, status: 0, ok: false, error: "仅允许 HTTPS 外部地址（禁止内网与凭据）" };
+    }
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event: "test", timestamp: new Date().toISOString(), payload: { source: "monolith-console" } }),
-      });
+      const res = await fetchWebhookSafely(
+        url,
+        JSON.stringify({ event: "test", timestamp: new Date().toISOString(), payload: { source: "monolith-console" } }),
+      );
       return { url, status: res.status, ok: res.ok };
-    } catch {
-      return { url, status: 0, ok: false };
+    } catch (err) {
+      const error = err instanceof Error && err.message.includes("重定向") ? err.message : "连接失败";
+      return { url, status: 0, ok: false, error };
     }
   }));
   return c.json({ results });

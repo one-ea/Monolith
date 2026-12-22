@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🛡️ 报告安全漏洞（私密渠道）
+    url: https://github.com/one-ea/Monolith/security/advisories/new
+    about: 请勿在公开 Issue 披露安全漏洞，请通过 GitHub Security Advisories 私密提交。
+  - name: 💬 社区问答与交流（Discussions）
+    url: https://github.com/one-ea/Monolith/discussions
+    about: 部署答疑、配置经验分享与创意讨论请前往 Discussions。
+  - name: 📚 查阅项目 Wiki 与文档
+    url: https://github.com/one-ea/Monolith/wiki
+    about: 快速开始、部署指南、控制台配置与架构说明。
+  - name: ☁️ 访问官方在线演示
+    url: https://monolith-client.pages.dev
+    about: 在线体验当前生产版本并确认问题是否可复现。

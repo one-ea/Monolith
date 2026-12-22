@@ -22,12 +22,12 @@ describe("check-push-boundaries", () => {
       "server/test/search.test.ts",
       "packages/seo-core/src/index.ts",
       "scripts/check-push-boundaries.mjs",
-      "docs/design-system/audit.md",
       ".github/workflows/ci.yml",
       "server/.env.example",
     ];
 
     expect(evaluateTrackedPaths(validPaths)).toEqual([]);
+    expect(ALLOWED_ROOT_FILES.has("CODE_OF_CONDUCT.md")).toBe(true);
     expect(ALLOWED_TOP_LEVEL_DIRS.has("client")).toBe(true);
     expect(ALLOWED_TOP_LEVEL_DIRS.has("server")).toBe(true);
   });
@@ -68,6 +68,7 @@ describe("check-push-boundaries", () => {
       ["CLAUDE.md", "ai-context-file"],
       ["GEMINI.md", "ai-context-file"],
       ["opencode.json", "ai-context-file"],
+      ["skills-lock.json", "ai-context-file"],
       ["scripts/maintain-agent-context.mjs", "ai-context-file"],
       ["scripts/maintain-codex-context.mjs", "ai-context-file"],
       [".vscode/settings.json", "ide-os-clutter"],
@@ -99,9 +100,9 @@ describe("check-push-boundaries", () => {
   });
 
   it("parses NUL-delimited git output including non-ASCII filenames without quoting issues", () => {
-    const rawGitOutput = "docs/说明.md\0client/src/App.tsx\0server/.envrc\0";
+    const rawGitOutput = "client/说明.md\0client/src/App.tsx\0server/.envrc\0";
     const parsed = parseGitNullSeparatedPaths(rawGitOutput);
-    expect(parsed).toEqual(["docs/说明.md", "client/src/App.tsx", "server/.envrc"]);
+    expect(parsed).toEqual(["client/说明.md", "client/src/App.tsx", "server/.envrc"]);
 
     const violations = evaluateTrackedPaths(parsed);
     expect(violations).toEqual([

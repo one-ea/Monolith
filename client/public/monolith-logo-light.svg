@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-labelledby="title desc">
   <title id="title">Monolith</title>
-  <desc id="desc">A geometric M formed by monolithic pillars with a blue edge core.</desc>
-  <rect width="512" height="512" rx="112" fill="#f6f8fa"/>
-  <path fill="#24292f" d="M112 128h72l72 92 72-92h72v256h-72V242l-72 92-72-92v142h-72z"/>
-  <rect x="248" y="176" width="16" height="160" rx="8" fill="#0969da"/>
+  <desc id="desc">Three stepped architectural monolith pillars on a warm alabaster surface.</desc>
+  <rect width="512" height="512" rx="32" fill="#e5e2e2"/>
+  <rect x="4" y="4" width="504" height="504" rx="28" stroke="#47464b" stroke-width="8"/>
+  <path d="M128 384V128h64v256h-64Z" fill="#141314"/>
+  <path d="M224 384V192h64v192h-64Z" fill="#47464c"/>
+  <path d="M320 384V128h64v256h-64Z" fill="#141314"/>
+  <line x1="96" y1="384" x2="416" y2="384" stroke="#47464b" stroke-width="8"/>
 </svg>
