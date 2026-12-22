@@ -329,7 +329,7 @@ export function AdminSettings() {
   const [expandedSnippetId, setExpandedSnippetId] = useState<string | null>(null);
   const [integrationStatus, setIntegrationStatus] = useState<{ resendKeyConfigured: boolean; webhookConfigured: boolean; effectiveSiteOrigin: string } | null>(null);
   const [webhookTesting, setWebhookTesting] = useState(false);
-  const [webhookResults, setWebhookResults] = useState<{ url: string; status: number; ok: boolean }[] | null>(null);
+  const [webhookResults, setWebhookResults] = useState<{ url: string; status: number; ok: boolean; error?: string }[] | null>(null);
 
   useEffect(() => {
     document.title = "站点配置 | Monolith";
@@ -1022,7 +1022,7 @@ export function AdminSettings() {
                           <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{item.url}</span>
                           <span className={`inline-flex shrink-0 items-center gap-[6px] font-mono ${item.ok ? "text-foreground/80" : "text-red-700 dark:text-red-400"}`}>
                             {item.ok ? <Icon name="check-circle" className="h-[13px] w-[13px]" /> : <Icon name="alert-triangle" className="h-[13px] w-[13px]" />}
-                            {item.status > 0 ? `HTTP ${item.status}` : "连接失败"}
+                            {item.status > 0 ? `HTTP ${item.status}` : (item.error || "连接失败")}
                           </span>
                         </div>
                       ))}

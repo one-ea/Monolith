@@ -10,7 +10,7 @@ feat/* / fix/* / chore/* ──▶ PR (squash) ──▶ dev (自动部署预览
 
 - **`main`（生产分支）**：受分支保护约束，**禁止直推**；合入后自动触发 `Cloudflare Deploy` 生产发布与 `release-please` 版本管理。
 - **`dev`（集成分支）**：日常功能、修复、文档和依赖更新 PR 请默认提向 `dev`；合入后自动部署隔离预览站 `dev.monolith-client.pages.dev` 与 `monolith-server-dev` 供实测验收。
-- **合并策略**：全仓统一采用 **Squash Merge** 保持线性提交历史，合并前需满足 CI 全绿与全部审查会话已解决。
+- **合并策略**：全仓统一采用 **Squash Merge** 保持线性提交历史，合并前需满足 CI 全绿与全部审查会话已解决。主仓库应用包（`monolith`、`monolith-client`、`monolith-server`）随 `release-please` 统一发版，`@monolith/seo-core` 当前保持内部独立版本（`2.7.0`）。
 
 ## 提交信息规范
 

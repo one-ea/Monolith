@@ -1,4 +1,7 @@
-# Monolith 双主题 Design System — 现状审计与迁移清单（Phase 1）
+# Monolith 双主题 Design System — 现状审计与迁移清单（Phase 1 · 历史快照）
+
+> [!NOTE]
+> 本文档为 **Phase 1（2026-08 / 2026-09）迁移前审计快照**，仅用于回溯设计演进决策。当前已定稿为 `data-mode="light|dark"`（含前台读者本机明暗切换 `monolith_reader_theme`）与 `data-theme="classic|apple|pixel"`，并以 `client/src/globals.css`、`client/src/lib/theme/theme.ts` 为准。
 
 > 依据 `tmp/Monolith-双主题-Design-System-任务书.md` 执行要求产出：审计现有 UI → 差距 → 可复用资产 → Token 映射 → 分阶段实施清单。
 > 审计范围：`client/src/app.tsx`、`client/src/components/**`、`client/src/pages/**`、`client/src/globals.css`、`client/index.html`、`server/src/index.ts`（设置白名单）。

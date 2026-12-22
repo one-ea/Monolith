@@ -38,8 +38,8 @@
 
 如遇到滥用、骚扰或其他不可接受的行为，请通过以下私密渠道向项目维护团队报告：
 
-- **GitHub Security Advisories（私密报告）**：[提交报告](https://github.com/one-ea/Monolith/security/advisories/new)
-- **项目维护者**：[@one-ea](https://github.com/one-ea)
+- **项目维护者（首选）**：联系 [@one-ea](https://github.com/one-ea) 私下沟通并附事件摘要
+- **备用私密通道**：如需要独立的私密协作线程，可通过 [GitHub Security Advisories](https://github.com/one-ea/Monolith/security/advisories/new) 发起并在标题注明 `[CoC]`（该通道主要面向安全漏洞，仅作行为准则报告兜底）
 
 所有投诉都将得到及时、公正的审查与调查。项目维护者有义务对事件报告人的隐私和安全保密。
 

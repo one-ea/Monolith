@@ -6,14 +6,15 @@
 
 ## 数据收集声明
 
-Monolith 博客在您访问时可能自动收集以下非个人身份信息：
+Monolith 博客在您访问时可能自动收集以下非个人身份信息（用于内置第一方访问统计与页面优化）：
 
 | 数据类型 | 来源 | 用途 | 存储方式 |
 |---------|------|------|---------|
-| 访问页面路径 | 请求 URL | 内容统计 | 边缘数据库 |
-| 访客来源国家 | Cloudflare `CF-IPCountry` 头 | 流量分析 | 边缘数据库 |
-| 来源域名 | `Referer` 头 | 流量分析 | 边缘数据库 |
-| 设备类型 | `User-Agent` 解析（仅区分 desktop/mobile/bot） | 响应式优化 | 边缘数据库 |
+| 访问页面路径 | 请求 URL | 内容统计 | Cloudflare Analytics Engine / 边缘数据库 |
+| 访客来源国家 | Cloudflare `CF-IPCountry` 头 | 流量分析 | 边缘分析引擎 |
+| 来源域名 | `Referer` 头 | 流量分析 | 边缘分析引擎 |
+| 屏幕尺寸 / 语言 / 设备类型 | 浏览器环境与 `User-Agent` 解析（仅区分 desktop/mobile/bot） | 响应式优化 | 边缘分析引擎 |
+| 匿名访客标识（`monolith_vid`） | 本地生成的 32-bit FNV-1a 哈希 | UV 去重与停留时长统计 | 浏览器 `localStorage`（30 天） |
 | 评论者昵称 | 用户主动填写 | 公开展示 | 边缘数据库 |
 
 **我们不收集或公开：**
@@ -25,16 +26,23 @@ Monolith 博客在您访问时可能自动收集以下非个人身份信息：
 
 | 标识项 | 存储位置 | 用途 | 持续时间 |
 |--------|----------|------|---------|
-| 管理员认证 Token | Cookie / 会话 | 管理员控制台登录鉴权 | 1 / 7 / 30 天（默认 7 天，控制台可配） |
-| 主题偏好 | Cookie | 首屏渲染防闪烁，记录明暗模式与主题预设 | 1 年 |
-| 内容访问锁凭证 | `HttpOnly` Cookie（`Path=/api`） | 仅在访客解锁加密文章/分类/标签/系列时下发 | 按会话 / 改密即失效 |
-| `_gdpr_consent` | 浏览器 `localStorage` | 记录访客对第三方脚本的隐私同意状态 | 1 年 |
+| `monolith_site_theme` | Cookie | 首屏渲染防闪烁，记录站点明暗模式与主题预设（`mode\|design`） | 1 年 |
+| `monolith_unlock` | `HttpOnly` Cookie（`Path=/api`） | 仅在访客解锁加密文章/分类/标签/系列时下发 | 默认 12 小时（`UNLOCK_TTL_HOURS` 可配 1–168 小时，改密即失效） |
+| `_gdpr_consent` | `localStorage` | 记录访客对需同意的第三方脚本的隐私选择 | 1 年 |
+| `monolith_vid` | `localStorage` | 内置第一方匿名统计 UV 标识（不含 PII） | 30 天 |
+| `monolith_reader_theme` | `localStorage` | 记录读者本机明暗偏好覆盖 | 长期（直至清除） |
+| `monolith_reading_preferences` | `localStorage` | 记录石碑阅读模式排版偏好（纸面/字体/字号/行距/栏宽） | 长期（直至清除） |
+| `reactions:<slug>` | `localStorage` | 记录本机对文章的轻互动表情状态 | 长期（直至清除） |
+| `monolith_public_settings_v1` | `localStorage` | 缓存非可执行公开站点配置以加速首屏（不含注入脚本） | 长期（随刷新更新） |
+| `monolith_token` | `localStorage` | 管理员控制台 JWT 登录令牌（仅管理员登录时写入） | 控制台可选 1 / 7 / 30 天（服务端上限 90 天） |
+| `monolith_draft_<slug>` | `localStorage` | 管理后台编辑器本地草稿暂存（仅管理员编辑时写入） | 保存或发布后清理 |
 
-站点管理员可通过控制台「发现与注入」添加第三方统计或分析脚本（如 Google Analytics / Plausible）。此类外部脚本可能设置额外 Cookie，均严格受下方同意机制约束。
+站点管理员可通过控制台「发现与注入」添加第三方统计或分析脚本（如 Cloudflare Web Analytics / Umami / Plausible）。此类外部脚本可能产生额外请求或 Cookie，均严格受下方同意机制约束。
 
-## 第三方脚本同意机制与偏好撤回
+## 第一方统计与第三方脚本同意机制
 
-当站点配置了需要同意的第三方脚本时，访客将看到页面底部的 Cookie 同意横幅。**在您明确点击同意之前，第三方脚本不会被加载。**
+- **内置第一方匿名统计**：本站默认启用轻量的第一方访问统计（`POST /api/track` 与本地 `monolith_vid`），不写入跨站跟踪 Cookie，也不采集原始 IP 或个人身份信息；管理员可在控制台「访客统计」中随时关闭。
+- **第三方脚本同意门控**：当站点配置了勾选「需要同意」且包含外部资源的第三方片段时，在您通过底部 Cookie 同意横幅**明确点击接受之前，第三方脚本不会被加载**。
 
 您可以随时访问本站 `/privacy` 页面查看当前授权状态，并点击 **「重置 Cookie 偏好」** 立即清除 `_gdpr_consent` 记录、撤回或重新选择授权。
 
@@ -61,14 +69,15 @@ Monolith 博客在您访问时可能自动收集以下非个人身份信息：
 
 ## Data Collection Notice
 
-Monolith blog may automatically collect the following non-personally identifiable information when you visit:
+Monolith blog may automatically collect the following non-personally identifiable information when you visit (for built-in first-party analytics and responsive optimization):
 
 | Data Type | Source | Purpose | Storage |
 |-----------|--------|---------|---------|
-| Page path visited | Request URL | Content analytics | Edge database |
-| Visitor country | Cloudflare `CF-IPCountry` header | Traffic analysis | Edge database |
-| Referrer domain | `Referer` header | Traffic analysis | Edge database |
-| Device type | `User-Agent` parsing (desktop/mobile/bot only) | Responsive optimization | Edge database |
+| Page path visited | Request URL | Content analytics | Cloudflare Analytics Engine / edge database |
+| Visitor country | Cloudflare `CF-IPCountry` header | Traffic analysis | Edge analytics |
+| Referrer domain | `Referer` header | Traffic analysis | Edge analytics |
+| Screen size / language / device type | Browser environment & `User-Agent` parsing (desktop/mobile/bot only) | Responsive optimization | Edge analytics |
+| Anonymous visitor ID (`monolith_vid`) | Locally generated 32-bit FNV-1a hash | UV deduplication & dwell time | Browser `localStorage` (30 days) |
 | Commenter nickname | User-provided | Public display | Edge database |
 
 **What we do not collect or expose:**
@@ -80,16 +89,23 @@ Monolith blog may automatically collect the following non-personally identifiabl
 
 | Item | Storage | Purpose | Duration |
 |------|---------|---------|----------|
-| Admin Auth Token | Cookie / Session | Admin console authentication | 1 / 7 / 30 days (default 7 days, admin-configurable) |
-| Theme Preference | Cookie | Prevents flash of wrong theme/mode on initial load | 1 year |
-| Content Unlock Token | `HttpOnly` Cookie (`Path=/api`) | Issued only when unlocking password-protected content | Session / invalidated on password change |
-| `_gdpr_consent` | Browser `localStorage` | Stores visitor consent state for third-party scripts | 1 year |
+| `monolith_site_theme` | Cookie | Prevents theme/mode flash on initial paint (`mode\|design`) | 1 year |
+| `monolith_unlock` | `HttpOnly` Cookie (`Path=/api`) | Issued only when unlocking password-protected content | Default 12 hours (`UNLOCK_TTL_HOURS`: 1–168h; invalidated on password change) |
+| `_gdpr_consent` | `localStorage` | Stores visitor consent state for consent-gated third-party scripts | 1 year |
+| `monolith_vid` | `localStorage` | Built-in first-party anonymous analytics ID (no PII) | 30 days |
+| `monolith_reader_theme` | `localStorage` | Reader's local light/dark mode override | Persistent until cleared |
+| `monolith_reading_preferences` | `localStorage` | Stele reading mode typography preferences | Persistent until cleared |
+| `reactions:<slug>` | `localStorage` | Remembers locally clicked post reactions | Persistent until cleared |
+| `monolith_public_settings_v1` | `localStorage` | Caches non-executable public site settings for faster startup (excludes injection scripts) | Persistent (refreshed on visit) |
+| `monolith_token` | `localStorage` | Admin console JWT token (admin login only) | 1 / 7 / 30 days in console (server cap: 90 days) |
+| `monolith_draft_<slug>` | `localStorage` | Admin editor local draft autosave (admin only) | Cleared on save/publish |
 
-Site administrators may configure external analytics scripts via "Discovery & Injection" settings. Such scripts may set additional cookies and are strictly gated by the consent mechanism below.
+Site administrators may configure external analytics scripts via "Discovery & Injection" settings. Such scripts may trigger additional requests or set cookies and are strictly gated by the consent mechanism below.
 
-## Third-Party Script Consent & Withdrawal
+## First-Party Analytics vs. Third-Party Script Consent
 
-When consent-gated third-party scripts are configured, visitors are presented with a cookie consent banner. **Third-party scripts are not loaded until you explicitly consent.**
+- **First-party anonymous analytics**: Lightweight first-party telemetry (`POST /api/track` with local `monolith_vid`) runs by default without cross-site cookies, raw IPs, or PII; site operators can disable it anytime in the console.
+- **Consent-gated third-party scripts**: When external snippets marked as requiring consent are configured, **they are not loaded until you explicitly accept** in the bottom cookie consent banner.
 
 You may visit the `/privacy` page at any time to view your current status and click **"Reset Cookie Preferences"** (`重置 Cookie 偏好`) to immediately clear `_gdpr_consent` and withdraw or re-select your preference.
 

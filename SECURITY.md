@@ -47,21 +47,21 @@ Monolith 采用边缘滚动发布模式，仅对当前稳定版本（`main` 分�
 
 ### 认证、授权与会话
 - 后台密码、访问锁与 `MCP_API_TOKEN` 统一采用恒时比较（`secretEquals`，SHA-256 + UTF-16 码元编码），防时序侧信道与未代理对（lone surrogate）碰撞
-- 管理员会话使用 JWT 签名认证，有效期可在控制台配置（1 / 7 / 30 天，默认 7 天），密钥经 Cloudflare `wrangler secret` 注入
-- 登录入口 `AdminGate` 与公开提交表单支持 Cloudflare Turnstile 人机验证；后台登录内置边缘速率限制（5 次 / 15 分钟 / IP，支持控制台调整）
-- 内容访问锁（文章 / 标签 / 分类 / 系列）采用服务端 PBKDF2 验密与同源 `HttpOnly` Cookie（`Path=/api`），改密后历史凭证自动失效
-- 前台导航不暴露 `/admin` 入口；所有 `/api/admin/*` 与 `*-status` 探测接口均受 JWT 中间件保护，仅返回布尔状态与非敏感生效标识，绝不回显真实密钥
+- 管理员会话使用 HS256 JWT 签名认证（前端存于 `localStorage` 的 `monolith_token`），控制台可选 1 / 7 / 30 天（服务端限幅 1–90 天，默认 7 天），密钥经 Cloudflare `wrangler secret` 注入
+- 登录入口 `/api/auth/login`（含 `AdminGate`）支持 Cloudflare Turnstile 人机验证；后台登录内置边缘速率限制（默认 5 次 / 15 分钟 / IP，支持控制台调整）
+- 内容访问锁（文章 / 标签 / 分类 / 系列）采用服务端 PBKDF2 验密与域分离 HMAC `HttpOnly` Cookie（`monolith_unlock`，`Path=/api`，默认 12 小时，`UNLOCK_TTL_HOURS` 可配 1–168 小时），改密后历史凭证自动失效
+- 前台导航不暴露 `/admin` 入口；所有 `/api/admin/*` 与 `*-status` 探测接口均受 JWT / `MCP_API_TOKEN` 中间件保护，仅返回布尔状态与非敏感生效标识，绝不回显真实密钥
 
 ### 输入净化与输出边界
 - 前台富文本与评论内容经 DOMPurify 净化；Pages Functions 爬虫预渲染（`client/functions/_markdown.ts`）与 `@monolith/seo-core` 使用无 DOM 严格白名单，拦截 `javascript:` / `data:` 协议及控制字符绕过
 - 自定义代码注入（`custom-injection.ts`）仅允许带 `src` 的外部脚本（白名单透传 `data-*` / `crossorigin`），过滤内联 `<script>`、`<style>`、`<iframe>`、`<form>`，且 `custom_header` / `custom_footer` / `custom_snippets` 严禁写入 `localStorage` 首屏缓存
 - 公开评论 API 剥离 `authorEmail` 等隐私字段；前台评论头像在本地基于昵称首字渲染，不向 DiceBear / Gravatar 等第三方头像服务发起任何外部请求
-- 公开写入接口（评论 / 友链 / 留言）具备 Honeypot 蜜罐、时间戳校验、速率限制与可选 Turnstile 防护
+- 公开写入接口（评论 / 友链 / 留言）具备 Honeypot 蜜罐（`_hp`）与可配速率限制（暂未对公开提交表单接入 Turnstile 或表单时间戳校验）
 
 ### 网络、边缘与运行时隔离
-- 全站下发 `Strict-Transport-Security`、`X-Content-Type-Options: nosniff`、`Referrer-Policy`、`Permissions-Policy` 安全响应头；`/api/*` 强制 `X-Frame-Options: DENY`，仅 `/cdn/*` 公开媒体豁免以支持 PDF iframe 嵌入预览
-- CORS 动态反射白名单 Origin（Cloudflare Workers 与 Pages Functions 双侧保持一致），禁止凭据接口返回 `*`
-- 服务端出站请求（外链抓取、图床转存、Webhook）强制 HTTPS-only 并拦截 RFC1918 私网、loopback、link-local、IPv6 内网及云元数据网段
+- Workers API 响应全量下发 `Strict-Transport-Security`、`X-Content-Type-Options: nosniff`、`Referrer-Policy`、`Permissions-Policy` 安全响应头（`/api/*` 强制 `X-Frame-Options: DENY`，仅 `/cdn/*` 公开媒体豁免以支持 PDF iframe 嵌入预览）；Pages HTML 在 `_middleware.ts` 补发 `HSTS`，静态资源在 `_headers` 设置 `nosniff`（全站 `Content-Security-Policy` 尚未启用，规划中）
+- CORS 在 Workers 与 Pages Functions 双侧按请求动态反射 `Origin`（无固定 Origin 白名单；管理鉴权依赖 `Authorization: Bearer` 令牌而非 Cookie，解锁 Cookie 仅限 `Path=/api` + `SameSite=Lax`）
+- 服务端出站请求（WebDAV 备份、外链图片转存、Webhook 通知及测试接口）统一通过 `server/src/security/outbound-url.ts` 强制 HTTPS-only、禁止 URL 内嵌凭据、禁止重定向并拦截 RFC1918 私网、loopback、link-local、IPv6 内网及云元数据网段
 - Cloudflare Workers 运行时零 Node 原生模块，并禁止跨请求缓存未完成 `Promise`（防止跨请求 I/O 隔离异常）；生产构建强制 `sourcemap: false`
 
 ### 存储、密钥与部署安全
@@ -71,7 +71,7 @@ Monolith 采用边缘滚动发布模式，仅对当前稳定版本（`main` 分�
 - GitHub Actions `Cloudflare Deploy` 实现 `dev`（预览）与 `main`（生产）资源完全隔离，默认不覆盖已配置的业务 Secrets，并在发布后执行自动健康探测
 
 ### 隐私与合规
-- Cookie 同意横幅按片段门控第三方脚本加载；访客可随时在 `/privacy` 页面查看当前状态并点击「重置 Cookie 偏好」即时撤回授权
+- 内置第一方匿名统计（`monolith_vid` + `/api/track`）默认运行且不采集原始 IP 或跨站 Cookie；Cookie 同意横幅按片段门控勾选需同意的第三方外部脚本，访客可随时在 `/privacy` 查看状态并点击「重置 Cookie 偏好」撤回授权
 - 同步维护站点 `/privacy` 页面与仓库根目录 [`PRIVACY.md`](./PRIVACY.md)，管理后台内置 GDPR 数据导出与删除面板
 - `/api/health` 公开健康接口不暴露底层数据库或对象存储服务商信息
 

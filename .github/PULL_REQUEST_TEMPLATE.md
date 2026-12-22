@@ -47,4 +47,4 @@
 
 ### 开源协议确认
 
-提交本 Pull Request 即表示您同意您的贡献在 [GNU General Public License v3.0](./LICENSE) 下向 Monolith 项目授权发布，并遵守 [行为准则](./CODE_OF_CONDUCT.md)。
+提交本 Pull Request 即表示您同意您的贡献在 [GNU General Public License v3.0](https://github.com/one-ea/Monolith/blob/main/LICENSE) 下向 Monolith 项目授权发布，并遵守 [行为准则](https://github.com/one-ea/Monolith/blob/main/CODE_OF_CONDUCT.md)。
