@@ -271,30 +271,30 @@ export function ReadingControls({
         </div>
       )}
 
-      {/* 悬浮控制胶囊：实时进度 + 排版设置 + 退出 */}
-      <div className="flex flex-col items-center gap-[8px] rounded-full border border-border/35 bg-card/80 p-[6px] shadow-lg backdrop-blur-xl transition-all hover:border-border/55 hover:bg-card/95 hover:shadow-xl">
+      {/* 悬浮控制胶囊：移动端横向紧凑贴底避免压住正文，桌面端纵向胶囊 */}
+      <div className="flex flex-row items-center gap-[6px] rounded-full border border-border/35 bg-card/88 p-[4px] shadow-lg backdrop-blur-xl transition-all hover:border-border/55 hover:bg-card/95 hover:shadow-xl sm:flex-col sm:gap-[8px] sm:p-[6px]">
         <span
-          className="flex h-[24px] items-center justify-center px-[4px] font-mono text-[10px] font-semibold tabular-nums text-muted-foreground"
+          className="flex h-[28px] items-center justify-center px-[8px] font-mono text-[10px] font-semibold tabular-nums text-muted-foreground sm:h-[24px] sm:px-[4px]"
           title={`当前阅读进度 ${pct}%`}
         >
           {pct}%
         </span>
-        <div className="h-[1px] w-[20px] bg-border/40" />
+        <div className="h-[18px] w-[1px] bg-border/40 sm:h-[1px] sm:w-[20px]" />
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
-          className={`flex h-[40px] w-[40px] items-center justify-center rounded-full transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${isOpen ? "bg-foreground text-background" : "bg-transparent text-foreground hover:bg-accent/45"}`}
+          className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[40px] sm:w-[40px] ${isOpen ? "bg-foreground text-background" : "bg-transparent text-foreground hover:bg-accent/45"}`}
           title="石碑排版设置"
           aria-label="打开石碑排版设置"
           aria-expanded={isOpen}
         >
           <Icon name="settings" className={`h-[18px] w-[18px] ${isOpen ? "rotate-90 transition-transform duration-300" : ""}`} />
         </button>
-        <div className="h-[1px] w-[20px] bg-border/40" />
+        <div className="h-[18px] w-[1px] bg-border/40 sm:h-[1px] sm:w-[20px]" />
         <button
           type="button"
           onClick={onClose}
-          className="group flex h-[40px] w-[40px] items-center justify-center rounded-full bg-transparent text-muted-foreground transition-all hover:bg-red-500/12 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-red-300"
+          className="group flex h-[44px] w-[44px] items-center justify-center rounded-full bg-transparent text-muted-foreground transition-all hover:bg-red-500/12 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[40px] sm:w-[40px] dark:hover:text-red-300"
           title="退出石碑阅读模式 (ESC / R)"
           aria-label="退出石碑阅读模式"
         >

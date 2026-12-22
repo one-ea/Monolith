@@ -11,7 +11,8 @@ const migrationsDir = resolve(serverRoot, "src", "migrations");
 function parseArgs(argv) {
   const options = {
     mode: "local",
-    database: "monolith-db",
+    database: "",
+    env: "",
     dryRun: false,
   };
 
@@ -30,9 +31,23 @@ function parseArgs(argv) {
       i += 1;
       continue;
     }
+    if (arg === "--env") {
+      options.env = argv[i + 1] || "";
+      i += 1;
+      continue;
+    }
     if (arg === "--dry-run") {
       options.dryRun = true;
     }
+  }
+
+  if (options.env && !/^[A-Za-z0-9_-]+$/.test(options.env)) {
+    console.error(`\n[error] 无效的 --env 参数：${options.env}`);
+    process.exit(1);
+  }
+
+  if (!options.database) {
+    options.database = options.env === "dev" ? "monolith-db-dev" : "monolith-db";
   }
 
   return options;
@@ -47,6 +62,7 @@ function execute(sql, { json = true } = {}) {
     "execute",
     options.database,
     scope,
+    ...(options.env ? ["--env", options.env] : []),
     "--yes",
     ...(json ? ["--json"] : []),
     "--command",

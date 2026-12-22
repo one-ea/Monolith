@@ -60,18 +60,15 @@ export function createImgbedAdapter(env: Record<string, unknown>): ImgbedAdapter
   });
 }
 
-const verifiedD1Baselines = new WeakMap<D1Database, Promise<void>>();
+// 只缓存已通过基线校验的 D1 binding 引用，绝不跨请求缓存 Promise：
+// Cloudflare Workers 的 handle_cross_request_promise_resolution 禁止不同请求
+// await 另一请求创建的 I/O Promise，否则原请求结束后会抛出 500。
+const verifiedD1Baselines = new WeakSet<D1Database>();
 
 async function ensureD1BaselineCached(d1: D1Database, adapter: D1Adapter): Promise<void> {
-  let check = verifiedD1Baselines.get(d1);
-  if (!check) {
-    check = adapter.ensureSchemaBaseline().catch((err) => {
-      verifiedD1Baselines.delete(d1);
-      throw err;
-    });
-    verifiedD1Baselines.set(d1, check);
-  }
-  await check;
+  if (verifiedD1Baselines.has(d1)) return;
+  await adapter.ensureSchemaBaseline();
+  verifiedD1Baselines.add(d1);
 }
 
 /**

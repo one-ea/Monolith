@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { LoadErrorNotice, StatusBanner } from "@/components/status-notice";
+import { LoadErrorNotice, REQUIRED_MARK_CLASS, StatusBanner } from "@/components/status-notice";
 import { SeoHead } from "@/components/seo-head";
 import { applyFriendLink, fetchFriends, type FriendLink } from "@/lib/api";
 
@@ -161,20 +161,96 @@ export function FriendsPage() {
 
         <aside className="h-fit rounded-md border border-border/25 bg-card/10 p-[16px]">
           <h2 className="mb-[12px] text-[14px] font-medium text-foreground">申请友链</h2>
-          <form className="space-y-[10px]" onSubmit={submit}>
-            <input value={form.name} onChange={(e) => updateField("name", e.target.value)} className={inputClass} placeholder="站点名称" />
-            <input value={form.url} onChange={(e) => updateField("url", e.target.value)} className={inputClass} placeholder="https://example.com" />
-            <textarea
-              value={form.description}
-              onChange={(e) => updateField("description", e.target.value)}
-              rows={4}
-              className="w-full resize-y rounded-md border border-border/25 bg-background/35 px-[12px] py-[10px] text-[13px] leading-[1.7] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25"
-              placeholder="一句话介绍你的站点"
-            />
-            <input value={form.avatarUrl} onChange={(e) => updateField("avatarUrl", e.target.value)} className={inputClass} placeholder="头像 URL，可选" />
+          <form className="space-y-[12px]" onSubmit={submit}>
+            <div>
+              <label htmlFor="friend-name" className="mb-[4px] block text-[12px] font-medium text-muted-foreground">
+                站点名称 <span className={REQUIRED_MARK_CLASS}>*</span>
+              </label>
+              <input
+                id="friend-name"
+                type="text"
+                required
+                maxLength={60}
+                value={form.name}
+                onChange={(e) => updateField("name", e.target.value)}
+                className={inputClass}
+                placeholder="例如：Monolith"
+              />
+            </div>
+            <div>
+              <label htmlFor="friend-url" className="mb-[4px] block text-[12px] font-medium text-muted-foreground">
+                站点网址 <span className={REQUIRED_MARK_CLASS}>*</span>
+              </label>
+              <input
+                id="friend-url"
+                type="url"
+                required
+                maxLength={300}
+                value={form.url}
+                onChange={(e) => updateField("url", e.target.value)}
+                className={inputClass}
+                placeholder="https://example.com"
+              />
+            </div>
+            <div>
+              <label htmlFor="friend-description" className="mb-[4px] block text-[12px] font-medium text-muted-foreground">
+                站点简介 <span className={REQUIRED_MARK_CLASS}>*</span>
+              </label>
+              <textarea
+                id="friend-description"
+                required
+                maxLength={300}
+                value={form.description}
+                onChange={(e) => updateField("description", e.target.value)}
+                rows={4}
+                className="w-full resize-y rounded-md border border-border/25 bg-background/35 px-[12px] py-[10px] text-[13px] leading-[1.7] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/25"
+                placeholder="一句话介绍你的站点"
+              />
+              <div className="mt-[4px] text-right text-[11px] text-muted-foreground">{form.description.length}/300</div>
+            </div>
+            <div>
+              <label htmlFor="friend-avatar" className="mb-[4px] block text-[12px] font-medium text-muted-foreground">
+                头像 URL <span className="text-muted-foreground">（可选）</span>
+              </label>
+              <input
+                id="friend-avatar"
+                type="url"
+                maxLength={300}
+                value={form.avatarUrl}
+                onChange={(e) => updateField("avatarUrl", e.target.value)}
+                className={inputClass}
+                placeholder="https://example.com/avatar.png"
+              />
+            </div>
             <div className="grid gap-[10px] sm:grid-cols-2 lg:grid-cols-1">
-              <input value={form.ownerName} onChange={(e) => updateField("ownerName", e.target.value)} className={inputClass} placeholder="联系人，可选" />
-              <input value={form.ownerEmail} onChange={(e) => updateField("ownerEmail", e.target.value)} className={inputClass} placeholder="邮箱，可选" />
+              <div>
+                <label htmlFor="friend-owner-name" className="mb-[4px] block text-[12px] font-medium text-muted-foreground">
+                  联系人 <span className="text-muted-foreground">（可选）</span>
+                </label>
+                <input
+                  id="friend-owner-name"
+                  type="text"
+                  maxLength={50}
+                  value={form.ownerName}
+                  onChange={(e) => updateField("ownerName", e.target.value)}
+                  className={inputClass}
+                  placeholder="你的称呼"
+                />
+              </div>
+              <div>
+                <label htmlFor="friend-owner-email" className="mb-[4px] block text-[12px] font-medium text-muted-foreground">
+                  邮箱 <span className="text-muted-foreground">（可选，不公开）</span>
+                </label>
+                <input
+                  id="friend-owner-email"
+                  type="email"
+                  maxLength={100}
+                  value={form.ownerEmail}
+                  onChange={(e) => updateField("ownerEmail", e.target.value)}
+                  className={inputClass}
+                  placeholder="name@example.com"
+                />
+              </div>
             </div>
             {message && (
               <StatusBanner tone={message.type === "success" ? "success" : "error"}>
@@ -183,8 +259,8 @@ export function FriendsPage() {
             )}
             <button
               type="submit"
-              disabled={submitting}
-              className="inline-flex h-[42px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground px-[14px] text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+              disabled={submitting || !form.name.trim() || !form.url.trim() || !form.description.trim()}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-[8px] rounded-md bg-foreground px-[14px] text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Icon name="send" className="h-[14px] w-[14px]" />
               {submitting ? "提交中..." : "提交申请"}

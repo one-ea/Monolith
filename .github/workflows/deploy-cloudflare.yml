@@ -1,24 +1,37 @@
 name: Cloudflare Deploy
 
-# 手动触发的生产部署工作流（不覆盖业务 secret 的分步链路）：
-#   远程 D1 migrations → schema reconcile → Workers 部署 → Pages API_BASE → 前端构建 → Pages 部署 → 健康检查
-# ADMIN_PASSWORD / JWT_SECRET / REACTION_SALT 等业务 secret 全程不被触碰（无需配置为 Actions secret）。
-# 所需 Actions secret：
-#   CLOUDFLARE_API_TOKEN（必需）— Workers/Pages/D1 部署权限
-#   CLOUDFLARE_ACCOUNT_ID（必需）— 32 位十六进制账户 ID；API Token 模式下无法可靠自动探测
-# 触发：Actions 页面手动运行；日常推送不自动部署（生产部署须明确下令）。
+# 标准双环境 Cloudflare 自动发布线（不覆盖业务 secret）：
+#   - push 到 dev  → 预发布/预览线：monolith-db-dev + monolith-server-dev → https://dev.monolith-client.pages.dev
+#   - push 到 main → 生产发布线：  monolith-db     + monolith-server     → https://monolith-client.pages.dev
+#   - workflow_dispatch → 手动触发重部署 / 跳过单步 / 紧急回滚
+#
+# 安全边界：
+#   - ADMIN_PASSWORD / JWT_SECRET / REACTION_SALT 等业务 secret 全程不被触碰。
+#   - 所需 Actions secret：
+#       CLOUDFLARE_API_TOKEN（必需）— Workers / Pages / D1 部署权限
+#       CLOUDFLARE_ACCOUNT_ID（必需，可配置在 Secrets 或 Variables）— 32 位十六进制账户 ID
 
 on:
+  push:
+    branches:
+      - main
+      - dev
+    paths-ignore:
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/dependabot.yml"
+      - "LICENSE"
   workflow_dispatch:
     inputs:
-      pages_branch:
-        description: Pages 部署目标分支（main=生产，dev=预览）
+      target_env:
+        description: 部署目标环境（auto=按当前分支决定，main→production / dev→dev）
         required: true
-        default: main
+        default: auto
         type: choice
         options:
-          - main
+          - auto
           - dev
+          - production
       skip_migrate:
         description: 跳过远程数据库迁移
         required: true
@@ -44,27 +57,98 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 concurrency:
-  group: cloudflare-deploy
+  group: cloudflare-deploy-${{ github.event_name == 'workflow_dispatch' && inputs.target_env != 'auto' && inputs.target_env || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy to Cloudflare (no-secret-overwrite)
+  resolve:
+    name: Resolve Release Line
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      WRANGLER_SEND_METRICS: "false"
+    timeout-minutes: 5
+    outputs:
+      target_env: ${{ steps.plan.outputs.target_env }}
+      pages_branch: ${{ steps.plan.outputs.pages_branch }}
+      pages_env: ${{ steps.plan.outputs.pages_env }}
+      wrangler_env: ${{ steps.plan.outputs.wrangler_env }}
+      d1_database: ${{ steps.plan.outputs.d1_database }}
+      canonical_pages_url: ${{ steps.plan.outputs.canonical_pages_url }}
+      skip_migrate: ${{ steps.plan.outputs.skip_migrate }}
+      skip_reconcile: ${{ steps.plan.outputs.skip_reconcile }}
+      skip_server: ${{ steps.plan.outputs.skip_server }}
+      skip_client: ${{ steps.plan.outputs.skip_client }}
+      api_base: ${{ steps.plan.outputs.api_base }}
+    steps:
+      - name: Resolve target environment
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TARGET_ENV: ${{ inputs.target_env || 'auto' }}
+          INPUT_SKIP_MIGRATE: ${{ inputs.skip_migrate || false }}
+          INPUT_SKIP_RECONCILE: ${{ inputs.skip_reconcile || false }}
+          INPUT_SKIP_SERVER: ${{ inputs.skip_server || false }}
+          INPUT_SKIP_CLIENT: ${{ inputs.skip_client || false }}
+          INPUT_API_BASE: ${{ inputs.api_base || '' }}
+        run: |
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ] && [ "${INPUT_TARGET_ENV}" != "auto" ]; then
+            TARGET_ENV="${INPUT_TARGET_ENV}"
+          elif [ "${REF_NAME}" = "main" ]; then
+            TARGET_ENV="production"
+          elif [ "${REF_NAME}" = "dev" ]; then
+            TARGET_ENV="dev"
+          else
+            echo "::error::仅允许从 main 或 dev 分支自动映射部署目标（当前分支：${REF_NAME}）；手动运行请显式选择 target_env。"
+            exit 1
+          fi
+
+          if [ "${TARGET_ENV}" = "production" ]; then
+            PAGES_BRANCH="main"
+            PAGES_ENV="production"
+            WRANGLER_ENV=""
+            D1_DATABASE="monolith-db"
+            CANONICAL_PAGES_URL="https://monolith-client.pages.dev"
+          else
+            PAGES_BRANCH="dev"
+            PAGES_ENV="preview"
+            WRANGLER_ENV="dev"
+            D1_DATABASE="monolith-db-dev"
+            CANONICAL_PAGES_URL="https://dev.monolith-client.pages.dev"
+          fi
+
+          {
+            echo "target_env=${TARGET_ENV}"
+            echo "pages_branch=${PAGES_BRANCH}"
+            echo "pages_env=${PAGES_ENV}"
+            echo "wrangler_env=${WRANGLER_ENV}"
+            echo "d1_database=${D1_DATABASE}"
+            echo "canonical_pages_url=${CANONICAL_PAGES_URL}"
+            echo "skip_migrate=${INPUT_SKIP_MIGRATE}"
+            echo "skip_reconcile=${INPUT_SKIP_RECONCILE}"
+            echo "skip_server=${INPUT_SKIP_SERVER}"
+            echo "skip_client=${INPUT_SKIP_CLIENT}"
+            echo "api_base=${INPUT_API_BASE}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Release line: ${TARGET_ENV} (branch=${PAGES_BRANCH}, d1=${D1_DATABASE}, url=${CANONICAL_PAGES_URL})"
+
+  verify:
+    name: Pre-deploy Gate
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -72,50 +156,111 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Preflight (token & inputs)
+      - name: Boundaries, typecheck, lint, tests, and build
+        run: |
+          npm run check:boundaries
+          npm run check
+          npm run lint
+          npm test
+          npm run build
+
+  deploy:
+    name: Deploy (${{ needs.resolve.outputs.target_env }})
+    needs: [resolve, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ needs.resolve.outputs.target_env }}
+      url: ${{ needs.resolve.outputs.canonical_pages_url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+      TARGET_ENV: ${{ needs.resolve.outputs.target_env }}
+      PAGES_BRANCH: ${{ needs.resolve.outputs.pages_branch }}
+      PAGES_ENV: ${{ needs.resolve.outputs.pages_env }}
+      WRANGLER_ENV: ${{ needs.resolve.outputs.wrangler_env }}
+      D1_DATABASE: ${{ needs.resolve.outputs.d1_database }}
+      CANONICAL_PAGES_URL: ${{ needs.resolve.outputs.canonical_pages_url }}
+      INPUT_API_BASE: ${{ needs.resolve.outputs.api_base }}
+      SKIP_CLIENT: ${{ needs.resolve.outputs.skip_client }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Preflight (token & target check)
+        shell: bash
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
             echo "::error::缺少 Actions secret CLOUDFLARE_API_TOKEN（Settings → Secrets and variables → Actions）"
             exit 1
           fi
           if [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
-            echo "::error::缺少 Actions secret CLOUDFLARE_ACCOUNT_ID（32 位十六进制账户 ID）"
+            echo "::error::缺少 Actions secret/variable CLOUDFLARE_ACCOUNT_ID（32 位十六进制账户 ID）"
             exit 1
           fi
           if ! printf '%s' "${CLOUDFLARE_ACCOUNT_ID}" | grep -Eq '^[0-9a-fA-F]{32}$'; then
             echo "::error::CLOUDFLARE_ACCOUNT_ID 格式无效：需要 32 位十六进制"
             exit 1
           fi
-          echo "pages_branch=${{ inputs.pages_branch }}"
-          npx wrangler whoami --json || echo "::warning::wrangler whoami 无法读取用户信息（API Token 权限受限）；继续使用显式 CLOUDFLARE_ACCOUNT_ID"
+          echo "target_env=${TARGET_ENV} pages_branch=${PAGES_BRANCH} pages_env=${PAGES_ENV} d1=${D1_DATABASE}"
+          npx wrangler whoami --json >/dev/null 2>&1 || echo "::warning::wrangler whoami 无法读取用户信息（API Token 权限受限）；继续使用显式 CLOUDFLARE_ACCOUNT_ID"
 
       - name: Reconcile D1 schema (pre-migration)
-        if: ${{ !inputs.skip_reconcile }}
-        working-directory: server
-        run: node ../scripts/reconcile-d1-schema.mjs --remote
+        if: ${{ needs.resolve.outputs.skip_reconcile != 'true' }}
+        shell: bash
+        run: |
+          ENV_ARGS=()
+          if [ -n "${WRANGLER_ENV}" ]; then ENV_ARGS=(--env "${WRANGLER_ENV}"); fi
+          node scripts/reconcile-d1-schema.mjs --remote --database "${D1_DATABASE}" "${ENV_ARGS[@]}"
 
       - name: Repair D1 migration ledger
-        if: ${{ !inputs.skip_migrate }}
-        working-directory: server
-        run: node ../scripts/repair-d1-migrations.mjs --remote
+        if: ${{ needs.resolve.outputs.skip_migrate != 'true' }}
+        shell: bash
+        run: |
+          ENV_ARGS=()
+          if [ -n "${WRANGLER_ENV}" ]; then ENV_ARGS=(--env "${WRANGLER_ENV}"); fi
+          node scripts/repair-d1-migrations.mjs --remote --database "${D1_DATABASE}" "${ENV_ARGS[@]}"
 
       - name: Apply remote D1 migrations
-        if: ${{ !inputs.skip_migrate }}
+        if: ${{ needs.resolve.outputs.skip_migrate != 'true' }}
         working-directory: server
-        run: printf 'y\n' | npx wrangler d1 migrations apply monolith-db --remote
+        shell: bash
+        run: |
+          ENV_ARGS=()
+          if [ -n "${WRANGLER_ENV}" ]; then ENV_ARGS=(--env "${WRANGLER_ENV}"); fi
+          printf 'y\n' | npx wrangler d1 migrations apply "${D1_DATABASE}" --remote "${ENV_ARGS[@]}"
 
       - name: Reconcile D1 schema (post-migration)
-        if: ${{ !inputs.skip_reconcile }}
-        working-directory: server
-        run: node ../scripts/reconcile-d1-schema.mjs --remote
+        if: ${{ needs.resolve.outputs.skip_reconcile != 'true' }}
+        shell: bash
+        run: |
+          ENV_ARGS=()
+          if [ -n "${WRANGLER_ENV}" ]; then ENV_ARGS=(--env "${WRANGLER_ENV}"); fi
+          node scripts/reconcile-d1-schema.mjs --remote --database "${D1_DATABASE}" "${ENV_ARGS[@]}"
 
-      - name: Deploy Workers backend
-        if: ${{ !inputs.skip_server }}
+      - name: Deploy Workers backend (no-secret-overwrite)
+        if: ${{ needs.resolve.outputs.skip_server != 'true' }}
         working-directory: server
         shell: bash
         run: |
           set -o pipefail
-          npx wrangler deploy --var CLOUDFLARE_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID} 2>&1 | tee /tmp/deploy-server.log
+          if [ -n "${WRANGLER_ENV}" ]; then
+            npx wrangler deploy --env "${WRANGLER_ENV}" --var "CLOUDFLARE_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}" 2>&1 | tee /tmp/deploy-server.log
+          else
+            npx wrangler deploy --env="" --var "CLOUDFLARE_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}" 2>&1 | tee /tmp/deploy-server.log
+          fi
           WORKERS_URL="$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' /tmp/deploy-server.log | tail -1 || true)"
           if [ -n "${WORKERS_URL}" ]; then
             echo "WORKERS_URL=${WORKERS_URL}" >> "$GITHUB_ENV"
@@ -125,9 +270,11 @@ jobs:
           fi
 
       - name: Resolve API_BASE
+        if: ${{ needs.resolve.outputs.skip_client != 'true' }}
+        shell: bash
         run: |
-          API_BASE="${{ inputs.api_base }}"
-          if [ -z "${API_BASE}" ]; then API_BASE="${WORKERS_URL}"; fi
+          API_BASE="${INPUT_API_BASE}"
+          if [ -z "${API_BASE}" ]; then API_BASE="${WORKERS_URL:-}"; fi
           if [ -z "${API_BASE}" ]; then
             echo "::error::无法确定 API_BASE：请手动指定 api_base 输入，或不要跳过 Workers 部署"
             exit 1
@@ -136,41 +283,85 @@ jobs:
           echo "API_BASE=${API_BASE}"
 
       - name: Set Pages API_BASE secret
-        if: ${{ !inputs.skip_client }}
+        if: ${{ needs.resolve.outputs.skip_client != 'true' }}
+        shell: bash
         run: |
-          if [ "${{ inputs.pages_branch }}" = "main" ]; then PAGES_ENV="production"; else PAGES_ENV="preview"; fi
-          printf '%s\n' "${API_BASE}" | npx wrangler pages secret put API_BASE --project-name monolith-client --env "${PAGES_ENV}"
+          printf '%s' "${API_BASE}" | npx wrangler pages secret put API_BASE --project-name monolith-client --env "${PAGES_ENV}"
 
       - name: Build frontend
-        if: ${{ !inputs.skip_client }}
+        if: ${{ needs.resolve.outputs.skip_client != 'true' }}
         run: npm run build
 
       - name: Deploy Pages frontend
-        if: ${{ !inputs.skip_client }}
+        if: ${{ needs.resolve.outputs.skip_client != 'true' }}
+        working-directory: client
         shell: bash
         run: |
           set -o pipefail
           npx wrangler pages deploy dist --project-name monolith-client \
-            --branch "${{ inputs.pages_branch }}" \
+            --branch "${PAGES_BRANCH}" \
             --commit-dirty=true \
-            --commit-message "deploy ${{ github.sha }}" 2>&1 | tee /tmp/pages-deploy.log
+            --commit-message "deploy ${TARGET_ENV} ${GITHUB_SHA}" 2>&1 | tee /tmp/pages-deploy.log
           PAGES_URL="$(grep -oE 'https://[a-zA-Z0-9.-]+\.pages\.dev' /tmp/pages-deploy.log | tail -1 || true)"
-          if [ -n "${PAGES_URL}" ]; then echo "PAGES_URL=${PAGES_URL}" >> "$GITHUB_ENV"; fi
-        working-directory: client
+          if [ -n "${PAGES_URL}" ]; then
+            echo "PAGES_URL=${PAGES_URL}" >> "$GITHUB_ENV"
+            echo "Pages Deployment URL: ${PAGES_URL}"
+          fi
 
       - name: Post-deploy health check
-        if: ${{ !inputs.skip_client }}
+        shell: bash
         run: |
-          BASE="${PAGES_URL:-https://monolith-client.pages.dev}"
+          set -euo pipefail
           fail=0
-          for path in / /robots.txt /sitemap.xml /rss.xml /api/health /api/friends; do
-            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "${BASE}${path}")"
-            echo "${code} ${BASE}${path}"
-            case "${code}" in 2*|3*) ;; *) fail=1 ;; esac
-          done
-          if [ -n "${WORKERS_URL}" ]; then
-            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "${WORKERS_URL}/api/health")"
-            echo "${code} ${WORKERS_URL}/api/health"
-            case "${code}" in 2*|3*) ;; *) fail=1 ;; esac
+
+          check_code() {
+            local url="$1"
+            local expect="$2"
+            local attempts="${3:-1}"
+            local code="000"
+            for ((i=1; i<=attempts; i++)); do
+              code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${url}" || echo 000)"
+              if [ "${code}" = "${expect}" ]; then
+                echo "OK ${code} ${url}"
+                return 0
+              fi
+              if [ "${i}" -lt "${attempts}" ]; then sleep 3; fi
+            done
+            echo "::error::FAIL ${code} (expect ${expect}) ${url}"
+            fail=1
+          }
+
+          if [ -n "${WORKERS_URL:-}" ]; then
+            check_code "${WORKERS_URL}/api/health" 200 2
+            check_code "${WORKERS_URL}/api/friends" 200 2
+            check_code "${WORKERS_URL}/api/admin/analytics/ae" 401 2
+            for n in 1 2 3 4 5; do
+              check_code "${WORKERS_URL}/api/posts?probe=${n}" 200 1
+            done
           fi
+
+          if [ "${SKIP_CLIENT}" != "true" ]; then
+            TARGETS=()
+            if [ -n "${PAGES_URL:-}" ]; then TARGETS+=("${PAGES_URL}"); fi
+            if [ -n "${CANONICAL_PAGES_URL:-}" ] && [ "${CANONICAL_PAGES_URL}" != "${PAGES_URL:-}" ]; then
+              TARGETS+=("${CANONICAL_PAGES_URL}")
+            fi
+            for BASE in "${TARGETS[@]}"; do
+              check_code "${BASE}/" 200 3
+              check_code "${BASE}/robots.txt" 200 3
+              check_code "${BASE}/sitemap.xml" 200 3
+              check_code "${BASE}/rss.xml" 200 3
+              check_code "${BASE}/api/health" 200 3
+              check_code "${BASE}/api/friends" 200 3
+              check_code "${BASE}/api/admin/analytics/ae" 401 3
+              sitemap="$(curl -s --max-time 25 "${BASE}/sitemap.xml" || true)"
+              if printf '%s' "${sitemap}" | grep -q 'workers\.dev'; then
+                echo "::error::sitemap.xml 包含 workers.dev origin：${BASE}/sitemap.xml"
+                fail=1
+              else
+                echo "OK sitemap origin ${BASE}/sitemap.xml"
+              fi
+            done
+          fi
+
           exit "${fail}"

@@ -1,0 +1,98 @@
+name: 🐛 Bug 报告 (Bug Report)
+description: 报告程序缺陷、异常行为或兼容性问题
+title: "[Bug] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢提交 Bug 报告！提交前请先在 [Issues](https://github.com/one-ea/Monolith/issues) 中检索是否已有相同问题。
+        **如涉及安全漏洞，请勿在此公开披露**，请通过 [GitHub Security Advisories](https://github.com/one-ea/Monolith/security/advisories/new) 私密上报。
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响模块
+      description: 问题最主要发生在哪个区域？
+      options:
+        - 前端 / 阅读体验（client）
+        - 管理后台 / 控制台（admin）
+        - 后端 API / Cloudflare Workers（server）
+        - Pages Functions / SEO 预渲染（client/functions）
+        - 数据库 / 对象存储（D1 / Turso / PostgreSQL / R2 / S3 / imgbed）
+        - 部署 / CI / 运维脚本
+        - 文档 / 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 清晰简洁地描述遇到的异常现象。
+      placeholder: 例如：在移动端 375px 宽度下打开文章页目录抽屉时出现横向溢出……
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请给出最小可复现路径。
+      value: |
+        1. 访问页面 / 调用接口：
+        2. 执行操作：
+        3. 观察到的现象：
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为与实际行为
+      description: 说明正常应当发生什么，以及实际发生了什么。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: 部署环境
+      options:
+        - Cloudflare 生产环境（Workers + Pages + D1/R2）
+        - Cloudflare 预览环境（dev）
+        - 本地开发（npm run dev）
+        - 自托管（Turso / PostgreSQL / S3 / imgbed）
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Commit
+      description: 例如 v3.0.0、main 最新 commit 或预览分支。
+      placeholder: v3.0.0
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 浏览器 / 设备 / 主题信息
+      description: 如涉及界面问题，请提供浏览器版本、视口宽度及主题设置。
+      placeholder: Chrome 131 · macOS 15 · 375px / 1440px · Dark / Classic
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志、报错信息或截图
+      description: 请粘贴脱敏后的控制台报错、网络响应状态或截图（切勿包含真实密码、JWT 或 Token）。
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已检索现有 Issues，确认非重复反馈
+          required: true
+        - label: 我已确认报告中不包含真实密钥、Cookie 或安全漏洞利用细节
+          required: true

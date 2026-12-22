@@ -1,7 +1,32 @@
 {
   "name": "monolith",
   "version": "2.13.0",
+  "description": "Edge-native full-stack personal blog built on Cloudflare Workers, Pages, D1, and R2 with React 19, Hono 5, multi-theme design system, Stele reading mode, SEO/GEO, and MCP.",
+  "license": "GPL-3.0-only",
   "private": true,
+  "homepage": "https://monolith-client.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/one-ea/Monolith.git"
+  },
+  "bugs": {
+    "url": "https://github.com/one-ea/Monolith/issues"
+  },
+  "keywords": [
+    "blog",
+    "cloudflare-workers",
+    "cloudflare-pages",
+    "cloudflare-d1",
+    "cloudflare-r2",
+    "hono",
+    "react",
+    "typescript",
+    "tailwindcss",
+    "drizzle-orm",
+    "edge-computing",
+    "self-hosted",
+    "mcp"
+  ],
   "workspaces": [
     "client",
     "server",

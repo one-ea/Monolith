@@ -299,8 +299,8 @@
   --hljs-selector: oklch(0.80 0.17 145);
 
   /* ── 目录（TOC）── */
-  --toc-text: oklch(0.55 0 0);
-  --toc-hover-text: oklch(0.82 0 0);
+  --toc-text: oklch(0.68 0 0);
+  --toc-hover-text: oklch(0.86 0 0);
   --toc-hover-bg: oklch(1 0 0 / 4%);
   --toc-hover-border: oklch(1 0 0 / 12%);
   --toc-active-text: oklch(0.88 0 220);
@@ -740,39 +740,39 @@
 
 /* ======= 动画工具类: 统一采用苹果级顺滑阻尼曲线 ======= */
 .animate-fade-in-up {
-  animation: fade-in-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fade-in-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .animate-fade-in {
-  animation: fade-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fade-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .animate-fade-in-down {
-  animation: fade-in-down 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fade-in-down 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .animate-slide-in-left {
-  animation: slide-in-left 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: slide-in-left 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .animate-scale-in {
-  animation: scale-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: scale-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .animate-blur-in {
-  animation: blur-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: blur-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* 交错延迟 */
+/* 交错延迟（保持克制，防止首屏下方内容长久透明） */
 .delay-0 { animation-delay: 0ms; }
-.delay-1 { animation-delay: 100ms; }
-.delay-2 { animation-delay: 200ms; }
-.delay-3 { animation-delay: 300ms; }
-.delay-4 { animation-delay: 400ms; }
-.delay-5 { animation-delay: 500ms; }
-.delay-6 { animation-delay: 600ms; }
+.delay-1 { animation-delay: 40ms; }
+.delay-2 { animation-delay: 80ms; }
+.delay-3 { animation-delay: 120ms; }
+.delay-4 { animation-delay: 160ms; }
+.delay-5 { animation-delay: 200ms; }
+.delay-6 { animation-delay: 240ms; }
 
 /* 滚动触发：元素初始隐藏，进入视口后触发动画 */
 .scroll-animate {
   opacity: 0;
 }
 .scroll-animate.is-visible {
-  animation: fade-in-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fade-in-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -923,8 +923,8 @@
 
 /* 行内代码 */
 .prose-monolith code:not(pre code) {
-  padding: 3px 8px;
-  margin: 0 3px;
+  padding: 2px 7px;
+  margin: 0 2px;
   font-size: 13px;
   font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
   background: var(--prose-code-bg);
@@ -932,6 +932,8 @@
   border-radius: 5px;
   color: var(--prose-code-text);
   overflow-wrap: anywhere;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 /* 数学公式（KaTeX） */
@@ -1090,6 +1092,7 @@
 /* 表格响应式包裹 */
 .prose-monolith .table-wrapper {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   margin: 28px 0;
   border-radius: 8px;
   border: 1px solid var(--prose-table-border);
@@ -1097,6 +1100,7 @@
 
 .prose-monolith table {
   width: 100%;
+  min-width: 520px;
   margin: 0;
   border-collapse: collapse;
   font-size: 14px;
@@ -1106,6 +1110,7 @@
   padding: 10px 16px;
   text-align: left;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--prose-th-text);
   background: var(--prose-th-bg);
   border-bottom: 2px solid var(--prose-th-border);
@@ -1177,7 +1182,16 @@
   font-size: 11px;
   cursor: pointer;
   transition: all 0.2s ease;
-  opacity: 0.6;
+  opacity: 0.72;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .prose-monolith .copy-code-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 12px;
+    opacity: 0.9;
+  }
 }
 
 .prose-monolith .copy-code-btn:hover {
@@ -1760,8 +1774,20 @@
 
   .post-reactions__btn {
     min-width: 88px;
+    min-height: 44px;
     justify-content: center;
     padding: 8px 12px;
+  }
+}
+
+/* Cookie 同意横幅展示时，为页脚留出底部安全空间避免文字遮挡 */
+html[data-cookie-banner="open"] .app-footer {
+  padding-bottom: 120px;
+}
+
+@media (min-width: 640px) {
+  html[data-cookie-banner="open"] .app-footer {
+    padding-bottom: 80px;
   }
 }
 

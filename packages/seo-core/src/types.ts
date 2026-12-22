@@ -1,5 +1,4 @@
-/* 统一内容模型：SPA / 爬虫预渲染 / llms 输出 / SEO-GEO 审计共用一份 PageDocument。
-   见 tmp/Monolith-SEO-GEO-Evaluation-Report.md §8。 */
+/* 统一内容模型：SPA / 爬虫预渲染 / llms 输出 / SEO-GEO 审计共用一份 PageDocument。 */
 
 import type { HeadingRef, ImageRef, LinkRef } from "./markdown";
 import type { ImageSize } from "./image-size";
