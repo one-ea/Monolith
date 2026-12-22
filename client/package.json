@@ -13,7 +13,7 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@monaco-editor/react": "^4.7.0",
     "@monolith/seo-core": "2.7.0",
     "class-variance-authority": "^0.7.1",
@@ -21,7 +21,7 @@
     "dompurify": "^3.5.1",
     "highlight.js": "^11.13.0",
     "katex": "^0.19.1",
-    "lucide-react": "^1.92.0",
+    "lucide-react": "^1.94.0",
     "marked": "^18.4.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -30,7 +30,7 @@
     "wouter": "^3.13.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261214.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/katex": "^0.16.8",
     "@types/react": "^19.3.4",
@@ -44,7 +44,7 @@
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.3",
+    "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0"
   }
 }
