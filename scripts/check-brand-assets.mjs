@@ -73,12 +73,12 @@ await checkPng('icon-512.png', 512, 512);
 await checkPng('icon-192-maskable.png', 192, 192);
 await checkPng('icon-512-maskable.png', 512, 512);
 await checkPng('og-default.png', 1200, 630);
-await checkSvg('monolith-logo.svg', '0 0 512 512', ['#0d1117', '#f0f6fc', '#4493f8']);
-await checkSvg('monolith-logo-light.svg', '0 0 512 512', ['#f6f8fa', '#24292f', '#0969da']);
+await checkSvg('monolith-logo.svg', '0 0 512 512', ['#141314', '#e5e2e2', '#c8c5cd']);
+await checkSvg('monolith-logo-light.svg', '0 0 512 512', ['#e5e2e2', '#141314', '#47464c']);
 await checkSvg('monolith-logo-mono.svg', '0 0 512 512', ['currentColor']);
-await checkSvg('monolith-lockup.svg', '0 0 960 256', ['MONOLITH']);
-await checkSvg('monolith-lockup-light.svg', '0 0 960 256', ['MONOLITH']);
-await checkSvg('monolith-og.svg', '0 0 1200 630', ['#0d1117', '#4493f8']);
+await checkSvg('monolith-lockup.svg', '0 0 960 240', ['MONOLITH']);
+await checkSvg('monolith-lockup-light.svg', '0 0 960 240', ['MONOLITH']);
+await checkSvg('monolith-og.svg', '0 0 1200 630', ['#141314', '#e5e2e2', 'Built for writers.']);
 
 for (const check of checks) console.log(`${check.ok ? '✓' : '✗'} ${check.message}`);
 if (failures.length) {

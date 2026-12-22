@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
   <title id="title">Monolith</title>
-  <desc id="desc">Monochrome carved monolith stele mark with a negative-space vertical aperture.</desc>
-  <path fill="currentColor" d="M126 126L236 68v344H110l16-286zm150-58l110 58 16 286H276V68z"/>
-  <rect x="96" y="428" width="320" height="16" rx="8" fill="currentColor"/>
+  <desc id="desc">Monochrome outlined three-pillar architectural monolith mark.</desc>
+  <!-- Hollow outlines encoded as evenodd filled paths for full Safari mask-icon compatibility -->
+  <path fill="currentColor" fill-rule="evenodd" d="M128 128h64v256h-64V128Zm12 12v232h40V140h-40ZM224 192h64v192h-64V192Zm12 12v168h40V204h-40ZM320 128h64v256h-64V128Zm12 12v232h40V140h-40Z"/>
 </svg>

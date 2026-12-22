@@ -1,41 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-labelledby="title desc">
   <title id="title">Monolith</title>
-  <desc id="desc">A carved dark-mode monolith stele split by an edge-blue vertical aperture.</desc>
-  <defs>
-    <linearGradient id="ml-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#161d27"/>
-      <stop offset="100%" stop-color="#0d1117"/>
-    </linearGradient>
-    <linearGradient id="ml-left" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#dde6f0"/>
-    </linearGradient>
-    <linearGradient id="ml-right" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#cbd5e1"/>
-      <stop offset="100%" stop-color="#94a3b8"/>
-    </linearGradient>
-    <linearGradient id="ml-core" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#79c0ff"/>
-      <stop offset="45%" stop-color="#4493f8"/>
-      <stop offset="100%" stop-color="#1f6feb"/>
-    </linearGradient>
-    <radialGradient id="ml-aura" cx="50%" cy="46%" r="44%">
-      <stop offset="0%" stop-color="#4493f8" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#0d1117" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#ml-bg)"/>
-  <rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="#30363d" stroke-width="3" stroke-opacity="0.85"/>
-  <rect width="512" height="512" rx="112" fill="url(#ml-aura)"/>
-  <!-- Carved left monolith face -->
-  <path fill="url(#ml-left)" d="M138 140L234 90v324H124l14-274z"/>
-  <path fill="#f0f6fc" fill-opacity="0.45" d="M138 140l18 8-12 266h-20z"/>
-  <!-- Shaded right monolith face -->
-  <path fill="url(#ml-right)" d="M278 90l96 50 14 274H278V90z"/>
-  <path fill="#0d1117" fill-opacity="0.16" d="M356 148l18-8 14 274h-20z"/>
-  <!-- Edge-blue vertical aperture / reading cursor core -->
-  <path fill="url(#ml-core)" d="M244 86l12-14 12 14v328h-24V86z"/>
-  <!-- Grounded architectural plinth bar -->
-  <rect x="108" y="426" width="296" height="10" rx="5" fill="#30363d"/>
-  <rect x="234" y="426" width="44" height="10" rx="5" fill="#4493f8"/>
+  <desc id="desc">Three stepped architectural monolith pillars on a matte obsidian surface.</desc>
+  <rect width="512" height="512" rx="32" fill="#141314"/>
+  <rect x="4" y="4" width="504" height="504" rx="28" stroke="#47464b" stroke-width="8"/>
+  <path d="M128 384V128h64v256h-64Z" fill="#e5e2e2"/>
+  <path d="M224 384V192h64v192h-64Z" fill="#c8c5cd"/>
+  <path d="M320 384V128h64v256h-64Z" fill="#e5e2e2"/>
+  <line x1="96" y1="384" x2="416" y2="384" stroke="#929095" stroke-width="8"/>
 </svg>

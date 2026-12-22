@@ -1,34 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" fill="none" role="img" aria-labelledby="title desc">
   <title id="title">Monolith</title>
-  <desc id="desc">Monolith split-stele emblem and wordmark (light mode).</desc>
-  <defs>
-    <linearGradient id="lkl-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#f6f8fa"/>
-    </linearGradient>
-    <linearGradient id="lkl-left" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#24292f"/>
-      <stop offset="100%" stop-color="#1f2328"/>
-    </linearGradient>
-    <linearGradient id="lkl-right" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#57606a"/>
-      <stop offset="100%" stop-color="#3b434b"/>
-    </linearGradient>
-    <linearGradient id="lkl-core" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#218bff"/>
-      <stop offset="100%" stop-color="#0969da"/>
-    </linearGradient>
-  </defs>
-  <g transform="translate(8 8) scale(0.46875)">
-    <rect width="512" height="512" rx="112" fill="url(#lkl-bg)"/>
-    <rect x="4" y="4" width="504" height="504" rx="108" fill="none" stroke="#d0d7de" stroke-width="5"/>
-    <path fill="url(#lkl-left)" d="M138 140L234 90v324H124l14-274z"/>
-    <path fill="url(#lkl-right)" d="M278 90l96 50 14 274H278V90z"/>
-    <path fill="url(#lkl-core)" d="M244 86l12-14 12 14v328h-24V86z"/>
-    <rect x="108" y="426" width="296" height="10" rx="5" fill="#d0d7de"/>
-    <rect x="234" y="426" width="44" height="10" rx="5" fill="#0969da"/>
+  <desc id="desc">Monolith Celestial Editorial architectural mark and wordmark (light mode).</desc>
+  <!-- Subtle alabaster framed mark -->
+  <g transform="translate(16 32)">
+    <rect width="176" height="176" rx="10" fill="#e5e2e2"/>
+    <rect x="2" y="2" width="172" height="172" rx="8" stroke="#47464b" stroke-width="3"/>
+    <g transform="scale(2.75)">
+      <path d="M16 48V16h8v32h-8Z" fill="#141314"/>
+      <path d="M28 48V24h8v24h-8Z" fill="#47464c"/>
+      <path d="M40 48V16h8v32h-8Z" fill="#141314"/>
+      <line x1="12" y1="48" x2="52" y2="48" stroke="#47464b" stroke-width="1"/>
+    </g>
   </g>
-  <text x="292" y="136" fill="#1f2328" font-family="Space Grotesk, Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="96" font-weight="700" letter-spacing="6">MONOLITH</text>
-  <rect x="296" y="160" width="48" height="4" rx="2" fill="#0969da"/>
-  <text x="360" y="170" fill="#57606a" font-family="Inter, Segoe UI, Noto Sans SC, sans-serif" font-size="22" font-weight="500" letter-spacing="4">EDGE-NATIVE BLOG · GPL-3.0</text>
+  <!-- Editorial pill & wordmark -->
+  <g transform="translate(232 34)">
+    <rect x="0" y="0" width="154" height="30" rx="15" fill="#f5f4f4" stroke="#929095" stroke-width="1.5"/>
+    <circle cx="20" cy="15" r="3.5" fill="#141314"/>
+    <text x="34" y="20" fill="#47464c" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="500" letter-spacing="1.5">V3 · GPL-3.0</text>
+    <text x="0" y="114" fill="#141314" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-2">MONOLITH</text>
+    <text x="2" y="156" fill="#47464c" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="25" font-weight="400">Built for writers. Tuned for the edge.</text>
+  </g>
 </svg>
