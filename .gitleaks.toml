@@ -1,7 +1,7 @@
 # gitleaks 自定义规则 — 补偿个人仓库缺失的 non-provider patterns 扫描
 # 背景：GitHub 的 "Scan for non-provider patterns" 仅对组织仓库开放；
 # 本文件在默认规则基础上补充 AI 密钥与带密码连接串等非提供商模式。
-# 运行位置：CI（.github/workflows/ci.yml 的 gitleaks job）+ CodeRabbit tools.gitleaks
+# 运行位置：CI（.github/workflows/ci.yml 的 gitleaks job）
 
 [extend]
 useDefault = true

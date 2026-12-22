@@ -81,7 +81,6 @@ Monolith 采用边缘滚动发布模式，仅对当前稳定版本（`main` 分�
 - **ESLint Security Scan** — `eslint-plugin-security` 零警告门禁 + SARIF 上报（覆盖前端、Pages Functions、后端与 `seo-core`）
 - **CodeQL** — 显式 Advanced CodeQL 工作流（`.github/workflows/codeql.yml`：JS/TS `security-and-quality` + Actions `security-extended`，同仓与外部 fork PR 均受检）
 - **Dependabot** — 漏洞告警与面向 `dev` 预览线的自动依赖更新 PR（经预览门禁验证后再合入 `main`）
-- **CodeRabbit** — PR 级别路径化 AI 安全与质量审查
 
 ## 覆盖范围
 

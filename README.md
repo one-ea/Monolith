@@ -84,7 +84,7 @@ Monolith 是一个面向独立创作者与技术写作者的全栈边缘博客�
 - **认证与网络边界** — 恒时口令比较（`secretEquals`）、HSTS / CSP / CORS 动态反射响应头、HTTPS-only 内网段 SSRF 拦截、全量参数化 Drizzle SQL
 - **隐私优先** — Cookie 同意横幅、第三方脚本门控加载、`/privacy` 一键「重置 Cookie 偏好」、评论接口剥离 `authorEmail`、管理端 GDPR 数据导出与删除
 - **多端备份** — 支持 JSON / R2-S3 / WebDAV 备份与恢复
-- **全链路自动安全门禁** — Push Boundaries 白/黑名单守卫、GitHub Secret Scanning + Push Protection、Gitleaks 全历史扫描、ESLint Security Scan、CodeQL（JS/TS + Actions）与 CodeRabbit 路径化代码审查
+- **全链路自动安全门禁** — Push Boundaries 白/黑名单守卫、GitHub Secret Scanning + Push Protection、Gitleaks 全历史扫描、ESLint Security Scan 与 CodeQL（JS/TS + Actions）
 
 ---
 
