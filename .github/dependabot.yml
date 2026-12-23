@@ -52,6 +52,8 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # 内部 npm workspace 包，未发布到 npmjs，避免 Dependabot 查询返回 404
+      - dependency-name: "@monolith/seo-core"
 
   # 后端（server）npm 依赖
   - package-ecosystem: "npm"
@@ -77,6 +79,8 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # 内部 npm workspace 包，未发布到 npmjs，避免 Dependabot 查询返回 404
+      - dependency-name: "@monolith/seo-core"
 
   # GitHub Actions
   - package-ecosystem: "github-actions"
