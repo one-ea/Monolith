@@ -159,7 +159,7 @@ flowchart LR
 
 ```bash
 git clone https://github.com/one-ea/Monolith.git && cd Monolith
-nvm use                    # 切换至 .nvmrc 指定的 Node 22
+nvm install && nvm use   # 安装并切换至 .nvmrc 指定的 Node 22
 npm ci
 npm run doctor:local
 
