@@ -35,12 +35,13 @@ function EdgeBadge() {
   }, []);
   if (!edge) return null;
   return (
-    <p
-      className="font-mono text-[11px] tracking-normal text-muted-foreground"
-      title="本页由 Cloudflare 边缘节点实时交付，节点代码与往返时延因你的位置而异"
+    <Link
+      href="/colophon"
+      className="inline-flex min-h-[32px] items-center rounded-sm px-[6px] font-mono text-[11px] tracking-normal text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      title="查看站点探针与运行架构"
     >
       Served from {edge.colo} · edge {edge.ms}ms
-    </p>
+    </Link>
   );
 }
 

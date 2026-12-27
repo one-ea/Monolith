@@ -38,6 +38,7 @@ const AdminAnalytics = lazy(() => import("@/pages/admin/analytics").then((m) => 
 const AdminSeo = lazy(() => import("@/pages/admin/seo").then((m) => ({ default: m.AdminSeo })));
 const AdminAccess = lazy(() => import("@/pages/admin/access").then((m) => ({ default: m.AdminAccess })));
 const PrivacyPage = lazy(() => import("@/pages/privacy").then((m) => ({ default: m.PrivacyPage })));
+const ColophonPage = lazy(() => import("@/pages/colophon").then((m) => ({ default: m.ColophonPage })));
 const DynamicPage = lazy(() => import("@/pages/dynamic-page").then((m) => ({ default: m.DynamicPage })));
 const NotFoundPage = lazy(() => import("@/pages/not-found").then((m) => ({ default: m.NotFoundPage })));
 
@@ -117,6 +118,7 @@ export function App() {
                 <Route path="/friends" component={FriendsPage} />
                 <Route path="/guestbook" component={GuestbookPage} />
                 <Route path="/privacy" component={PrivacyPage} />
+                <Route path="/colophon" component={ColophonPage} />
                 <Route path="/page/:slug" component={DynamicPage} />
                 <Route>
                   <NotFoundPage />

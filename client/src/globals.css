@@ -2720,3 +2720,117 @@ html[data-cookie-banner="open"] .app-footer {
 :root[data-mode="light"] .tag-hue-3 { --tag-fg: oklch(0.50 0.13 80);  --tag-bg: oklch(0.72 0.14 85 / 12%);  --tag-border: oklch(0.72 0.14 85 / 30%); }
 :root[data-mode="light"] .tag-hue-4 { --tag-fg: oklch(0.50 0.19 27);  --tag-bg: oklch(0.65 0.16 25 / 9%);   --tag-border: oklch(0.65 0.16 25 / 26%); }
 :root[data-mode="light"] .tag-hue-5 { --tag-fg: oklch(0.46 0.12 200); --tag-bg: oklch(0.68 0.13 195 / 10%); --tag-border: oklch(0.68 0.13 195 / 28%); }
+
+/* ─────────────────────────────────────────────
+   正文图片灯箱光标提示（P1.3）
+   ───────────────────────────────────────────── */
+.prose-monolith figure.md-figure img:not(.no-lightbox) {
+  cursor: zoom-in;
+}
+
+/* ─────────────────────────────────────────────
+   打印与导出 PDF 排版（P1.3 · @media print）
+   ───────────────────────────────────────────── */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111111 !important;
+    color-scheme: light !important;
+    font-size: 11pt !important;
+    line-height: 1.65 !important;
+  }
+
+  .app-header,
+  .app-footer,
+  .toc-desktop,
+  .toc-mobile,
+  .reading-mode-toggle,
+  .reading-stele-bar,
+  .copy-code-btn,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  main,
+  .post-layout,
+  .post-content {
+    display: block !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  .prose-monolith,
+  .prose-monolith p,
+  .prose-monolith li,
+  .prose-monolith td,
+  .prose-monolith th,
+  .prose-monolith h1,
+  .prose-monolith h2,
+  .prose-monolith h3,
+  .prose-monolith h4,
+  .prose-monolith strong {
+    color: #111111 !important;
+  }
+
+  .prose-monolith h2,
+  .prose-monolith h3,
+  .prose-monolith h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .prose-monolith figure,
+  .prose-monolith blockquote,
+  .prose-monolith table,
+  .prose-monolith .code-block-wrapper {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .prose-monolith .code-block-wrapper {
+    border: 1px solid #d0d7de !important;
+    background: #f6f8fa !important;
+    overflow: visible !important;
+  }
+
+  .prose-monolith .code-block-wrapper pre {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    overflow: visible !important;
+    font-size: 9pt !important;
+    color: #1f2328 !important;
+  }
+
+  .prose-monolith blockquote {
+    border-left: 3px solid #6e7781 !important;
+    background: #f6f8fa !important;
+  }
+
+  .prose-monolith img {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .prose-monolith a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 8.5pt;
+    color: #57606a;
+    word-break: break-all;
+  }
+
+}

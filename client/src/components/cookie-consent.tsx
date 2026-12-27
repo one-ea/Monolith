@@ -74,7 +74,7 @@ export function CookieConsent() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-[9999] p-[12px] animate-fade-in">
+    <div className="fixed bottom-0 left-0 right-0 z-40 p-[12px] animate-fade-in print:hidden">
       <div className="mx-auto flex max-w-[720px] flex-col items-start gap-[12px] rounded-md border border-border/30 bg-card/95 px-[20px] py-[16px] shadow-lg shadow-black/20 backdrop-blur-md sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1 text-[13px] leading-[1.6] text-muted-foreground">
           <span className="hidden sm:inline">
