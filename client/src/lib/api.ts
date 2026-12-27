@@ -158,6 +158,82 @@ export async function fetchLinkGraph(): Promise<LinkGraphPayload> {
   return fetchJsonWithCache<LinkGraphPayload>("/api/graph", 60_000);
 }
 
+/* ── 碎碎念（/notes · /now） ───────────────── */
+export type NoteItem = {
+  id: number;
+  content: string;
+  mediaUrls: string[];
+  linkUrl: string;
+  linkTitle: string;
+  tags: string[];
+  pinned: boolean;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type NotesListResponse = {
+  items: NoteItem[];
+  hasMore: boolean;
+  nextBeforeId: number | null;
+};
+
+export type NoteMutationInput = {
+  content?: string;
+  mediaUrls?: string[];
+  linkUrl?: string;
+  linkTitle?: string;
+  tags?: string[];
+  pinned?: boolean;
+  published?: boolean;
+};
+
+export async function fetchNotes(limit = 20, beforeId?: number): Promise<NotesListResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (beforeId !== undefined) params.set("before", String(beforeId));
+  const res = await fetch(`${API_BASE}/api/notes?${params.toString()}`);
+  if (!res.ok) throw await toApiError(res, "碎碎念加载失败");
+  return (await res.json()) as NotesListResponse;
+}
+
+export async function fetchAdminNotes(limit = 50, beforeId?: number): Promise<NotesListResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (beforeId !== undefined) params.set("before", String(beforeId));
+  const res = await fetch(`${API_BASE}/api/admin/notes?${params.toString()}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "碎碎念加载失败");
+  return (await res.json()) as NotesListResponse;
+}
+
+export async function createAdminNote(input: NoteMutationInput & { content: string }): Promise<NoteItem> {
+  const res = await fetch(`${API_BASE}/api/admin/notes`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw await toApiError(res, "发布碎碎念失败");
+  return (await res.json()) as NoteItem;
+}
+
+export async function updateAdminNote(id: number, input: NoteMutationInput): Promise<NoteItem> {
+  const res = await fetch(`${API_BASE}/api/admin/notes/${id}`, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw await toApiError(res, "更新碎碎念失败");
+  return (await res.json()) as NoteItem;
+}
+
+export async function deleteAdminNote(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/notes/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "删除碎碎念失败");
+}
+
 export async function fetchPost(slug: string, options?: { unlockToken?: string }): Promise<Post> {
   const headers: HeadersInit = {};
   if (options?.unlockToken) headers.Authorization = `Bearer ${options.unlockToken}`;

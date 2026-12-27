@@ -147,6 +147,30 @@ export const pgGuestbookMessages = pgTable(
   })
 );
 
+/* ── 碎碎念表（/notes · /now）──────────────── */
+export const pgNotes = pgTable(
+  "notes",
+  {
+    id: serial("id").primaryKey(),
+    content: text("content").notNull(),
+    mediaUrls: text("media_urls").notNull().default("[]"),
+    linkUrl: text("link_url").notNull().default(""),
+    linkTitle: text("link_title").notNull().default(""),
+    tags: text("tags").notNull().default("[]"),
+    pinned: boolean("pinned").notNull().default(false),
+    published: boolean("published").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    publishedPinnedCreatedIdx: index("pg_notes_published_pinned_created_idx").on(
+      table.published,
+      table.pinned,
+      table.id,
+    ),
+  })
+);
+
 /* ── 友链表 ──────────────────────────────── */
 export const pgFriendLinks = pgTable(
   "friend_links",

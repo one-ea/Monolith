@@ -215,6 +215,32 @@ export type CreateGuestbookMessageInput = {
   content: string;
 };
 
+/* ── 碎碎念（/notes · /now） ────────────────── */
+export type Note = {
+  id: number;
+  content: string;
+  mediaUrls: string[];
+  linkUrl: string;
+  linkTitle: string;
+  tags: string[];
+  pinned: boolean;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreateNoteInput = {
+  content: string;
+  mediaUrls?: string[];
+  linkUrl?: string;
+  linkTitle?: string;
+  tags?: string[];
+  pinned?: boolean;
+  published?: boolean;
+};
+
+export type UpdateNoteInput = Partial<CreateNoteInput>;
+
 export type FriendLinkStatus = "pending" | "approved" | "rejected";
 export type FriendLinkSource = "manual" | "submission" | "imported";
 
@@ -347,6 +373,13 @@ export interface IDatabase {
   getAllGuestbookMessages(limit?: number, beforeId?: number): Promise<GuestbookMessage[]>;
   approveGuestbookMessage(id: number): Promise<boolean>;
   deleteGuestbookMessage(id: number): Promise<boolean>;
+
+  /* 碎碎念 */
+  getPublishedNotes(limit?: number, beforeId?: number): Promise<Note[]>;
+  getAllNotes(limit?: number, beforeId?: number): Promise<Note[]>;
+  createNote(input: CreateNoteInput): Promise<Note>;
+  updateNote(id: number, input: UpdateNoteInput): Promise<Note | null>;
+  deleteNote(id: number): Promise<boolean>;
 
   /* 友链 */
   getApprovedFriendLinks(): Promise<FriendLink[]>;

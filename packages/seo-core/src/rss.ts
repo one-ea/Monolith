@@ -73,3 +73,63 @@ ${items}
   </channel>
 </rss>`;
 }
+
+export interface NotesRssFeed {
+  siteTitle: string;
+  siteDescription: string;
+  siteOrigin: string;
+  buildDate: string;
+  items: {
+    id: number;
+    content: string;
+    linkUrl?: string;
+    linkTitle?: string;
+    mediaUrls?: string[];
+    tags?: string[];
+    pubDate: string;
+  }[];
+}
+
+function summarizeNoteTitle(content: string, id: number): string {
+  const firstLine = (content || "").replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim()).find(Boolean) || "";
+  if (!firstLine) return `碎碎念 #${id}`;
+  return firstLine.length > 60 ? `${firstLine.slice(0, 60)}…` : firstLine;
+}
+
+/** 渲染碎碎念独立 RSS 源（/notes/rss.xml），仅输出纯文本与转义后的外链 */
+export function renderNotesRssFeed(feed: NotesRssFeed): string {
+  const origin = escapeXml(feed.siteOrigin);
+  const channelLink = `${origin}/notes`;
+  const items = feed.items.map((item) => {
+    const itemUrl = `${feed.siteOrigin}/notes#note-${item.id}`;
+    const title = summarizeNoteTitle(item.content, item.id);
+    const descParts = [item.content.trim()];
+    if (item.linkUrl) {
+      descParts.push(item.linkTitle ? `${item.linkTitle}: ${item.linkUrl}` : item.linkUrl);
+    }
+    const categories = (item.tags || [])
+      .filter((tag) => tag.trim())
+      .map((tag) => `\n      <category>${escapeXml(tag.trim())}</category>`)
+      .join("");
+    return `    <item>
+      <title>${escapeXml(title)}</title>
+      <link>${escapeXml(itemUrl)}</link>
+      <guid isPermaLink="false">${escapeXml(`note-${item.id}`)}</guid>
+      <description>${escapeXml(descParts.filter(Boolean).join("\n\n"))}</description>
+      <pubDate>${escapeXml(item.pubDate)}</pubDate>${categories}
+    </item>`;
+  }).join("\n");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>${escapeXml(`${feed.siteTitle} · 碎碎念`)}</title>
+    <link>${channelLink}</link>
+    <description>${escapeXml(feed.siteDescription || `${feed.siteTitle} 的轻量动态流与近况记录。`)}</description>
+    <language>zh-CN</language>
+    <lastBuildDate>${escapeXml(feed.buildDate)}</lastBuildDate>
+    <atom:link href="${origin}/notes/rss.xml" rel="self" type="application/rss+xml"/>
+${items}
+  </channel>
+</rss>`;
+}

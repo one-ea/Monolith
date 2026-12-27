@@ -153,6 +153,34 @@ export const guestbookMessages = sqliteTable(
   })
 );
 
+/* ── 碎碎念表（/notes · /now）──────────────── */
+export const notes = sqliteTable(
+  "notes",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    content: text("content").notNull(),
+    mediaUrls: text("media_urls").notNull().default("[]"),
+    linkUrl: text("link_url").notNull().default(""),
+    linkTitle: text("link_title").notNull().default(""),
+    tags: text("tags").notNull().default("[]"),
+    pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
+    published: integer("published", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    publishedPinnedCreatedIdx: index("notes_published_pinned_created_idx").on(
+      table.published,
+      table.pinned,
+      table.id,
+    ),
+  })
+);
+
 /* ── 友链表 ──────────────────────────────── */
 export const friendLinks = sqliteTable(
   "friend_links",

@@ -7,11 +7,11 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgFriendLinks, pgPostVersions, pgContentLocks, pgUnlockAttempts } from "../../db/schema-pg";
+import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgPostVersions, pgContentLocks, pgUnlockAttempts } from "../../db/schema-pg";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
-  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, FriendLink, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
+  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
@@ -183,6 +183,21 @@ export class PostgresAdapter implements IDatabase {
       )
     `;
     await this.client`CREATE INDEX IF NOT EXISTS pg_guestbook_messages_approved_idx ON guestbook_messages(approved, id DESC)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS notes (
+        id SERIAL PRIMARY KEY,
+        content TEXT NOT NULL,
+        media_urls TEXT NOT NULL DEFAULT '[]',
+        link_url TEXT NOT NULL DEFAULT '',
+        link_title TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '[]',
+        pinned BOOLEAN NOT NULL DEFAULT false,
+        published BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_notes_published_pinned_created_idx ON notes(published, pinned, id DESC)`;
     await this.client`
       CREATE TABLE IF NOT EXISTS friend_links (
         id SERIAL PRIMARY KEY,
@@ -1284,6 +1299,99 @@ export class PostgresAdapter implements IDatabase {
     const result = await this.db
       .delete(pgGuestbookMessages)
       .where(eq(pgGuestbookMessages.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  /* ── 碎碎念（/notes · /now） ─── */
+
+  private parseStringList(raw: string): string[] {
+    try {
+      const parsed: unknown = JSON.parse(raw || "[]");
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private toNote(row: typeof pgNotes.$inferSelect): Note {
+    return {
+      id: row.id,
+      content: row.content,
+      mediaUrls: this.parseStringList(row.mediaUrls),
+      linkUrl: row.linkUrl,
+      linkTitle: row.linkTitle,
+      tags: this.parseStringList(row.tags),
+      pinned: row.pinned,
+      published: row.published,
+      createdAt: this.ts(row.createdAt),
+      updatedAt: this.ts(row.updatedAt),
+    };
+  }
+
+  async getPublishedNotes(limit = 31, beforeId?: number): Promise<Note[]> {
+    const rows = await this.db
+      .select()
+      .from(pgNotes)
+      .where(and(
+        eq(pgNotes.published, true),
+        beforeId === undefined ? undefined : lt(pgNotes.id, beforeId),
+      ))
+      .orderBy(desc(pgNotes.pinned), desc(pgNotes.id))
+      .limit(limit);
+    return rows.map((row) => this.toNote(row));
+  }
+
+  async getAllNotes(limit = 51, beforeId?: number): Promise<Note[]> {
+    const rows = await this.db
+      .select()
+      .from(pgNotes)
+      .where(beforeId === undefined ? undefined : lt(pgNotes.id, beforeId))
+      .orderBy(desc(pgNotes.pinned), desc(pgNotes.id))
+      .limit(limit);
+    return rows.map((row) => this.toNote(row));
+  }
+
+  async createNote(input: CreateNoteInput): Promise<Note> {
+    const [created] = await this.db
+      .insert(pgNotes)
+      .values({
+        content: input.content,
+        mediaUrls: JSON.stringify(input.mediaUrls ?? []),
+        linkUrl: input.linkUrl ?? "",
+        linkTitle: input.linkTitle ?? "",
+        tags: JSON.stringify(input.tags ?? []),
+        pinned: input.pinned ?? false,
+        published: input.published ?? true,
+      })
+      .returning();
+    return this.toNote(created);
+  }
+
+  async updateNote(id: number, input: UpdateNoteInput): Promise<Note | null> {
+    const patch: Record<string, unknown> = {
+      updatedAt: new Date(),
+    };
+    if (input.content !== undefined) patch.content = input.content;
+    if (input.mediaUrls !== undefined) patch.mediaUrls = JSON.stringify(input.mediaUrls);
+    if (input.linkUrl !== undefined) patch.linkUrl = input.linkUrl;
+    if (input.linkTitle !== undefined) patch.linkTitle = input.linkTitle;
+    if (input.tags !== undefined) patch.tags = JSON.stringify(input.tags);
+    if (input.pinned !== undefined) patch.pinned = input.pinned;
+    if (input.published !== undefined) patch.published = input.published;
+
+    const [updated] = await this.db
+      .update(pgNotes)
+      .set(patch)
+      .where(eq(pgNotes.id, id))
+      .returning();
+    return updated ? this.toNote(updated) : null;
+  }
+
+  async deleteNote(id: number): Promise<boolean> {
+    const result = await this.db
+      .delete(pgNotes)
+      .where(eq(pgNotes.id, id))
       .returning();
     return result.length > 0;
   }

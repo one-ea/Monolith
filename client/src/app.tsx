@@ -21,6 +21,7 @@ const AdminLayout = lazy(() => import("@/components/admin-layout").then((m) => (
 const PostPage = lazy(() => import("@/pages/post").then((m) => ({ default: m.PostPage })));
 const DocsPage = lazy(() => import("@/pages/docs").then((m) => ({ default: m.DocsPage })));
 const ArchivePage = lazy(() => import("@/pages/archive").then((m) => ({ default: m.ArchivePage })));
+const NotesPage = lazy(() => import("@/pages/notes").then((m) => ({ default: m.NotesPage })));
 const AboutPage = lazy(() => import("@/pages/about").then((m) => ({ default: m.AboutPage })));
 const FriendsPage = lazy(() => import("@/pages/friends").then((m) => ({ default: m.FriendsPage })));
 const GuestbookPage = lazy(() => import("@/pages/guestbook").then((m) => ({ default: m.GuestbookPage })));
@@ -33,6 +34,7 @@ const AdminPages = lazy(() => import("@/pages/admin/pages").then((m) => ({ defau
 const AdminComments = lazy(() => import("@/pages/admin/comments").then((m) => ({ default: m.AdminComments })));
 const AdminFriends = lazy(() => import("@/pages/admin/friends").then((m) => ({ default: m.AdminFriends })));
 const AdminGuestbook = lazy(() => import("@/pages/admin/guestbook").then((m) => ({ default: m.AdminGuestbook })));
+const AdminNotes = lazy(() => import("@/pages/admin/notes").then((m) => ({ default: m.AdminNotes })));
 const AdminMedia = lazy(() => import("@/pages/admin/media").then((m) => ({ default: m.AdminMedia })));
 const AdminAnalytics = lazy(() => import("@/pages/admin/analytics").then((m) => ({ default: m.AdminAnalytics })));
 const AdminSeo = lazy(() => import("@/pages/admin/seo").then((m) => ({ default: m.AdminSeo })));
@@ -114,6 +116,7 @@ export function App() {
                 <Route path="/docs/:seriesSlug/:slug?" component={DocsPage} />
                 <Route path="/posts/:slug" component={PostPage} />
                 <Route path="/archive" component={ArchivePage} />
+                <Route path="/notes" component={NotesPage} />
                 <Route path="/about" component={AboutPage} />
                 <Route path="/friends" component={FriendsPage} />
                 <Route path="/guestbook" component={GuestbookPage} />
@@ -172,6 +175,7 @@ export function App() {
                   <Route path="/admin/comments"><AdminComments /></Route>
                   <Route path="/admin/friends"><AdminFriends /></Route>
                   <Route path="/admin/guestbook"><AdminGuestbook /></Route>
+                  <Route path="/admin/notes"><AdminNotes /></Route>
                   <Route path="/admin/media"><AdminMedia /></Route>
                   <Route path="/admin/analytics"><AdminAnalytics /></Route>
                   <Route path="/admin/seo"><AdminSeo /></Route>

@@ -7,11 +7,11 @@
 import { drizzle } from "drizzle-orm/libsql";
 import { createClient, type Client } from "@libsql/client";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { posts, tags, postTags, pages, comments, guestbookMessages, friendLinks, reactions, visits, postVersions, contentLocks, unlockAttempts } from "../../db/schema";
+import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, reactions, visits, postVersions, contentLocks, unlockAttempts } from "../../db/schema";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
-  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, FriendLink, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
+  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
@@ -214,6 +214,7 @@ export class TursoAdapter implements IDatabase {
     await this.ensurePinnedColumn();
     await this.ensureCommentsTable();
     await this.ensureGuestbookMessagesTable();
+    await this.ensureNotesTable();
     await this.ensureFriendLinksTable();
     await this.ensureAccessTables();
 
@@ -348,6 +349,22 @@ export class TursoAdapter implements IDatabase {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`);
     await this.db.run(sql`CREATE INDEX IF NOT EXISTS guestbook_messages_approved_idx ON guestbook_messages(approved, id DESC)`);
+  }
+
+  private async ensureNotesTable(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      content TEXT NOT NULL,
+      media_urls TEXT NOT NULL DEFAULT '[]',
+      link_url TEXT NOT NULL DEFAULT '',
+      link_title TEXT NOT NULL DEFAULT '',
+      tags TEXT NOT NULL DEFAULT '[]',
+      pinned INTEGER NOT NULL DEFAULT 0,
+      published INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS notes_published_pinned_created_idx ON notes(published, pinned, id DESC)`);
   }
 
   private async ensureFriendLinksTable(): Promise<void> {
@@ -1343,6 +1360,99 @@ export class TursoAdapter implements IDatabase {
     const result = await this.db
       .delete(guestbookMessages)
       .where(eq(guestbookMessages.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  /* ── 碎碎念（/notes · /now） ─── */
+
+  private parseStringList(raw: string): string[] {
+    try {
+      const parsed: unknown = JSON.parse(raw || "[]");
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private toNote(row: typeof notes.$inferSelect): Note {
+    return {
+      id: row.id,
+      content: row.content,
+      mediaUrls: this.parseStringList(row.mediaUrls),
+      linkUrl: row.linkUrl,
+      linkTitle: row.linkTitle,
+      tags: this.parseStringList(row.tags),
+      pinned: row.pinned,
+      published: row.published,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  async getPublishedNotes(limit = 31, beforeId?: number): Promise<Note[]> {
+    const rows = await this.db
+      .select()
+      .from(notes)
+      .where(and(
+        eq(notes.published, true),
+        beforeId === undefined ? undefined : lt(notes.id, beforeId),
+      ))
+      .orderBy(desc(notes.pinned), desc(notes.id))
+      .limit(limit);
+    return rows.map((row) => this.toNote(row));
+  }
+
+  async getAllNotes(limit = 51, beforeId?: number): Promise<Note[]> {
+    const rows = await this.db
+      .select()
+      .from(notes)
+      .where(beforeId === undefined ? undefined : lt(notes.id, beforeId))
+      .orderBy(desc(notes.pinned), desc(notes.id))
+      .limit(limit);
+    return rows.map((row) => this.toNote(row));
+  }
+
+  async createNote(input: CreateNoteInput): Promise<Note> {
+    const [created] = await this.db
+      .insert(notes)
+      .values({
+        content: input.content,
+        mediaUrls: JSON.stringify(input.mediaUrls ?? []),
+        linkUrl: input.linkUrl ?? "",
+        linkTitle: input.linkTitle ?? "",
+        tags: JSON.stringify(input.tags ?? []),
+        pinned: input.pinned ?? false,
+        published: input.published ?? true,
+      })
+      .returning();
+    return this.toNote(created);
+  }
+
+  async updateNote(id: number, input: UpdateNoteInput): Promise<Note | null> {
+    const patch: Record<string, unknown> = {
+      updatedAt: sql`(datetime('now'))`,
+    };
+    if (input.content !== undefined) patch.content = input.content;
+    if (input.mediaUrls !== undefined) patch.mediaUrls = JSON.stringify(input.mediaUrls);
+    if (input.linkUrl !== undefined) patch.linkUrl = input.linkUrl;
+    if (input.linkTitle !== undefined) patch.linkTitle = input.linkTitle;
+    if (input.tags !== undefined) patch.tags = JSON.stringify(input.tags);
+    if (input.pinned !== undefined) patch.pinned = input.pinned;
+    if (input.published !== undefined) patch.published = input.published;
+
+    const [updated] = await this.db
+      .update(notes)
+      .set(patch)
+      .where(eq(notes.id, id))
+      .returning();
+    return updated ? this.toNote(updated) : null;
+  }
+
+  async deleteNote(id: number): Promise<boolean> {
+    const result = await this.db
+      .delete(notes)
+      .where(eq(notes.id, id))
       .returning();
     return result.length > 0;
   }

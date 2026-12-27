@@ -39,9 +39,10 @@ import {
 import { writeAnalyticsPoint, isWebsiteAllowed } from "./analytics/ae-tracker";
 import { queryAEAnalytics } from "./analytics/ae-query";
 import { attachAnalyticsInsights } from "./analytics/insights";
+import { parseCreateNoteInput, parseUpdateNoteInput } from "./note-input";
 import {
   buildPublicLinkGraph, countContentChars, diffMarkdown, netContentDelta,
-  normalizeRssOrigin, renderLlmsTxt, renderLlmsFullTxt, renderRssFeed,
+  normalizeRssOrigin, renderLlmsTxt, renderLlmsFullTxt, renderNotesRssFeed, renderRssFeed,
   RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, validateCustomThemeJson, type RssFeed,
 } from "@monolith/seo-core";
 
@@ -1266,6 +1267,25 @@ app.get("/api/guestbook", async (c) => {
   });
 });
 
+// 获取公开碎碎念列表（/notes · /now）
+app.get("/api/notes", async (c) => {
+  const beforeId = Number.parseInt(c.req.query("before") || "", 10);
+  const rawLimit = Number.parseInt(c.req.query("limit") || "20", 10);
+  const pageSize = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 20;
+  const rows = await c.get("db").getPublishedNotes(
+    pageSize + 1,
+    Number.isInteger(beforeId) && beforeId > 0 ? beforeId : undefined,
+  );
+  const hasMore = rows.length > pageSize;
+  const items = rows.slice(0, pageSize);
+  c.header("Cache-Control", "public, max-age=15, s-maxage=60, stale-while-revalidate=30");
+  return c.json({
+    items,
+    hasMore,
+    nextBeforeId: hasMore ? items.at(-1)?.id ?? null : null,
+  });
+});
+
 // 提交留言板留言（公开接口，需审核后才显示）
 app.post("/api/guestbook", async (c) => {
   const ip = getClientIp(c);
@@ -1610,6 +1630,41 @@ app.get("/rss.xml", async (c) => {
   if (withMarkdown) return c.json(feed, 200, { "Cache-Control": "no-store" });
 
   return new Response(renderRssFeed(feed), {
+    headers: { "Content-Type": RSS_CONTENT_TYPE, "Cache-Control": RSS_CACHE_CONTROL },
+  });
+});
+
+// 独立碎碎念 RSS 2.0 源（/notes/rss.xml，仅输出已发布公开动态）
+app.get("/notes/rss.xml", async (c) => {
+  const db = c.get("db");
+  const settings = await db.getSettings();
+  if (settings.rss_enabled === "false") return c.text("RSS 未开启", 404);
+
+  const items = await db.getPublishedNotes(30);
+  const configuredOrigin = normalizeRssOrigin(settings.site_origin) ?? normalizeRssOrigin(c.env.SITE_ORIGIN);
+  const siteOrigin = configuredOrigin ?? new URL(c.req.url).origin;
+  const buildDate = new Date().toUTCString();
+
+  const xml = renderNotesRssFeed({
+    siteTitle: settings.site_title || "Monolith",
+    siteDescription: settings.site_description || "",
+    siteOrigin,
+    buildDate,
+    items: items.map((note) => {
+      const pubDate = parseUtcDate(note.createdAt);
+      return {
+        id: note.id,
+        content: note.content,
+        linkUrl: note.linkUrl,
+        linkTitle: note.linkTitle,
+        mediaUrls: note.mediaUrls,
+        tags: note.tags,
+        pubDate: Number.isNaN(pubDate.getTime()) ? buildDate : pubDate.toUTCString(),
+      };
+    }),
+  });
+
+  return new Response(xml, {
     headers: { "Content-Type": RSS_CONTENT_TYPE, "Cache-Control": RSS_CACHE_CONTROL },
   });
 });
@@ -2294,6 +2349,53 @@ app.delete("/api/admin/guestbook/:id", async (c) => {
   const db = c.get("db");
   const ok = await db.deleteGuestbookMessage(id);
   if (!ok) return c.json({ error: "留言不存在" }, 404);
+  return c.json({ success: true });
+});
+
+// 碎碎念管理（复用管理员鉴权 + MCP_API_TOKEN 快捷发文）
+app.get("/api/admin/notes", async (c) => {
+  const beforeId = Number.parseInt(c.req.query("before") || "", 10);
+  const rawLimit = Number.parseInt(c.req.query("limit") || "50", 10);
+  const pageSize = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+  const rows = await c.get("db").getAllNotes(
+    pageSize + 1,
+    Number.isInteger(beforeId) && beforeId > 0 ? beforeId : undefined,
+  );
+  const hasMore = rows.length > pageSize;
+  const items = rows.slice(0, pageSize);
+  return c.json({
+    items,
+    hasMore,
+    nextBeforeId: hasMore ? items.at(-1)?.id ?? null : null,
+  });
+});
+
+app.post("/api/admin/notes", async (c) => {
+  const parsed = await readJson<Record<string, unknown>>(c);
+  if (!parsed.ok) return parsed.response;
+  const validated = parseCreateNoteInput(parsed.body);
+  if (!validated.ok) return c.json({ error: validated.error }, 400);
+  const created = await c.get("db").createNote(validated.data);
+  return c.json(created, 201);
+});
+
+app.put("/api/admin/notes/:id", async (c) => {
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const parsed = await readJson<Record<string, unknown>>(c);
+  if (!parsed.ok) return parsed.response;
+  const validated = parseUpdateNoteInput(parsed.body);
+  if (!validated.ok) return c.json({ error: validated.error }, 400);
+  const updated = await c.get("db").updateNote(id, validated.data);
+  if (!updated) return c.json({ error: "碎碎念不存在" }, 404);
+  return c.json(updated);
+});
+
+app.delete("/api/admin/notes/:id", async (c) => {
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const ok = await c.get("db").deleteNote(id);
+  if (!ok) return c.json({ error: "碎碎念不存在" }, 404);
   return c.json({ success: true });
 });
 

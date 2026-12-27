@@ -20,6 +20,7 @@ const NAV_GROUPS: {
       { href: "/admin/comments", icon: "message", label: "互动审核" },
       { href: "/admin/friends", icon: "link2", label: "友链管理" },
       { href: "/admin/guestbook", icon: "message", label: "留言板" },
+      { href: "/admin/notes", icon: "note", label: "碎碎念" },
     ],
   },
   {

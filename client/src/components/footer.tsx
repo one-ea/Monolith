@@ -47,6 +47,7 @@ function EdgeBadge() {
 
 const STATIC_FOOTER_LINKS = [
   { href: "/archive", label: "归档" },
+  { href: "/notes", label: "碎碎念" },
   { href: "/about", label: "关于" },
   { href: "/privacy", label: "隐私政策" },
 ];
