@@ -16,6 +16,7 @@ import { Popover, PopoverTrigger, PopoverContent, PopoverTitle, PopoverDescripti
 import Editor, { type Monaco } from "@monaco-editor/react";
 import type * as MonacoTypes from "monaco-editor";
 import { useSiteSettings } from "@/lib/site-settings";
+import { useMermaidRenderer } from "@/hooks/use-mermaid";
 import { formatSiteDate } from "@/lib/date-format";
 import { createFallbackSlug, generateSlug } from "@/lib/slug";
 
@@ -196,6 +197,7 @@ export function AdminEditor() {
   const [syncScroll, setSyncScroll] = useState(true);
   const syncScrollRef = useRef(true);
   const previewRef = useRef<HTMLDivElement>(null);
+  useMermaidRenderer(previewRef, showPreview ? previewHtml : "");
   const hasCardCover = Boolean(form.coverImage.trim());
   const cardImageMode = getArticleCardImageMode(form.cardWidth, form.cardHeight, hasCardCover);
   const cardImageModeLabel = CARD_IMAGE_MODE_LABEL[cardImageMode];

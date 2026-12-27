@@ -7,6 +7,7 @@ import { fetchLinkGraph, fetchPost, LockedPostError, ApiError, type Post, type L
 import { UnlockGate } from "@/components/unlock-gate";
 import { renderMarkdown, renderMarkdownAsync, extractHeadings, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
 import { handleCopyCodeClick } from "@/lib/copy-code";
+import { useMermaidRenderer } from "@/hooks/use-mermaid";
 import { Icon } from "@/components/ui/icon";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { QuoteCardDialog, SelectionQuoteToolbar, type SelectedQuoteState } from "@/components/quote-card-dialog";
@@ -209,6 +210,7 @@ export function PostPage() {
 
   // 图片渐进淡入（Intersection Observer）
   const contentRef = useRef<HTMLDivElement>(null);
+  useMermaidRenderer(contentRef, htmlContent);
 
   // 石碑阅读模式下跟踪实时阅读进度（%），并在正文加载 / 排版 / KaTeX 重排导致文档高度变化时同步重算
   useEffect(() => {

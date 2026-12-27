@@ -13,6 +13,7 @@ import { formatSiteDate } from "@/lib/date-format";
 import { useSiteSettings } from "@/lib/site-settings";
 import { buildSeriesOverviewSummary, splitSeriesReadme } from "@/lib/series-readme";
 import { handleCopyCodeClick } from "@/lib/copy-code";
+import { useMermaidRenderer } from "@/hooks/use-mermaid";
 import { resolveLightboxClick, type LightboxImageItem } from "@/lib/prose-images";
 
 const README_SENTINEL = "__readme__";
@@ -95,6 +96,7 @@ export function DocsPage() {
   const [lightboxImages, setLightboxImages] = useState<LightboxImageItem[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  useMermaidRenderer(contentRef, htmlContent);
 
   const handleProseClick = (event: MouseEvent<HTMLDivElement>) => {
     handleCopyCodeClick(event);
