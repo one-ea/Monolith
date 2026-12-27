@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { getToken } from "@/lib/api";
 import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode, type SiteThemeMode, type Theme } from "@/lib/site-theme";
+import { ThemeSdkPanel } from "@/components/admin/theme-sdk-panel";
 import {
   parseCustomSnippets,
   serializeCustomSnippets,
@@ -45,6 +46,7 @@ type Settings = {
   turnstile_sitekey: string;
   site_theme_mode: string;
   site_theme_design: string;
+  custom_theme_json: string;
   custom_snippets: string;
   site_origin: string;
   webhook_urls: string;
@@ -100,6 +102,7 @@ const defaultSettings: Settings = {
   turnstile_sitekey: "",
   site_theme_mode: "system",
   site_theme_design: "classic",
+  custom_theme_json: "",
   custom_snippets: "",
   site_origin: "",
   webhook_urls: "",
@@ -731,6 +734,13 @@ export function AdminSettings() {
                   </div>
                   <p className="text-[11px] leading-[1.55] text-muted-foreground">点击即在本页即时预览；保存后对全站生效，未保存的改动刷新后会还原。</p>
                 </Card>
+                <div className="mt-[16px]">
+                  <ThemeSdkPanel
+                    value={settings.custom_theme_json}
+                    siteTitle={settings.site_title || "Monolith"}
+                    onChange={(nextJson) => updateSetting("custom_theme_json", nextJson)}
+                  />
+                </div>
               </div>
             </div>
           )}

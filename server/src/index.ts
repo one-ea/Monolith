@@ -42,7 +42,7 @@ import { attachAnalyticsInsights } from "./analytics/insights";
 import {
   countContentChars, diffMarkdown, netContentDelta,
   normalizeRssOrigin, renderLlmsTxt, renderLlmsFullTxt, renderRssFeed,
-  RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, type RssFeed,
+  RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, validateCustomThemeJson, type RssFeed,
 } from "@monolith/seo-core";
 
 /* ── 类型定义 ──────────────────────────────── */
@@ -1449,6 +1449,12 @@ app.get("/api/settings/public", async (c) => {
     turnstile_sitekey: all.turnstile_sitekey || "",
     site_theme_mode: all.site_theme_mode === "light" || all.site_theme_mode === "dark" ? all.site_theme_mode : "system",
     site_theme_design: all.site_theme_design === "apple" || all.site_theme_design === "pixel" ? all.site_theme_design : "classic",
+    custom_theme_json: (() => {
+      const raw = all.custom_theme_json || "";
+      if (!raw.trim()) return "";
+      const checked = validateCustomThemeJson(raw);
+      return checked.ok ? JSON.stringify(checked.theme) : "";
+    })(),
     custom_snippets: all.custom_snippets || "",
   });
 });

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { getToken } from "@/lib/api";
 import { platforms, type ImportResult, type PlatformInfo } from "@/lib/importers";
+import { buildStaticExportZip, type StaticBackupInput } from "@/lib/static-export";
+import type { StaticExportTarget } from "@monolith/seo-core";
 import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
 import { Button } from "@/components/ui/button";
@@ -116,6 +118,8 @@ export function AdminBackup() {
   const [deleteTarget, setDeleteTarget] = useState<R2Backup | null>(null);
   const [lastResult, setLastResult] = useState<{ title: string; detail: string } | null>(null);
   const [webdavConfig, setWebdavConfig] = useState({ url: "", username: "", password: "", path: "/monolith-backups" });
+  const [exportTarget, setExportTarget] = useState<StaticExportTarget>("hugo");
+  const [exportPublicOnly, setExportPublicOnly] = useState(true);
   const localFileRef = useRef<HTMLInputElement>(null);
   const migrationFileRef = useRef<HTMLInputElement>(null);
 
@@ -242,6 +246,54 @@ export function AdminBackup() {
       showMsg(`已下载本地备份，包含 ${data.meta?.postCount || 0} 篇文章`, "success");
     } catch {
       showMsg("导出失败", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const downloadStaticZip = async () => {
+    setBusy("static-export");
+    try {
+      const [exportRes, pagesRes, notesRes, locksRes] = await Promise.all([
+        fetch("/api/admin/backup/export", { headers: authHeaders }),
+        fetch("/api/admin/pages", { headers: authHeaders }).catch(() => null),
+        fetch("/api/admin/notes?limit=100", { headers: authHeaders }).catch(() => null),
+        fetch("/api/admin/locks", { headers: authHeaders }).catch(() => null),
+      ]);
+      if (!exportRes.ok) throw new Error("导出文章数据失败");
+      if (exportPublicOnly && (!locksRes || !locksRes.ok)) {
+        throw new Error("读取访问锁清单失败，为防止加密内容外泄已中止公开导出");
+      }
+      const backupData = (await exportRes.json()) as StaticBackupInput;
+      const pagesData = pagesRes && pagesRes.ok ? await pagesRes.json() : [];
+      const notesPayload = notesRes && notesRes.ok ? await notesRes.json() : null;
+      const notesData = Array.isArray(notesPayload?.items) ? notesPayload.items : [];
+      const locksData = locksRes && locksRes.ok ? await locksRes.json() : [];
+
+      const result = buildStaticExportZip(
+        {
+          ...backupData,
+          pages: Array.isArray(pagesData) ? pagesData : [],
+          notes: notesData,
+          locks: Array.isArray(locksData) ? locksData : [],
+        },
+        { target: exportTarget, publicOnly: exportPublicOnly },
+      );
+
+      const zipCopy = new Uint8Array(result.archive.byteLength);
+      zipCopy.set(result.archive);
+      const blob = new Blob([zipCopy], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = result.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showMsg(`已导出 ${result.postCount} 篇文章、${result.pageCount} 个独立页、${result.noteCount} 条碎碎念、${result.mediaCount} 条媒体索引`, "success");
+    } catch (err) {
+      showMsg(err instanceof Error ? err.message : "静态导出失败", "error");
     } finally {
       setBusy("");
     }
@@ -517,6 +569,56 @@ export function AdminBackup() {
                     </div>
                   ))
                 )}
+              </div>
+            </div>
+          </Card>
+
+          <Card className="bg-card/30 p-[14px] shadow-none">
+            <SectionTitle icon="file-text" title="导出静态 Markdown 包（反锁死）" desc="一键打包为带标准 YAML Frontmatter 的 .zip 文件与媒体清单，随时迁移至 Hugo / Astro / Hexo。" />
+            <div className="mt-[12px] flex flex-col gap-[10px] rounded-lg border border-border/18 bg-background/25 p-[12px]">
+              <div className="flex flex-wrap items-center gap-[8px]" role="group" aria-label="静态导出目标格式">
+                {([
+                  { id: "hugo", label: "Hugo" },
+                  { id: "astro", label: "Astro" },
+                  { id: "hexo", label: "Hexo" },
+                  { id: "markdown", label: "通用 Markdown" },
+                ] as const).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setExportTarget(item.id)}
+                    aria-pressed={exportTarget === item.id}
+                    className={`inline-flex min-h-[36px] items-center rounded-md border px-[12px] text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                      exportTarget === item.id
+                        ? "border-primary bg-accent font-medium text-foreground"
+                        : "border-border/40 bg-background text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col gap-[10px] sm:flex-row sm:items-center sm:justify-between">
+                <label className="inline-flex cursor-pointer items-center gap-[8px] text-[12px] text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={exportPublicOnly}
+                    onChange={(event) => setExportPublicOnly(event.target.checked)}
+                    className="h-[16px] w-[16px] rounded border-border accent-primary"
+                  />
+                  <span>仅导出公开且未加锁内容（排除草稿、未列出及命中文章/标签/分类/系列锁的文章）</span>
+                </label>
+                <Button
+                  variant="primary"
+                  className="min-h-[44px] shrink-0 px-[14px] text-[13px]"
+                  onClick={() => void downloadStaticZip()}
+                  disabled={Boolean(busy)}
+                  loading={busy === "static-export"}
+                  type="button"
+                >
+                  {busy !== "static-export" && <Icon name="download" className="size-4" />}
+                  导出 Markdown ZIP
+                </Button>
               </div>
             </div>
           </Card>

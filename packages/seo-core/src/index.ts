@@ -11,3 +11,5 @@ export * from "./scoring";
 export * from "./image-size";
 export * from "./revision";
 export * from "./rss";
+export * from "./frontmatter";
+export * from "./theme-schema";

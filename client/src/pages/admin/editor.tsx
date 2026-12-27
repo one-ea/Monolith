@@ -6,6 +6,7 @@ import { renderMarkdown, hasMathFormula, isKatexLoaded, ensureKatexLoaded } from
 import { analyzePost } from "@/lib/seo-analyzer";
 import { buildPageDocument, runAudit, summarizeAudit, type SiteContext } from "@monolith/seo-core";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { OgGeneratorDialog } from "@/components/admin/og-generator-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -145,6 +146,7 @@ export function AdminEditor() {
   const [postLoadError, setPostLoadError] = useState("");
   const [hasPassword, setHasPassword] = useState(false);
   const [inheritedLocks, setInheritedLocks] = useState<LockInfo[]>([]);
+  const [ogDialogOpen, setOgDialogOpen] = useState(false);
   const [passwordValue, setPasswordValue] = useState("");
   const [passwordChange, setPasswordChange] = useState(false);
   const [removePassword, setRemovePassword] = useState(false);
@@ -929,6 +931,15 @@ export function AdminEditor() {
                         }}
                       />
                     </label>
+                    <button
+                      type="button"
+                      onClick={() => setOgDialogOpen(true)}
+                      className="inline-flex h-[34px] shrink-0 items-center gap-[4px] rounded-lg border border-border bg-background px-[10px] text-[12px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      title="本地生成 1200×630 石碑 OG 分享封面"
+                    >
+                      <Icon name="sparkles" className="h-[12px] w-[12px]" />
+                      <span className="hidden sm:inline">生成 OG</span>
+                    </button>
                     {form.coverImage && (
                       <div className="h-[30px] w-[48px] shrink-0 overflow-hidden rounded-md border border-border/25">
                         <img src={form.coverImage} alt="封面预览" className="h-full w-full object-cover" />
@@ -1410,6 +1421,24 @@ export function AdminEditor() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <OgGeneratorDialog
+        open={ogDialogOpen}
+        onOpenChange={setOgDialogOpen}
+        siteTitle={siteSettings.site_title.trim() || "Monolith"}
+        slug={form.slug}
+        title={form.title}
+        excerpt={form.excerpt}
+        content={form.content}
+        category={form.category}
+        tags={form.tags.split(",").map((tag) => tag.trim()).filter(Boolean)}
+        isLocked={Boolean((hasPassword && !removePassword) || passwordValue.trim() || inheritedLocks.length > 0)}
+        onUploadGenerated={async (file) => {
+          const result = await uploadImage(file);
+          updateField("coverImage", result.url);
+          showMsg("石碑 OG 封面已上传并设为封面", "success");
+        }}
+      />
 
     </div>
   );
