@@ -18,7 +18,7 @@ function createEnv(mockD1: unknown) {
     DB: mockD1,
     BUCKET: {},
     AUTO_SCHEMA_MIGRATION: "false",
-    JWT_SECRET: "test-jwt-secret-webmention-123456",
+    JWT_SECRET: "test-jwt-secret",
     MCP_API_TOKEN: "test-mcp-webmention-token-654321",
     SITE_ORIGIN: "https://blog.example.com",
   };

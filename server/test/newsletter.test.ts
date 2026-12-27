@@ -20,7 +20,7 @@ function createEnv(mockD1: unknown, extra: Record<string, unknown> = {}) {
     DB: mockD1,
     BUCKET: {},
     AUTO_SCHEMA_MIGRATION: "false",
-    JWT_SECRET: "test-jwt-secret-for-newsletter-123456",
+    JWT_SECRET: "test-jwt-secret",
     MCP_API_TOKEN: "test-mcp-newsletter-token-987654",
     RESEND_API_KEY: "re_test_key",
     RESEND_FROM: "Monolith <news@example.com>",
