@@ -127,6 +127,22 @@ export type FriendLink = {
   createdAt?: string;
   updatedAt?: string;
   reviewedAt?: string | null;
+  feedUrl?: string;
+  feedEnabled?: boolean;
+  feedLastFetchedAt?: string | null;
+  feedLastError?: string;
+};
+
+export type FriendFeedItem = {
+  id: number;
+  friendId: number;
+  friendName: string;
+  friendUrl: string;
+  friendAvatarUrl: string;
+  title: string;
+  url: string;
+  summary: string;
+  publishedAt: string;
 };
 
 export type FriendLinkInput = {
@@ -138,6 +154,8 @@ export type FriendLinkInput = {
   ownerEmail?: string;
   status?: FriendLinkStatus;
   sortOrder?: number;
+  feedUrl?: string;
+  feedEnabled?: boolean;
 };
 
 async function readError(res: Response, fallback: string): Promise<string> {
@@ -347,6 +365,10 @@ export async function fetchTags(): Promise<{ id: number; name: string }[]> {
 
 export async function fetchFriends(): Promise<FriendLink[]> {
   return fetchJsonWithCache<FriendLink[]>("/api/friends", 60_000);
+}
+
+export async function fetchFriendFeed(): Promise<{ items: FriendFeedItem[] }> {
+  return fetchJsonWithCache<{ items: FriendFeedItem[] }>("/api/friends/feed", 60_000);
 }
 
 export async function applyFriendLink(data: FriendLinkInput): Promise<{ success: boolean }> {
@@ -932,6 +954,24 @@ export async function approveFriend(id: number): Promise<void> {
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error(await readError(res, "审核失败"));
+}
+
+export async function refreshFriendFeed(id: number): Promise<{ status: string; added: number; error?: string }> {
+  const res = await fetch(`${API_BASE}/api/admin/friends/${id}/refresh-feed`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(await readError(res, "刷新订阅源失败"));
+  return res.json();
+}
+
+export async function refreshAllFriendFeeds(): Promise<{ results: Array<{ friendId: number; name: string; status: string; added: number; error?: string }> }> {
+  const res = await fetch(`${API_BASE}/api/admin/friends/refresh-feeds`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(await readError(res, "批量刷新订阅源失败"));
+  return res.json();
 }
 
 export async function rejectFriend(id: number): Promise<void> {

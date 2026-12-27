@@ -202,10 +202,41 @@ export const friendLinks = sqliteTable(
       .notNull()
       .default(sql`(datetime('now'))`),
     reviewedAt: text("reviewed_at"),
+    feedUrl: text("feed_url").notNull().default(""),
+    feedEnabled: integer("feed_enabled", { mode: "boolean" }).notNull().default(false),
+    feedLastFetchedAt: text("feed_last_fetched_at"),
+    feedLastError: text("feed_last_error").notNull().default(""),
+    feedEtag: text("feed_etag").notNull().default(""),
+    feedLastModified: text("feed_last_modified").notNull().default(""),
   },
   (table) => ({
     urlIdx: uniqueIndex("friend_links_url_idx").on(table.url),
     statusIdx: index("friend_links_status_idx").on(table.status),
+  })
+);
+
+/* ── 友链 RSS 聚合条目表 ───────────────────── */
+export const friendFeedItems = sqliteTable(
+  "friend_feed_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    friendId: integer("friend_id")
+      .notNull()
+      .references(() => friendLinks.id, { onDelete: "cascade" }),
+    itemGuid: text("item_guid").notNull(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    summary: text("summary").notNull().default(""),
+    publishedAt: text("published_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    fetchedAt: text("fetched_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    guidIdx: uniqueIndex("friend_feed_items_guid_idx").on(table.friendId, table.itemGuid),
+    publishedIdx: index("friend_feed_items_published_idx").on(table.publishedAt),
   })
 );
 

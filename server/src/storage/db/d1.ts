@@ -5,11 +5,11 @@
 
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, desc, inArray, lt, sql, type SQLWrapper } from "drizzle-orm";
-import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, reactions, visits, postVersions, contentLocks, unlockAttempts } from "../../db/schema";
+import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts } from "../../db/schema";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
-  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
+  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, FriendFeedItem, UpsertFriendFeedItemInput, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
@@ -83,7 +83,12 @@ export class D1Adapter implements IDatabase {
       comments: ["id", "post_id", "author_name", "author_email", "content", "approved", "parent_id", "is_admin", "created_at"],
       guestbook_messages: ["id", "author_name", "author_email", "content", "approved", "created_at"],
       notes: ["id", "content", "media_urls", "link_url", "link_title", "tags", "pinned", "published", "created_at", "updated_at"],
-      friend_links: ["id", "name", "url", "description", "avatar_url", "owner_name", "owner_email", "status", "source", "sort_order", "created_at", "updated_at", "reviewed_at"],
+      friend_links: [
+        "id", "name", "url", "description", "avatar_url", "owner_name", "owner_email",
+        "status", "source", "sort_order", "created_at", "updated_at", "reviewed_at",
+        "feed_url", "feed_enabled", "feed_last_fetched_at", "feed_last_error", "feed_etag", "feed_last_modified",
+      ],
+      friend_feed_items: ["id", "friend_id", "item_guid", "title", "url", "summary", "published_at", "fetched_at"],
       post_versions: ["id", "post_id", "title", "content", "excerpt", "created_at"],
       reactions: ["id", "post_slug", "type", "ip_hash", "created_at"],
       visits: ["id", "path", "country", "referer_domain", "device_type", "created_at"],
@@ -372,9 +377,34 @@ export class D1Adapter implements IDatabase {
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      reviewed_at TEXT
+      reviewed_at TEXT,
+      feed_url TEXT NOT NULL DEFAULT '',
+      feed_enabled INTEGER NOT NULL DEFAULT 0,
+      feed_last_fetched_at TEXT,
+      feed_last_error TEXT NOT NULL DEFAULT '',
+      feed_etag TEXT NOT NULL DEFAULT '',
+      feed_last_modified TEXT NOT NULL DEFAULT ''
     )`);
     await this.db.run(sql`CREATE INDEX IF NOT EXISTS friend_links_status_idx ON friend_links(status)`);
+    const columns = await this.getTableColumnSet("friend_links");
+    if (!columns.has("feed_url")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_url TEXT NOT NULL DEFAULT ''`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_enabled")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_enabled INTEGER NOT NULL DEFAULT 0`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_last_fetched_at")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_last_fetched_at TEXT`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_last_error")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_last_error TEXT NOT NULL DEFAULT ''`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_etag")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_etag TEXT NOT NULL DEFAULT ''`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_last_modified")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_last_modified TEXT NOT NULL DEFAULT ''`); } catch { /* 并发补列竞态忽略 */ } }
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS friend_feed_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      friend_id INTEGER NOT NULL REFERENCES friend_links(id) ON DELETE CASCADE,
+      item_guid TEXT NOT NULL,
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      published_at TEXT NOT NULL DEFAULT (datetime('now')),
+      fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS friend_feed_items_guid_idx ON friend_feed_items(friend_id, item_guid)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS friend_feed_items_published_idx ON friend_feed_items(published_at DESC)`);
   }
 
   /* ── 文章 ─────────────────────── */
@@ -1505,6 +1535,12 @@ export class D1Adapter implements IDatabase {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       reviewedAt: row.reviewedAt,
+      feedUrl: row.feedUrl,
+      feedEnabled: row.feedEnabled,
+      feedLastFetchedAt: row.feedLastFetchedAt,
+      feedLastError: row.feedLastError,
+      feedEtag: row.feedEtag,
+      feedLastModified: row.feedLastModified,
     };
   }
 
@@ -1541,6 +1577,8 @@ export class D1Adapter implements IDatabase {
         status: input.status || "pending",
         source: input.source || "manual",
         sortOrder: input.sortOrder ?? 0,
+        feedUrl: input.feedUrl || "",
+        feedEnabled: input.feedEnabled ?? false,
         reviewedAt: input.status === "approved" || input.status === "rejected" ? sql`datetime('now')` as never : null,
       })
       .returning();
@@ -1559,6 +1597,12 @@ export class D1Adapter implements IDatabase {
       ...(input.status !== undefined && { status: input.status }),
       ...(input.source !== undefined && { source: input.source }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
+      ...(input.feedUrl !== undefined && { feedUrl: input.feedUrl }),
+      ...(input.feedEnabled !== undefined && { feedEnabled: input.feedEnabled }),
+      ...(input.feedLastFetchedAt !== undefined && { feedLastFetchedAt: input.feedLastFetchedAt }),
+      ...(input.feedLastError !== undefined && { feedLastError: input.feedLastError }),
+      ...(input.feedEtag !== undefined && { feedEtag: input.feedEtag }),
+      ...(input.feedLastModified !== undefined && { feedLastModified: input.feedLastModified }),
       ...(input.status === "approved" || input.status === "rejected" ? { reviewedAt: sql`datetime('now')` as never } : {}),
       updatedAt: sql`datetime('now')` as never,
     };
@@ -1578,6 +1622,75 @@ export class D1Adapter implements IDatabase {
     if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
     const result = await this.db.delete(friendLinks).where(eq(friendLinks.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getFriendFeedItems(limit = 60): Promise<FriendFeedItem[]> {
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
+    const rows = await this.db
+      .select({
+        id: friendFeedItems.id,
+        friendId: friendFeedItems.friendId,
+        friendName: friendLinks.name,
+        friendUrl: sql<string>`${friendLinks.url}`.as("friend_url"),
+        friendAvatarUrl: friendLinks.avatarUrl,
+        guid: friendFeedItems.itemGuid,
+        title: friendFeedItems.title,
+        url: friendFeedItems.url,
+        summary: friendFeedItems.summary,
+        publishedAt: friendFeedItems.publishedAt,
+        fetchedAt: friendFeedItems.fetchedAt,
+      })
+      .from(friendFeedItems)
+      .innerJoin(friendLinks, eq(friendFeedItems.friendId, friendLinks.id))
+      .where(and(eq(friendLinks.status, "approved"), eq(friendLinks.feedEnabled, true)))
+      .orderBy(desc(friendFeedItems.publishedAt), desc(friendFeedItems.id))
+      .limit(limit);
+    return rows;
+  }
+
+  async upsertFriendFeedItems(items: UpsertFriendFeedItemInput[]): Promise<number> {
+    if (items.length === 0) return 0;
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
+    let affected = 0;
+    for (const item of items) {
+      await this.db
+        .insert(friendFeedItems)
+        .values({
+          friendId: item.friendId,
+          itemGuid: item.guid,
+          title: item.title,
+          url: item.url,
+          summary: item.summary,
+          publishedAt: item.publishedAt,
+        })
+        .onConflictDoUpdate({
+          target: [friendFeedItems.friendId, friendFeedItems.itemGuid],
+          set: {
+            title: item.title,
+            url: item.url,
+            summary: item.summary,
+            publishedAt: item.publishedAt,
+            fetchedAt: sql`(datetime('now'))`,
+          },
+        });
+      affected += 1;
+    }
+    return affected;
+  }
+
+  async getFeedFetchCandidates(limit = 5): Promise<FriendLink[]> {
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
+    const rows = await this.db
+      .select()
+      .from(friendLinks)
+      .where(and(
+        eq(friendLinks.status, "approved"),
+        eq(friendLinks.feedEnabled, true),
+        sql`length(trim(${friendLinks.feedUrl})) > 0`,
+      ))
+      .orderBy(sql`${friendLinks.feedLastFetchedAt} IS NOT NULL`, friendLinks.feedLastFetchedAt)
+      .limit(limit);
+    return rows.map((row) => this.toFriendLink(row));
   }
 
   async importFriendLinks(input: CreateFriendLinkInput[]): Promise<number> {

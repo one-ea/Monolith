@@ -40,6 +40,7 @@ import { writeAnalyticsPoint, isWebsiteAllowed } from "./analytics/ae-tracker";
 import { queryAEAnalytics } from "./analytics/ae-query";
 import { attachAnalyticsInsights } from "./analytics/insights";
 import { parseCreateNoteInput, parseUpdateNoteInput } from "./note-input";
+import { syncDueFriendFeeds, syncSingleFriendFeed } from "./friend-feeds";
 import {
   buildPublicLinkGraph, countContentChars, diffMarkdown, netContentDelta,
   normalizeRssOrigin, renderLlmsTxt, renderLlmsFullTxt, renderNotesRssFeed, renderRssFeed,
@@ -1522,6 +1523,32 @@ app.get("/api/friends", async (c) => {
     avatarUrl: link.avatarUrl || "",
     sortOrder: link.sortOrder ?? index,
   })));
+});
+
+// 公开：友链「朋友圈」RSS 聚合流（每站最多近期 3 条防刷屏，仅纯文本与 http/https 外链）
+app.get("/api/friends/feed", async (c) => {
+  const rows = await c.get("db").getFriendFeedItems(120);
+  const perFriendCount = new Map<number, number>();
+  const items = [];
+  for (const row of rows) {
+    const count = perFriendCount.get(row.friendId) ?? 0;
+    if (count >= 3) continue;
+    perFriendCount.set(row.friendId, count + 1);
+    items.push({
+      id: row.id,
+      friendId: row.friendId,
+      friendName: row.friendName,
+      friendUrl: row.friendUrl,
+      friendAvatarUrl: row.friendAvatarUrl,
+      title: row.title,
+      url: row.url,
+      summary: row.summary,
+      publishedAt: row.publishedAt,
+    });
+    if (items.length >= 60) break;
+  }
+  c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=60");
+  return c.json({ items });
 });
 
 app.post("/api/friends/apply", async (c) => {
@@ -3314,6 +3341,15 @@ app.post("/api/admin/friends", async (c) => {
   const url = normalizePublicUrl(body.url);
   if (!name || !url) return c.json({ error: "请填写名称和有效 URL" }, 400);
 
+  let feedUrl = "";
+  if (typeof body.feedUrl === "string" && body.feedUrl.trim()) {
+    const candidate = body.feedUrl.trim();
+    if (!isSafeOutboundHttpsUrl(candidate)) {
+      return c.json({ error: "订阅源仅允许安全的公网 HTTPS 地址" }, 400);
+    }
+    feedUrl = candidate;
+  }
+
   try {
     const link = await c.get("db").createFriendLink({
       name,
@@ -3325,6 +3361,8 @@ app.post("/api/admin/friends", async (c) => {
       status: body.status === "pending" || body.status === "rejected" ? body.status : "approved",
       source: "manual",
       sortOrder: typeof body.sortOrder === "number" ? body.sortOrder : 0,
+      feedUrl,
+      feedEnabled: Boolean(body.feedEnabled) && Boolean(feedUrl),
     });
     return c.json(link, 201);
   } catch {
@@ -3341,6 +3379,18 @@ app.put("/api/admin/friends/:id", async (c) => {
   const url = body.url === undefined ? undefined : normalizePublicUrl(body.url);
   if (body.url !== undefined && !url) return c.json({ error: "URL 无效" }, 400);
 
+  let feedUrl: string | undefined;
+  if (body.feedUrl !== undefined) {
+    const trimmed = typeof body.feedUrl === "string" ? body.feedUrl.trim() : "";
+    if (!trimmed) {
+      feedUrl = "";
+    } else if (!isSafeOutboundHttpsUrl(trimmed)) {
+      return c.json({ error: "订阅源仅允许安全的公网 HTTPS 地址" }, 400);
+    } else {
+      feedUrl = trimmed;
+    }
+  }
+
   const updated = await c.get("db").updateFriendLink(id, {
     ...(body.name !== undefined && { name: normalizeText(body.name, 80) }),
     ...(url !== undefined && { url }),
@@ -3350,9 +3400,26 @@ app.put("/api/admin/friends/:id", async (c) => {
     ...(body.ownerEmail !== undefined && { ownerEmail: normalizeOptionalEmail(body.ownerEmail) }),
     ...(body.status === "pending" || body.status === "approved" || body.status === "rejected" ? { status: body.status } : {}),
     ...(typeof body.sortOrder === "number" && { sortOrder: body.sortOrder }),
+    ...(feedUrl !== undefined && { feedUrl }),
+    ...(typeof body.feedEnabled === "boolean" && { feedEnabled: feedUrl === "" ? false : body.feedEnabled }),
   });
   if (!updated) return c.json({ error: "友链不存在" }, 404);
   return c.json(updated);
+});
+
+app.post("/api/admin/friends/:id/refresh-feed", async (c) => {
+  const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id)) return c.json({ error: "无效 ID" }, 400);
+  const db = c.get("db");
+  const friend = (await db.getAllFriendLinks()).find((item) => item.id === id);
+  if (!friend) return c.json({ error: "友链不存在" }, 404);
+  const result = await syncSingleFriendFeed(db, friend);
+  return c.json(result);
+});
+
+app.post("/api/admin/friends/refresh-feeds", async (c) => {
+  const results = await syncDueFriendFeeds(c.get("db"), 5);
+  return c.json({ results });
 });
 
 app.post("/api/admin/friends/:id/approve", async (c) => {
@@ -3866,6 +3933,17 @@ export default {
   fetch: app.fetch,
   async scheduled(event: any, env: Bindings, ctx: any) {
     const db = await createDatabase(env as unknown as Record<string, unknown>);
+    if (event?.cron === "0 */6 * * *") {
+      const feedSync = syncDueFriendFeeds(db, 5)
+        .then((results) => {
+          console.log(`[Cron] Synced ${results.length} friend feeds.`);
+        })
+        .catch(() => {});
+      if (ctx?.waitUntil) ctx.waitUntil(feedSync);
+      else await feedSync;
+      return;
+    }
+
     const count = await db.publishScheduledPosts();
     if (count > 0) {
       console.log(`[Cron] Published ${count} scheduled posts.`);

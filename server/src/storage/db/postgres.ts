@@ -7,11 +7,11 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgPostVersions, pgContentLocks, pgUnlockAttempts } from "../../db/schema-pg";
+import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts } from "../../db/schema-pg";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
-  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
+  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, FriendFeedItem, UpsertFriendFeedItemInput, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
@@ -216,6 +216,26 @@ export class PostgresAdapter implements IDatabase {
       )
     `;
     await this.client`CREATE INDEX IF NOT EXISTS pg_friend_links_status_idx ON friend_links(status)`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_url TEXT NOT NULL DEFAULT ''`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_enabled BOOLEAN NOT NULL DEFAULT false`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_last_fetched_at TIMESTAMPTZ`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_last_error TEXT NOT NULL DEFAULT ''`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_etag TEXT NOT NULL DEFAULT ''`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_last_modified TEXT NOT NULL DEFAULT ''`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS friend_feed_items (
+        id SERIAL PRIMARY KEY,
+        friend_id INTEGER NOT NULL REFERENCES friend_links(id) ON DELETE CASCADE,
+        item_guid TEXT NOT NULL,
+        title TEXT NOT NULL,
+        url TEXT NOT NULL,
+        summary TEXT NOT NULL DEFAULT '',
+        published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_friend_feed_items_guid_idx ON friend_feed_items(friend_id, item_guid)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_friend_feed_items_published_idx ON friend_feed_items(published_at DESC)`;
     await this.client`
       CREATE TABLE IF NOT EXISTS post_versions (
         id SERIAL PRIMARY KEY,
@@ -1413,6 +1433,12 @@ export class PostgresAdapter implements IDatabase {
       createdAt: this.ts(row.createdAt),
       updatedAt: this.ts(row.updatedAt),
       reviewedAt: this.nullableTs(row.reviewedAt),
+      feedUrl: row.feedUrl,
+      feedEnabled: row.feedEnabled,
+      feedLastFetchedAt: this.nullableTs(row.feedLastFetchedAt),
+      feedLastError: row.feedLastError,
+      feedEtag: row.feedEtag,
+      feedLastModified: row.feedLastModified,
     };
   }
 
@@ -1449,6 +1475,8 @@ export class PostgresAdapter implements IDatabase {
         status: input.status || "pending",
         source: input.source || "manual",
         sortOrder: input.sortOrder ?? 0,
+        feedUrl: input.feedUrl || "",
+        feedEnabled: input.feedEnabled ?? false,
         reviewedAt: input.status === "approved" || input.status === "rejected" ? new Date() : null,
       })
       .returning();
@@ -1467,6 +1495,14 @@ export class PostgresAdapter implements IDatabase {
       ...(input.status !== undefined && { status: input.status }),
       ...(input.source !== undefined && { source: input.source }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
+      ...(input.feedUrl !== undefined && { feedUrl: input.feedUrl }),
+      ...(input.feedEnabled !== undefined && { feedEnabled: input.feedEnabled }),
+      ...(input.feedLastFetchedAt !== undefined && {
+        feedLastFetchedAt: input.feedLastFetchedAt ? new Date(input.feedLastFetchedAt) : null,
+      }),
+      ...(input.feedLastError !== undefined && { feedLastError: input.feedLastError }),
+      ...(input.feedEtag !== undefined && { feedEtag: input.feedEtag }),
+      ...(input.feedLastModified !== undefined && { feedLastModified: input.feedLastModified }),
       ...(input.status === "approved" || input.status === "rejected" ? { reviewedAt: new Date() } : {}),
       updatedAt: new Date(),
     };
@@ -1486,6 +1522,81 @@ export class PostgresAdapter implements IDatabase {
     await this.ensureCoreTables();
     const result = await this.db.delete(pgFriendLinks).where(eq(pgFriendLinks.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getFriendFeedItems(limit = 60): Promise<FriendFeedItem[]> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select({
+        id: pgFriendFeedItems.id,
+        friendId: pgFriendFeedItems.friendId,
+        friendName: pgFriendLinks.name,
+        friendUrl: sql<string>`${pgFriendLinks.url}`.as("friend_url"),
+        friendAvatarUrl: pgFriendLinks.avatarUrl,
+        guid: pgFriendFeedItems.itemGuid,
+        title: pgFriendFeedItems.title,
+        url: pgFriendFeedItems.url,
+        summary: pgFriendFeedItems.summary,
+        publishedAt: pgFriendFeedItems.publishedAt,
+        fetchedAt: pgFriendFeedItems.fetchedAt,
+      })
+      .from(pgFriendFeedItems)
+      .innerJoin(pgFriendLinks, eq(pgFriendFeedItems.friendId, pgFriendLinks.id))
+      .where(and(eq(pgFriendLinks.status, "approved"), eq(pgFriendLinks.feedEnabled, true)))
+      .orderBy(desc(pgFriendFeedItems.publishedAt), desc(pgFriendFeedItems.id))
+      .limit(limit);
+    return rows.map((row) => ({
+      ...row,
+      publishedAt: this.ts(row.publishedAt),
+      fetchedAt: this.ts(row.fetchedAt),
+    }));
+  }
+
+  async upsertFriendFeedItems(items: UpsertFriendFeedItemInput[]): Promise<number> {
+    if (items.length === 0) return 0;
+    await this.ensureCoreTables();
+    let affected = 0;
+    for (const item of items) {
+      const parsedDate = new Date(item.publishedAt);
+      const publishedAt = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+      await this.db
+        .insert(pgFriendFeedItems)
+        .values({
+          friendId: item.friendId,
+          itemGuid: item.guid,
+          title: item.title,
+          url: item.url,
+          summary: item.summary,
+          publishedAt,
+        })
+        .onConflictDoUpdate({
+          target: [pgFriendFeedItems.friendId, pgFriendFeedItems.itemGuid],
+          set: {
+            title: item.title,
+            url: item.url,
+            summary: item.summary,
+            publishedAt,
+            fetchedAt: new Date(),
+          },
+        });
+      affected += 1;
+    }
+    return affected;
+  }
+
+  async getFeedFetchCandidates(limit = 5): Promise<FriendLink[]> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select()
+      .from(pgFriendLinks)
+      .where(and(
+        eq(pgFriendLinks.status, "approved"),
+        eq(pgFriendLinks.feedEnabled, true),
+        sql`length(trim(${pgFriendLinks.feedUrl})) > 0`,
+      ))
+      .orderBy(sql`${pgFriendLinks.feedLastFetchedAt} IS NOT NULL`, pgFriendLinks.feedLastFetchedAt)
+      .limit(limit);
+    return rows.map((row) => this.toFriendLink(row));
   }
 
   async importFriendLinks(input: CreateFriendLinkInput[]): Promise<number> {

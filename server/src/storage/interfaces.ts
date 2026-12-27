@@ -258,6 +258,35 @@ export type FriendLink = {
   createdAt: string;
   updatedAt: string;
   reviewedAt: string | null;
+  feedUrl?: string;
+  feedEnabled?: boolean;
+  feedLastFetchedAt?: string | null;
+  feedLastError?: string;
+  feedEtag?: string;
+  feedLastModified?: string;
+};
+
+export type FriendFeedItem = {
+  id: number;
+  friendId: number;
+  friendName: string;
+  friendUrl: string;
+  friendAvatarUrl: string;
+  guid: string;
+  title: string;
+  url: string;
+  summary: string;
+  publishedAt: string;
+  fetchedAt: string;
+};
+
+export type UpsertFriendFeedItemInput = {
+  friendId: number;
+  guid: string;
+  title: string;
+  url: string;
+  summary: string;
+  publishedAt: string;
 };
 
 export type CreateFriendLinkInput = {
@@ -270,9 +299,16 @@ export type CreateFriendLinkInput = {
   status?: FriendLinkStatus;
   source?: FriendLinkSource;
   sortOrder?: number;
+  feedUrl?: string;
+  feedEnabled?: boolean;
 };
 
-export type UpdateFriendLinkInput = Partial<CreateFriendLinkInput>;
+export type UpdateFriendLinkInput = Partial<CreateFriendLinkInput> & {
+  feedLastFetchedAt?: string | null;
+  feedLastError?: string;
+  feedEtag?: string;
+  feedLastModified?: string;
+};
 
 export type PostVersion = {
   id: number;
@@ -390,6 +426,9 @@ export interface IDatabase {
   rejectFriendLink(id: number): Promise<boolean>;
   deleteFriendLink(id: number): Promise<boolean>;
   importFriendLinks(input: CreateFriendLinkInput[]): Promise<number>;
+  getFriendFeedItems(limit?: number): Promise<FriendFeedItem[]>;
+  upsertFriendFeedItems(items: UpsertFriendFeedItemInput[]): Promise<number>;
+  getFeedFetchCandidates(limit?: number): Promise<FriendLink[]>;
 
   /* 系列 */
   getSeriesPosts(seriesSlug: string): Promise<{ slug: string; title: string; seriesOrder: number }[]>;

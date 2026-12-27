@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Link } from "wouter";
 import { Icon } from "@/components/ui/icon";
 import { LoadErrorNotice, REQUIRED_MARK_CLASS, StatusBanner } from "@/components/status-notice";
 import { SeoHead } from "@/components/seo-head";
@@ -99,6 +100,16 @@ export function FriendsPage() {
         <p className="mt-[8px] max-w-[620px] text-[14px] leading-[1.8] text-muted-foreground">
           这里收纳一些长期关注、风格相近或彼此认识的站点。申请会先进入后台审核，避免无效链接和重复提交。
         </p>
+        <div className="mt-[14px]">
+          <Link
+            href="/circle"
+            className="inline-flex min-h-[38px] items-center gap-[6px] rounded-md border border-border/25 bg-card/20 px-[12px] text-[12px] text-foreground transition-colors hover:border-border/50 hover:bg-card/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Icon name="rss" className="h-[13px] w-[13px]" />
+            <span>查看朋友圈最新动态</span>
+            <Icon name="arrow-right" className="h-[12px] w-[12px]" />
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-[24px] lg:grid-cols-[1fr_340px]">

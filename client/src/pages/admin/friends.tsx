@@ -6,6 +6,8 @@ import {
   deleteFriend,
   fetchAdminFriends,
   importSocialFriendLinks,
+  refreshAllFriendFeeds,
+  refreshFriendFeed,
   rejectFriend,
   updateAdminFriend,
   type FriendLink,
@@ -30,6 +32,8 @@ type FormState = {
   ownerEmail: string;
   status: FriendLinkStatus;
   sortOrder: number;
+  feedUrl: string;
+  feedEnabled: boolean;
 };
 
 const EMPTY_FORM: FormState = {
@@ -42,6 +46,8 @@ const EMPTY_FORM: FormState = {
   ownerEmail: "",
   status: "approved",
   sortOrder: 0,
+  feedUrl: "",
+  feedEnabled: false,
 };
 
 const STATUS_META: Record<FriendLinkStatus, { label: string; className: string }> = {
@@ -61,6 +67,8 @@ function toForm(link: FriendLink): FormState {
     ownerEmail: link.ownerEmail || "",
     status: link.status || "pending",
     sortOrder: link.sortOrder || 0,
+    feedUrl: link.feedUrl || "",
+    feedEnabled: Boolean(link.feedEnabled),
   };
 }
 
@@ -130,6 +138,8 @@ export function AdminFriends() {
         ownerEmail: form.ownerEmail,
         status: form.status,
         sortOrder: form.sortOrder,
+        feedUrl: form.feedUrl.trim(),
+        feedEnabled: form.feedEnabled && Boolean(form.feedUrl.trim()),
       };
       const saved = form.id
         ? await updateAdminFriend(form.id, payload)
@@ -205,6 +215,27 @@ export function AdminFriends() {
               {message.text}
             </span>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={async () => {
+              setSaving(true);
+              try {
+                const res = await refreshAllFriendFeeds();
+                await loadLinks();
+                setMessage({ type: "success", text: `已同步 ${res.results.length} 个订阅源` });
+              } catch (err) {
+                setMessage({ type: "error", text: err instanceof Error ? err.message : "刷新失败" });
+              } finally {
+                setSaving(false);
+              }
+            }}
+            disabled={saving}
+            className="min-h-[44px] px-[12px] text-[12px] sm:min-h-[36px]"
+          >
+            <Icon name="refresh" className="size-3.5" />
+            刷新朋友圈
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -289,9 +320,43 @@ export function AdminFriends() {
                           </a>
                           <span>排序 {link.sortOrder}</span>
                           <span>{link.createdAt ? formatSiteDate(link.createdAt, dateSettings) : "未记录"}</span>
+                          {link.feedUrl && (
+                            <span className={link.feedLastError ? "text-red-700 dark:text-red-400" : ""}>
+                              {link.feedEnabled ? "RSS 已启用" : "RSS 已暂停"}
+                              {link.feedLastError ? ` · 错误: ${link.feedLastError}` : ""}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-[2px] md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                        {link.feedUrl && link.feedEnabled && status === "approved" && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={async () => {
+                              setProcessing(link.id);
+                              try {
+                                const res = await refreshFriendFeed(link.id);
+                                await loadLinks();
+                                setMessage({
+                                  type: res.status === "error" ? "error" : "success",
+                                  text: res.status === "error" ? `抓取失败：${res.error || "未知错误"}` : `已刷新（${res.status === "not_modified" ? "无更新" : `同步 ${res.added} 条`}）`,
+                                });
+                              } catch (err) {
+                                setMessage({ type: "error", text: err instanceof Error ? err.message : "刷新失败" });
+                              } finally {
+                                setProcessing(null);
+                              }
+                            }}
+                            disabled={processing === link.id}
+                            title="抓取该站 RSS"
+                            aria-label={`抓取 ${link.name} RSS`}
+                            className="h-[44px] w-[44px] text-muted-foreground hover:text-foreground md:h-[34px] md:w-[34px]"
+                          >
+                            <Icon name="rss" className="size-3.5" />
+                          </Button>
+                        )}
                         {status !== "approved" && (
                           <Button type="button" variant="ghost" size="icon" onClick={() => runAction(link.id, "approve")} disabled={processing === link.id} title="通过" aria-label={`通过 ${link.name}`} className="h-[44px] w-[44px] text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-400 md:h-[34px] md:w-[34px]">
                             <Icon name="check" className="size-3.5" />
@@ -350,6 +415,22 @@ export function AdminFriends() {
               </select>
               <Input type="number" value={form.sortOrder} onChange={(e) => updateField("sortOrder", Number(e.target.value) || 0)} placeholder="排序" aria-label="排序值" className="text-[13px]" />
             </div>
+            <Input
+              value={form.feedUrl}
+              onChange={(e) => updateField("feedUrl", e.target.value)}
+              placeholder="RSS / Atom 订阅源（仅 HTTPS，可选）"
+              aria-label="RSS 订阅源地址"
+              className="text-[13px]"
+            />
+            <label className="flex cursor-pointer items-center gap-[8px] text-[12px] text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={form.feedEnabled}
+                onChange={(e) => updateField("feedEnabled", e.target.checked)}
+                className="h-[15px] w-[15px] accent-primary"
+              />
+              <span>启用朋友圈 RSS 自动聚合（每 6 小时）</span>
+            </label>
             <Button
               type="submit"
               variant="primary"

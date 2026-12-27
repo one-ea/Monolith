@@ -135,6 +135,14 @@ const RECONCILE_COLUMNS = {
     { name: "parent_id", sql: "parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE" },
     { name: "is_admin", sql: "is_admin INTEGER NOT NULL DEFAULT 0" },
   ],
+  friend_links: [
+    { name: "feed_url", sql: "feed_url TEXT NOT NULL DEFAULT ''" },
+    { name: "feed_enabled", sql: "feed_enabled INTEGER NOT NULL DEFAULT 0" },
+    { name: "feed_last_fetched_at", sql: "feed_last_fetched_at TEXT" },
+    { name: "feed_last_error", sql: "feed_last_error TEXT NOT NULL DEFAULT ''" },
+    { name: "feed_etag", sql: "feed_etag TEXT NOT NULL DEFAULT ''" },
+    { name: "feed_last_modified", sql: "feed_last_modified TEXT NOT NULL DEFAULT ''" },
+  ],
 };
 
 const options = parseArgs(process.argv.slice(2));
@@ -213,7 +221,19 @@ runWrangler(
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
-    CREATE INDEX IF NOT EXISTS notes_published_pinned_created_idx ON notes(published, pinned, id DESC);`,
+    CREATE INDEX IF NOT EXISTS notes_published_pinned_created_idx ON notes(published, pinned, id DESC);
+    CREATE TABLE IF NOT EXISTS friend_feed_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      friend_id INTEGER NOT NULL REFERENCES friend_links(id) ON DELETE CASCADE,
+      item_guid TEXT NOT NULL,
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      published_at TEXT NOT NULL DEFAULT (datetime('now')),
+      fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS friend_feed_items_guid_idx ON friend_feed_items(friend_id, item_guid);
+    CREATE INDEX IF NOT EXISTS friend_feed_items_published_idx ON friend_feed_items(published_at DESC);`,
   ],
-  "补齐访问控制表与碎碎念表"
+  "补齐访问控制表、碎碎念表与友链聚合表"
 );

@@ -188,10 +188,37 @@ export const pgFriendLinks = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    feedUrl: text("feed_url").notNull().default(""),
+    feedEnabled: boolean("feed_enabled").notNull().default(false),
+    feedLastFetchedAt: timestamp("feed_last_fetched_at", { withTimezone: true }),
+    feedLastError: text("feed_last_error").notNull().default(""),
+    feedEtag: text("feed_etag").notNull().default(""),
+    feedLastModified: text("feed_last_modified").notNull().default(""),
   },
   (table) => ({
     urlIdx: uniqueIndex("pg_friend_links_url_idx").on(table.url),
     statusIdx: index("pg_friend_links_status_idx").on(table.status),
+  })
+);
+
+/* ── 友链 RSS 聚合条目表 ───────────────────── */
+export const pgFriendFeedItems = pgTable(
+  "friend_feed_items",
+  {
+    id: serial("id").primaryKey(),
+    friendId: integer("friend_id")
+      .notNull()
+      .references(() => pgFriendLinks.id, { onDelete: "cascade" }),
+    itemGuid: text("item_guid").notNull(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    summary: text("summary").notNull().default(""),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    guidIdx: uniqueIndex("pg_friend_feed_items_guid_idx").on(table.friendId, table.itemGuid),
+    publishedIdx: index("pg_friend_feed_items_published_idx").on(table.publishedAt),
   })
 );
 
