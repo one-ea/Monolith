@@ -1,6 +1,7 @@
 import { marked } from "marked";
 import hljs from "highlight.js/lib/core";
 import DOMPurify from "dompurify";
+import { expandWikilinksToMarkdown } from "@monolith/seo-core";
 import { hasMathFormula, replaceMathFormulas } from "./markdown-math";
 
 export { hasMathFormula };
@@ -366,10 +367,18 @@ function renderMathWithLoadedKatex(md: string, katex: KatexRenderer): string {
  * 若 KaTeX 尚未按需加载，则同步跳过公式渲染以保证首屏零阻塞；
  * 含数学公式的页面可调用 renderMarkdownAsync 完成懒加载后二次渲染。
  */
-export function renderMarkdown(md: string): string {
-  const mathProcessed = katexModule && hasMathFormula(md)
-    ? renderMathWithLoadedKatex(md, katexModule)
+export interface RenderMarkdownOptions {
+  /** 可选公开文章标题映射；若传入，则仅展开映射内存在的 [[slug]]（避免泄漏受锁/不存在文章） */
+  wikilinkTitleMap?: ReadonlyMap<string, string>;
+}
+
+export function renderMarkdown(md: string, options?: RenderMarkdownOptions): string {
+  const withWikilinks = options?.wikilinkTitleMap
+    ? expandWikilinksToMarkdown(md, (slug) => options.wikilinkTitleMap!.get(slug) ?? null)
     : md;
+  const mathProcessed = katexModule && hasMathFormula(withWikilinks)
+    ? renderMathWithLoadedKatex(withWikilinks, katexModule)
+    : withWikilinks;
   const raw = marked.parse(mathProcessed, { async: false }) as string;
   // 净化 HTML，允许 iframe（B站/YouTube 嵌入）和代码块复制按钮所需的 data 属性
   return DOMPurify.sanitize(raw, {
@@ -395,11 +404,11 @@ export function renderMarkdown(md: string): string {
   });
 }
 
-export async function renderMarkdownAsync(md: string): Promise<string> {
+export async function renderMarkdownAsync(md: string, options?: RenderMarkdownOptions): Promise<string> {
   if (hasMathFormula(md) && !katexModule) {
     await ensureKatexLoaded();
   }
-  return renderMarkdown(md);
+  return renderMarkdown(md, options);
 }
 
 

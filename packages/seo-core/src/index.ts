@@ -13,3 +13,4 @@ export * from "./revision";
 export * from "./rss";
 export * from "./frontmatter";
 export * from "./theme-schema";
+export * from "./wikilinks";

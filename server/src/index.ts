@@ -40,7 +40,7 @@ import { writeAnalyticsPoint, isWebsiteAllowed } from "./analytics/ae-tracker";
 import { queryAEAnalytics } from "./analytics/ae-query";
 import { attachAnalyticsInsights } from "./analytics/insights";
 import {
-  countContentChars, diffMarkdown, netContentDelta,
+  buildPublicLinkGraph, countContentChars, diffMarkdown, netContentDelta,
   normalizeRssOrigin, renderLlmsTxt, renderLlmsFullTxt, renderRssFeed,
   RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, validateCustomThemeJson, type RssFeed,
 } from "@monolith/seo-core";
@@ -661,6 +661,32 @@ app.get("/api/posts", async (c) => {
   c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
   const result = await db.getPublishedPosts();
   return c.json(result);
+});
+
+// 公开：双向链接知识图谱（仅含已公开、已列出、未命中访问锁的文章；绝不返回正文）
+app.get("/api/graph", async (c) => {
+  const db = c.get("db");
+  c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=60");
+  const [withContent, summaries] = await Promise.all([
+    db.getRecentPublishedPosts(300, { includeContent: true }),
+    db.getPublishedPosts(),
+  ]);
+  const metaMap = new Map(summaries.map((item) => [item.slug, item]));
+  const graph = buildPublicLinkGraph(
+    withContent.map((post) => {
+      const meta = metaMap.get(post.slug);
+      return {
+        slug: post.slug,
+        title: post.title,
+        excerpt: post.excerpt || meta?.excerpt || "",
+        category: meta?.category || "",
+        tags: meta?.tags || [],
+        content: post.content,
+        createdAt: post.createdAt,
+      };
+    }),
+  );
+  return c.json(graph);
 });
 
 // 搜索文章

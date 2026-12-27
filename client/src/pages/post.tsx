@@ -3,7 +3,7 @@ import { useParams } from "wouter";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { fetchPost, LockedPostError, ApiError, type Post, type LockInfo } from "@/lib/api";
+import { fetchLinkGraph, fetchPost, LockedPostError, ApiError, type Post, type LockInfo } from "@/lib/api";
 import { UnlockGate } from "@/components/unlock-gate";
 import { renderMarkdown, renderMarkdownAsync, extractHeadings, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
 import { handleCopyCodeClick } from "@/lib/copy-code";
@@ -15,6 +15,7 @@ import { TableOfContents, ReadingProgressBar } from "@/components/toc";
 import { SeoHead } from "@/components/seo-head";
 import { CommentsSection } from "@/components/comments";
 import { RelatedPosts } from "@/components/related-posts";
+import { PostBacklinks } from "@/components/post-backlinks";
 import { SeriesNav } from "@/components/series-nav";
 import { PostReactions } from "@/components/post-reactions";
 import { PostRevisions } from "@/components/post-revisions";
@@ -134,6 +135,20 @@ export function PostPage() {
   // 提取标题列表（用于 TOC）和 Markdown 渲染
   const [headings, setHeadings] = useState<{ id: string; text: string; level: number }[]>([]);
   const [htmlContent, setHtmlContent] = useState("");
+  const [wikilinkTitleMap, setWikilinkTitleMap] = useState<ReadonlyMap<string, string> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchLinkGraph()
+      .then((graph) => {
+        if (cancelled) return;
+        setWikilinkTitleMap(new Map(graph.nodes.map((node) => [node.slug, node.title])));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!post) {
@@ -142,7 +157,7 @@ export function PostPage() {
       return;
     }
 
-    const cacheKey = getRenderedPostCacheKey(post);
+    const cacheKey = `${getRenderedPostCacheKey(post)}:${wikilinkTitleMap ? wikilinkTitleMap.size : 0}`;
     const cached = renderedPostCache.get(cacheKey);
     if (cached) {
       setHeadings(cached.headings);
@@ -150,12 +165,13 @@ export function PostPage() {
       return;
     }
 
+    const renderOptions = wikilinkTitleMap ? { wikilinkTitleMap } : undefined;
     const nextHeadings = extractHeadings(post.content);
-    const nextHtmlContent = renderMarkdown(post.content);
+    const nextHtmlContent = renderMarkdown(post.content, renderOptions);
     setHeadings(nextHeadings);
     setHtmlContent(nextHtmlContent);
 
-    if (!hasMathFormula(post.content) || isKatexLoaded()) {
+    if (wikilinkTitleMap && (!hasMathFormula(post.content) || isKatexLoaded())) {
       renderedPostCache.set(cacheKey, {
         headings: nextHeadings,
         htmlContent: nextHtmlContent,
@@ -163,14 +179,20 @@ export function PostPage() {
       return;
     }
 
+    if (!hasMathFormula(post.content) || isKatexLoaded()) {
+      return;
+    }
+
     let cancelled = false;
-    void renderMarkdownAsync(post.content)
+    void renderMarkdownAsync(post.content, renderOptions)
       .then((mathHtml) => {
         if (cancelled) return;
-        renderedPostCache.set(cacheKey, {
-          headings: nextHeadings,
-          htmlContent: mathHtml,
-        });
+        if (wikilinkTitleMap) {
+          renderedPostCache.set(cacheKey, {
+            headings: nextHeadings,
+            htmlContent: mathHtml,
+          });
+        }
         // innerHTML 替换会生成新的标题节点；headings 必须换成新数组引用，
         // TableOfContents 的 [headings] effect 才会重新绑定观察器
         setHeadings([...nextHeadings]);
@@ -181,7 +203,7 @@ export function PostPage() {
     return () => {
       cancelled = true;
     };
-  }, [post]);
+  }, [post, wikilinkTitleMap]);
 
   // 图片渐进淡入（Intersection Observer）
   const contentRef = useRef<HTMLDivElement>(null);
@@ -521,6 +543,9 @@ export function PostPage() {
             {post.seriesSlug && (
               <SeriesNav seriesSlug={post.seriesSlug} currentSlug={post.slug} />
             )}
+
+            {/* 双向链接与反向引用 */}
+            <PostBacklinks currentSlug={post.slug} />
 
             {/* 相关推荐 */}
             <RelatedPosts currentSlug={post.slug} currentTags={post.tags} />

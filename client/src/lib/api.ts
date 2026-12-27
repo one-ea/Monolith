@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
-import type { RevisionDiff } from "@monolith/seo-core";
+import type { LinkGraphNode, LinkGraphPayload, RevisionDiff } from "@monolith/seo-core";
+export type { LinkGraphNode, LinkGraphPayload };
 // 当本地开发时，VITE_API_URL 未设，默认利用 vite.config.ts 的 proxy (即 "");
 // 线上构建时可通过设置 .env 的 VITE_API_URL 指向真实部署的 worker url 
 const API_BASE = import.meta.env.VITE_API_URL || "";
@@ -151,6 +152,10 @@ async function readError(res: Response, fallback: string): Promise<string> {
 /* ── 公开 API ──────────────────────────────── */
 export async function fetchPosts(): Promise<PostMeta[]> {
   return fetchJsonWithCache<PostMeta[]>("/api/posts", 60_000);
+}
+
+export async function fetchLinkGraph(): Promise<LinkGraphPayload> {
+  return fetchJsonWithCache<LinkGraphPayload>("/api/graph", 60_000);
 }
 
 export async function fetchPost(slug: string, options?: { unlockToken?: string }): Promise<Post> {
