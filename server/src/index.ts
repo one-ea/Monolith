@@ -41,9 +41,10 @@ import { queryAEAnalytics } from "./analytics/ae-query";
 import { attachAnalyticsInsights } from "./analytics/insights";
 import { parseCreateNoteInput, parseUpdateNoteInput } from "./note-input";
 import { syncDueFriendFeeds, syncSingleFriendFeed } from "./friend-feeds";
+import { AUDIT_IGNORE_DOMAINS_KEY, runContentAudit } from "./content-audit";
 import {
   buildPublicLinkGraph, countContentChars, diffMarkdown, netContentDelta,
-  normalizeRssOrigin, renderLlmsTxt, renderLlmsFullTxt, renderNotesRssFeed, renderRssFeed,
+  normalizeRssOrigin, parseIgnoredAuditDomains, renderLlmsTxt, renderLlmsFullTxt, renderNotesRssFeed, renderRssFeed,
   RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, validateCustomThemeJson, type RssFeed,
 } from "@monolith/seo-core";
 
@@ -2426,6 +2427,86 @@ app.delete("/api/admin/notes/:id", async (c) => {
   return c.json({ success: true });
 });
 
+// 石碑风化报告（P3.1）：死链、旧文与双链巡检（仅管理员）
+app.get("/api/admin/audit", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const rawRunId = c.req.query("runId");
+  let runId: number | undefined;
+  if (rawRunId !== undefined && rawRunId.trim() !== "") {
+    const parsedId = Number.parseInt(rawRunId, 10);
+    if (!Number.isInteger(parsedId) || parsedId <= 0) {
+      return c.json({ error: "无效 runId" }, 400);
+    }
+    runId = parsedId;
+  }
+
+  const [runs, current, rawIgnoreDomains] = await Promise.all([
+    db.listAuditRuns(10),
+    db.getAuditRunWithIssues(runId),
+    db.getSetting(AUDIT_IGNORE_DOMAINS_KEY),
+  ]);
+  return c.json({
+    runs,
+    current,
+    ignoreDomains: parseIgnoredAuditDomains(rawIgnoreDomains),
+  });
+});
+
+app.post("/api/admin/audit/run", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  let staleDays: number | undefined;
+  const contentType = c.req.header("Content-Type") || "";
+  if (contentType.includes("application/json")) {
+    const parsed = await readJson<{ staleDays?: unknown }>(c);
+    if (parsed.ok && parsed.body.staleDays !== undefined) {
+      const candidate = Number(parsed.body.staleDays);
+      if (Number.isFinite(candidate) && candidate >= 1 && candidate <= 3650) {
+        staleDays = Math.floor(candidate);
+      }
+    }
+  }
+
+  const result = await runContentAudit(db, { trigger: "manual", staleDays });
+  const [runs, rawIgnoreDomains] = await Promise.all([
+    db.listAuditRuns(10),
+    db.getSetting(AUDIT_IGNORE_DOMAINS_KEY),
+  ]);
+  return c.json({
+    run: result.run,
+    issues: result.issues,
+    runs,
+    ignoreDomains: parseIgnoredAuditDomains(rawIgnoreDomains),
+  });
+});
+
+app.post("/api/admin/audit/issues/:id/ignore", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const parsed = await readJson<{ ignored?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const ignored = parsed.body.ignored === undefined ? true : Boolean(parsed.body.ignored);
+  const updated = await c.get("db").setAuditIssueIgnored(id, ignored);
+  if (!updated) return c.json({ error: "巡检问题不存在" }, 404);
+  return c.json({ issue: updated });
+});
+
+app.put("/api/admin/audit/ignore-domains", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ domains?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const raw = Array.isArray(parsed.body.domains)
+    ? parsed.body.domains.filter((item): item is string => typeof item === "string").join("\n")
+    : typeof parsed.body.domains === "string"
+      ? parsed.body.domains
+      : "";
+  const normalized = parseIgnoredAuditDomains(raw);
+  await c.get("db").saveSettings({ [AUDIT_IGNORE_DOMAINS_KEY]: normalized.join("\n") });
+  return c.json({ ignoreDomains: normalized });
+});
+
 // 从 markdown 中提取首张图片 URL，作为封面缺省兜底
 function extractFirstImage(markdown: string): string {
   if (!markdown) return "";
@@ -3941,6 +4022,21 @@ export default {
         .catch(() => {});
       if (ctx?.waitUntil) ctx.waitUntil(feedSync);
       else await feedSync;
+      return;
+    }
+
+    if (event?.cron === "0 4 * * 1") {
+      const auditTask = runContentAudit(db, { trigger: "cron" })
+        .then((result) => {
+          console.log(
+            `[Cron] Content audit finished: run=${result.run.id} broken=${result.run.brokenCount} review=${result.run.reviewCount}`,
+          );
+        })
+        .catch((err) => {
+          console.error("[Cron] Content audit failed:", err);
+        });
+      if (ctx?.waitUntil) ctx.waitUntil(auditTask);
+      else await auditTask;
       return;
     }
 

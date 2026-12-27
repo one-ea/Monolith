@@ -289,3 +289,42 @@ export const postVersions = sqliteTable("post_versions", {
 }, (table) => ({
   postCreatedIdx: index("post_versions_post_created_idx").on(table.postId, table.createdAt),
 }));
+
+/* ── 内容风化巡检表（P3.1）────────────────── */
+export const auditRuns = sqliteTable("audit_runs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  trigger: text("trigger").notNull().default("manual"),
+  status: text("status").notNull().default("completed"),
+  totalPosts: integer("total_posts").notNull().default(0),
+  checkedUrls: integer("checked_urls").notNull().default(0),
+  brokenCount: integer("broken_count").notNull().default(0),
+  reviewCount: integer("review_count").notNull().default(0),
+  staleCount: integer("stale_count").notNull().default(0),
+  summaryJson: text("summary_json").notNull().default("{}"),
+  startedAt: text("started_at")
+    .notNull()
+    .default(sql`(datetime('now'))`),
+  finishedAt: text("finished_at"),
+}, (table) => ({
+  startedIdx: index("audit_runs_started_idx").on(table.startedAt, table.id),
+}));
+
+export const auditIssues = sqliteTable("audit_issues", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  runId: integer("run_id")
+    .notNull()
+    .references(() => auditRuns.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  postSlug: text("post_slug").notNull(),
+  postTitle: text("post_title").notNull().default(""),
+  target: text("target").notNull(),
+  statusCode: integer("status_code"),
+  detail: text("detail").notNull().default(""),
+  ignored: integer("ignored", { mode: "boolean" }).notNull().default(false),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`(datetime('now'))`),
+}, (table) => ({
+  runIdx: index("audit_issues_run_idx").on(table.runId, table.ignored, table.id),
+}));
+

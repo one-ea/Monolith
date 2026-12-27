@@ -7,12 +7,13 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts } from "../../db/schema-pg";
+import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts, pgAuditRuns, pgAuditIssues } from "../../db/schema-pg";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
   BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, FriendFeedItem, UpsertFriendFeedItemInput, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
+  AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 
@@ -272,6 +273,37 @@ export class PostgresAdapter implements IDatabase {
       this.client`CREATE INDEX IF NOT EXISTS pg_post_versions_post_created_idx ON post_versions(post_id, created_at)`,
       this.client`CREATE INDEX IF NOT EXISTS pg_visits_created_at_idx ON visits(created_at)`,
     ]);
+    await this.client`
+      CREATE TABLE IF NOT EXISTS audit_runs (
+        id SERIAL PRIMARY KEY,
+        trigger TEXT NOT NULL DEFAULT 'manual',
+        status TEXT NOT NULL DEFAULT 'completed',
+        total_posts INTEGER NOT NULL DEFAULT 0,
+        checked_urls INTEGER NOT NULL DEFAULT 0,
+        broken_count INTEGER NOT NULL DEFAULT 0,
+        review_count INTEGER NOT NULL DEFAULT 0,
+        stale_count INTEGER NOT NULL DEFAULT 0,
+        summary_json TEXT NOT NULL DEFAULT '{}',
+        started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        finished_at TIMESTAMPTZ
+      )
+    `;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_audit_runs_started_idx ON audit_runs(started_at DESC, id DESC)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS audit_issues (
+        id SERIAL PRIMARY KEY,
+        run_id INTEGER NOT NULL REFERENCES audit_runs(id) ON DELETE CASCADE,
+        type TEXT NOT NULL,
+        post_slug TEXT NOT NULL,
+        post_title TEXT NOT NULL DEFAULT '',
+        target TEXT NOT NULL,
+        status_code INTEGER,
+        detail TEXT NOT NULL DEFAULT '',
+        ignored BOOLEAN NOT NULL DEFAULT false,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_audit_issues_run_idx ON audit_issues(run_id, ignored, id)`;
   }
 
   /* ── 内部辅助 ─────────────────── */
@@ -1863,5 +1895,135 @@ export class PostgresAdapter implements IDatabase {
       deviceBreakdown: byDevice.map(r => ({ device: r.device as string, count: r.count as number })),
       topPages: byPage.map(r => ({ path: r.path as string, count: r.count as number })),
     };
+  }
+
+  /* ── 内容风化巡检（P3.1）───────── */
+
+  private toAuditRun(row: typeof pgAuditRuns.$inferSelect): AuditRun {
+    return {
+      id: row.id,
+      trigger: (row.trigger === "cron" ? "cron" : "manual") as AuditTrigger,
+      status: (row.status === "failed" ? "failed" : "completed") as AuditRunStatus,
+      totalPosts: row.totalPosts,
+      checkedUrls: row.checkedUrls,
+      brokenCount: row.brokenCount,
+      reviewCount: row.reviewCount,
+      staleCount: row.staleCount,
+      summaryJson: row.summaryJson,
+      startedAt: this.ts(row.startedAt),
+      finishedAt: this.nullableTs(row.finishedAt),
+    };
+  }
+
+  private toAuditIssue(row: typeof pgAuditIssues.$inferSelect): AuditIssue {
+    return {
+      id: row.id,
+      runId: row.runId,
+      type: row.type as AuditIssueType,
+      postSlug: row.postSlug,
+      postTitle: row.postTitle,
+      target: row.target,
+      statusCode: row.statusCode ?? null,
+      detail: row.detail,
+      ignored: Boolean(row.ignored),
+      createdAt: this.ts(row.createdAt),
+    };
+  }
+
+  async createAuditRun(input: CreateAuditRunInput): Promise<AuditRun> {
+    await this.ensureCoreTables();
+    const nowDate = new Date();
+    const startedAt = input.startedAt ? new Date(input.startedAt) : nowDate;
+    const finishedAt = input.finishedAt === undefined
+      ? nowDate
+      : (input.finishedAt ? new Date(input.finishedAt) : null);
+
+    const [created] = await this.db
+      .insert(pgAuditRuns)
+      .values({
+        trigger: input.trigger,
+        status: input.status ?? "completed",
+        totalPosts: input.totalPosts,
+        checkedUrls: input.checkedUrls,
+        brokenCount: input.brokenCount,
+        reviewCount: input.reviewCount,
+        staleCount: input.staleCount,
+        summaryJson: input.summaryJson ?? "{}",
+        startedAt: Number.isNaN(startedAt.getTime()) ? nowDate : startedAt,
+        finishedAt: finishedAt && Number.isNaN(finishedAt.getTime()) ? nowDate : finishedAt,
+      })
+      .returning();
+
+    const issues = input.issues ?? [];
+    for (let i = 0; i < issues.length; i += 25) {
+      const chunk = issues.slice(i, i + 25);
+      await this.db.insert(pgAuditIssues).values(
+        chunk.map((item) => ({
+          runId: created.id,
+          type: item.type,
+          postSlug: item.postSlug,
+          postTitle: item.postTitle,
+          target: item.target,
+          statusCode: item.statusCode ?? null,
+          detail: item.detail ?? "",
+          ignored: false,
+        })),
+      );
+    }
+
+    const keepLatest = input.keepLatest ?? 10;
+    if (keepLatest > 0) {
+      const allRunRows = await this.db
+        .select({ id: pgAuditRuns.id })
+        .from(pgAuditRuns)
+        .orderBy(desc(pgAuditRuns.startedAt), desc(pgAuditRuns.id));
+      const staleIds = allRunRows.slice(keepLatest).map((row) => row.id);
+      if (staleIds.length > 0) {
+        await this.db.delete(pgAuditIssues).where(inArray(pgAuditIssues.runId, staleIds));
+        await this.db.delete(pgAuditRuns).where(inArray(pgAuditRuns.id, staleIds));
+      }
+    }
+
+    return this.toAuditRun(created);
+  }
+
+  async listAuditRuns(limit = 10): Promise<AuditRun[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(50, limit));
+    const rows = await this.db
+      .select()
+      .from(pgAuditRuns)
+      .orderBy(desc(pgAuditRuns.startedAt), desc(pgAuditRuns.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toAuditRun(row));
+  }
+
+  async getAuditRunWithIssues(runId?: number): Promise<AuditRunWithIssues | null> {
+    await this.ensureCoreTables();
+    const runRows = runId !== undefined
+      ? await this.db.select().from(pgAuditRuns).where(eq(pgAuditRuns.id, runId)).limit(1)
+      : await this.db.select().from(pgAuditRuns).orderBy(desc(pgAuditRuns.startedAt), desc(pgAuditRuns.id)).limit(1);
+    const runRow = runRows[0];
+    if (!runRow) return null;
+
+    const issueRows = await this.db
+      .select()
+      .from(pgAuditIssues)
+      .where(eq(pgAuditIssues.runId, runRow.id))
+      .orderBy(pgAuditIssues.ignored, pgAuditIssues.id);
+    return {
+      run: this.toAuditRun(runRow),
+      issues: issueRows.map((row) => this.toAuditIssue(row)),
+    };
+  }
+
+  async setAuditIssueIgnored(id: number, ignored: boolean): Promise<AuditIssue | null> {
+    await this.ensureCoreTables();
+    const [updated] = await this.db
+      .update(pgAuditIssues)
+      .set({ ignored })
+      .where(eq(pgAuditIssues.id, id))
+      .returning();
+    return updated ? this.toAuditIssue(updated) : null;
   }
 }

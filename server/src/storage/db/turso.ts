@@ -7,12 +7,13 @@
 import { drizzle } from "drizzle-orm/libsql";
 import { createClient, type Client } from "@libsql/client";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts } from "../../db/schema";
+import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts, auditRuns, auditIssues } from "../../db/schema";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
   BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, FriendFeedItem, UpsertFriendFeedItemInput, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
+  AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 
@@ -217,6 +218,7 @@ export class TursoAdapter implements IDatabase {
     await this.ensureNotesTable();
     await this.ensureFriendLinksTable();
     await this.ensureAccessTables();
+    await this.ensureAuditTables();
 
     await this.db.run(sql`CREATE TABLE IF NOT EXISTS post_versions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1904,5 +1906,160 @@ export class TursoAdapter implements IDatabase {
       deviceBreakdown: (byDevice.rows as unknown as Row[] || []).map(r => ({ device: r.device as string, count: r.count as number })),
       topPages: (byPage.rows as unknown as Row[] || []).map(r => ({ path: r.path as string, count: r.count as number })),
     };
+  }
+
+  /* ── 内容风化巡检（P3.1）───────── */
+
+  private async ensureAuditTables(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS audit_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trigger TEXT NOT NULL DEFAULT 'manual',
+      status TEXT NOT NULL DEFAULT 'completed',
+      total_posts INTEGER NOT NULL DEFAULT 0,
+      checked_urls INTEGER NOT NULL DEFAULT 0,
+      broken_count INTEGER NOT NULL DEFAULT 0,
+      review_count INTEGER NOT NULL DEFAULT 0,
+      stale_count INTEGER NOT NULL DEFAULT 0,
+      summary_json TEXT NOT NULL DEFAULT '{}',
+      started_at TEXT NOT NULL DEFAULT (datetime('now')),
+      finished_at TEXT
+    )`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS audit_runs_started_idx ON audit_runs(started_at DESC, id DESC)`);
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS audit_issues (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id INTEGER NOT NULL REFERENCES audit_runs(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      post_slug TEXT NOT NULL,
+      post_title TEXT NOT NULL DEFAULT '',
+      target TEXT NOT NULL,
+      status_code INTEGER,
+      detail TEXT NOT NULL DEFAULT '',
+      ignored INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS audit_issues_run_idx ON audit_issues(run_id, ignored, id)`);
+  }
+
+  private toAuditRun(row: typeof auditRuns.$inferSelect): AuditRun {
+    return {
+      id: row.id,
+      trigger: (row.trigger === "cron" ? "cron" : "manual") as AuditTrigger,
+      status: (row.status === "failed" ? "failed" : "completed") as AuditRunStatus,
+      totalPosts: row.totalPosts,
+      checkedUrls: row.checkedUrls,
+      brokenCount: row.brokenCount,
+      reviewCount: row.reviewCount,
+      staleCount: row.staleCount,
+      summaryJson: row.summaryJson,
+      startedAt: row.startedAt,
+      finishedAt: row.finishedAt ?? null,
+    };
+  }
+
+  private toAuditIssue(row: typeof auditIssues.$inferSelect): AuditIssue {
+    return {
+      id: row.id,
+      runId: row.runId,
+      type: row.type as AuditIssueType,
+      postSlug: row.postSlug,
+      postTitle: row.postTitle,
+      target: row.target,
+      statusCode: row.statusCode ?? null,
+      detail: row.detail,
+      ignored: Boolean(row.ignored),
+      createdAt: row.createdAt,
+    };
+  }
+
+  async createAuditRun(input: CreateAuditRunInput): Promise<AuditRun> {
+    await this.ensureAuditTables();
+    const nowIso = new Date().toISOString();
+    const [created] = await this.db
+      .insert(auditRuns)
+      .values({
+        trigger: input.trigger,
+        status: input.status ?? "completed",
+        totalPosts: input.totalPosts,
+        checkedUrls: input.checkedUrls,
+        brokenCount: input.brokenCount,
+        reviewCount: input.reviewCount,
+        staleCount: input.staleCount,
+        summaryJson: input.summaryJson ?? "{}",
+        startedAt: input.startedAt ?? nowIso,
+        finishedAt: input.finishedAt === undefined ? nowIso : input.finishedAt,
+      })
+      .returning();
+
+    const issues = input.issues ?? [];
+    for (let i = 0; i < issues.length; i += 10) {
+      const chunk = issues.slice(i, i + 10);
+      await this.db.insert(auditIssues).values(
+        chunk.map((item) => ({
+          runId: created.id,
+          type: item.type,
+          postSlug: item.postSlug,
+          postTitle: item.postTitle,
+          target: item.target,
+          statusCode: item.statusCode ?? null,
+          detail: item.detail ?? "",
+          ignored: false,
+        })),
+      );
+    }
+
+    const keepLatest = input.keepLatest ?? 10;
+    if (keepLatest > 0) {
+      const allRunRows = await this.db
+        .select({ id: auditRuns.id })
+        .from(auditRuns)
+        .orderBy(desc(auditRuns.startedAt), desc(auditRuns.id));
+      const staleIds = allRunRows.slice(keepLatest).map((row) => row.id);
+      if (staleIds.length > 0) {
+        await this.db.delete(auditIssues).where(inArray(auditIssues.runId, staleIds));
+        await this.db.delete(auditRuns).where(inArray(auditRuns.id, staleIds));
+      }
+    }
+
+    return this.toAuditRun(created);
+  }
+
+  async listAuditRuns(limit = 10): Promise<AuditRun[]> {
+    await this.ensureAuditTables();
+    const safeLimit = Math.max(1, Math.min(50, limit));
+    const rows = await this.db
+      .select()
+      .from(auditRuns)
+      .orderBy(desc(auditRuns.startedAt), desc(auditRuns.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toAuditRun(row));
+  }
+
+  async getAuditRunWithIssues(runId?: number): Promise<AuditRunWithIssues | null> {
+    await this.ensureAuditTables();
+    const runRows = runId !== undefined
+      ? await this.db.select().from(auditRuns).where(eq(auditRuns.id, runId)).limit(1)
+      : await this.db.select().from(auditRuns).orderBy(desc(auditRuns.startedAt), desc(auditRuns.id)).limit(1);
+    const runRow = runRows[0];
+    if (!runRow) return null;
+
+    const issueRows = await this.db
+      .select()
+      .from(auditIssues)
+      .where(eq(auditIssues.runId, runRow.id))
+      .orderBy(auditIssues.ignored, auditIssues.id);
+    return {
+      run: this.toAuditRun(runRow),
+      issues: issueRows.map((row) => this.toAuditIssue(row)),
+    };
+  }
+
+  async setAuditIssueIgnored(id: number, ignored: boolean): Promise<AuditIssue | null> {
+    await this.ensureAuditTables();
+    const [updated] = await this.db
+      .update(auditIssues)
+      .set({ ignored })
+      .where(eq(auditIssues.id, id))
+      .returning();
+    return updated ? this.toAuditIssue(updated) : null;
   }
 }

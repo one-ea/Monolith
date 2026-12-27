@@ -319,6 +319,75 @@ export type PostVersion = {
   createdAt: string;
 };
 
+/* ── 内容风化巡检（P3.1）──────────────────── */
+export type AuditIssueType =
+  | "broken_link"
+  | "broken_image"
+  | "review_link"
+  | "stale_post"
+  | "missing_excerpt"
+  | "missing_image_alt"
+  | "broken_wikilink";
+
+export type AuditTrigger = "cron" | "manual";
+export type AuditRunStatus = "completed" | "failed";
+
+export type AuditRun = {
+  id: number;
+  trigger: AuditTrigger;
+  status: AuditRunStatus;
+  totalPosts: number;
+  checkedUrls: number;
+  brokenCount: number;
+  reviewCount: number;
+  staleCount: number;
+  summaryJson: string;
+  startedAt: string;
+  finishedAt: string | null;
+};
+
+export type AuditIssue = {
+  id: number;
+  runId: number;
+  type: AuditIssueType;
+  postSlug: string;
+  postTitle: string;
+  target: string;
+  statusCode: number | null;
+  detail: string;
+  ignored: boolean;
+  createdAt: string;
+};
+
+export type CreateAuditIssueInput = {
+  type: AuditIssueType;
+  postSlug: string;
+  postTitle: string;
+  target: string;
+  statusCode?: number | null;
+  detail?: string;
+};
+
+export type CreateAuditRunInput = {
+  trigger: AuditTrigger;
+  status?: AuditRunStatus;
+  totalPosts: number;
+  checkedUrls: number;
+  brokenCount: number;
+  reviewCount: number;
+  staleCount: number;
+  summaryJson?: string;
+  startedAt?: string;
+  finishedAt?: string | null;
+  issues?: CreateAuditIssueInput[];
+  keepLatest?: number;
+};
+
+export type AuditRunWithIssues = {
+  run: AuditRun;
+  issues: AuditIssue[];
+};
+
 /* ── 数据库抽象接口 ───────────────────────── */
 
 export interface IDatabase {
@@ -429,6 +498,12 @@ export interface IDatabase {
   getFriendFeedItems(limit?: number): Promise<FriendFeedItem[]>;
   upsertFriendFeedItems(items: UpsertFriendFeedItemInput[]): Promise<number>;
   getFeedFetchCandidates(limit?: number): Promise<FriendLink[]>;
+
+  /* 内容风化巡检 */
+  createAuditRun(input: CreateAuditRunInput): Promise<AuditRun>;
+  listAuditRuns(limit?: number): Promise<AuditRun[]>;
+  getAuditRunWithIssues(runId?: number): Promise<AuditRunWithIssues | null>;
+  setAuditIssueIgnored(id: number, ignored: boolean): Promise<AuditIssue | null>;
 
   /* 系列 */
   getSeriesPosts(seriesSlug: string): Promise<{ slug: string; title: string; seriesOrder: number }[]>;

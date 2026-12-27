@@ -265,3 +265,38 @@ export const pgPostVersions = pgTable("post_versions", {
 }, (table) => ({
   postCreatedIdx: index("pg_post_versions_post_created_idx").on(table.postId, table.createdAt),
 }));
+
+/* ── 内容风化巡检表（P3.1）────────────────── */
+export const pgAuditRuns = pgTable("audit_runs", {
+  id: serial("id").primaryKey(),
+  trigger: text("trigger").notNull().default("manual"),
+  status: text("status").notNull().default("completed"),
+  totalPosts: integer("total_posts").notNull().default(0),
+  checkedUrls: integer("checked_urls").notNull().default(0),
+  brokenCount: integer("broken_count").notNull().default(0),
+  reviewCount: integer("review_count").notNull().default(0),
+  staleCount: integer("stale_count").notNull().default(0),
+  summaryJson: text("summary_json").notNull().default("{}"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (table) => ({
+  startedIdx: index("pg_audit_runs_started_idx").on(table.startedAt, table.id),
+}));
+
+export const pgAuditIssues = pgTable("audit_issues", {
+  id: serial("id").primaryKey(),
+  runId: integer("run_id")
+    .notNull()
+    .references(() => pgAuditRuns.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  postSlug: text("post_slug").notNull(),
+  postTitle: text("post_title").notNull().default(""),
+  target: text("target").notNull(),
+  statusCode: integer("status_code"),
+  detail: text("detail").notNull().default(""),
+  ignored: boolean("ignored").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  runIdx: index("pg_audit_issues_run_idx").on(table.runId, table.ignored, table.id),
+}));
+

@@ -26,6 +26,8 @@ export function createBaselineSqlite(): DatabaseSync {
     CREATE TABLE content_locks (kind TEXT NOT NULL, name TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (kind, name));
     CREATE TABLE unlock_attempts (key TEXT NOT NULL, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (key, window_start));
     CREATE TABLE daily_views (date TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE audit_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, trigger TEXT NOT NULL DEFAULT 'manual', status TEXT NOT NULL DEFAULT 'completed', total_posts INTEGER NOT NULL DEFAULT 0, checked_urls INTEGER NOT NULL DEFAULT 0, broken_count INTEGER NOT NULL DEFAULT 0, review_count INTEGER NOT NULL DEFAULT 0, stale_count INTEGER NOT NULL DEFAULT 0, summary_json TEXT NOT NULL DEFAULT '{}', started_at TEXT NOT NULL DEFAULT (datetime('now')), finished_at TEXT);
+    CREATE TABLE audit_issues (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER NOT NULL REFERENCES audit_runs(id) ON DELETE CASCADE, type TEXT NOT NULL, post_slug TEXT NOT NULL, post_title TEXT NOT NULL DEFAULT '', target TEXT NOT NULL, status_code INTEGER, detail TEXT NOT NULL DEFAULT '', ignored INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
   `);
   return sqlite;
 }

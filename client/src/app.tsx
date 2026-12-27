@@ -39,6 +39,7 @@ const AdminNotes = lazy(() => import("@/pages/admin/notes").then((m) => ({ defau
 const AdminMedia = lazy(() => import("@/pages/admin/media").then((m) => ({ default: m.AdminMedia })));
 const AdminAnalytics = lazy(() => import("@/pages/admin/analytics").then((m) => ({ default: m.AdminAnalytics })));
 const AdminSeo = lazy(() => import("@/pages/admin/seo").then((m) => ({ default: m.AdminSeo })));
+const AdminAudit = lazy(() => import("@/pages/admin/audit").then((m) => ({ default: m.AdminAudit })));
 const AdminAccess = lazy(() => import("@/pages/admin/access").then((m) => ({ default: m.AdminAccess })));
 const PrivacyPage = lazy(() => import("@/pages/privacy").then((m) => ({ default: m.PrivacyPage })));
 const ColophonPage = lazy(() => import("@/pages/colophon").then((m) => ({ default: m.ColophonPage })));
@@ -181,6 +182,7 @@ export function App() {
                   <Route path="/admin/media"><AdminMedia /></Route>
                   <Route path="/admin/analytics"><AdminAnalytics /></Route>
                   <Route path="/admin/seo"><AdminSeo /></Route>
+                  <Route path="/admin/audit"><AdminAudit /></Route>
                   <Route path="/admin/access"><AdminAccess /></Route>
                   <Route path="/admin"><AdminDashboard /></Route>
                   <Route><NotFoundPage /></Route>

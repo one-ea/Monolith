@@ -29,6 +29,7 @@ const NAV_GROUPS: {
       { href: "/admin/media", icon: "image", label: "媒体资产" },
       { href: "/admin/analytics", icon: "chart", label: "运营洞察" },
       { href: "/admin/seo", icon: "sparkles", label: "搜索优化" },
+      { href: "/admin/audit", icon: "hourglass", label: "风化报告" },
       { href: "/admin/access", icon: "shield-check", label: "访问控制" },
       { href: "/admin/backup", icon: "harddrive", label: "备份恢复" },
     ],

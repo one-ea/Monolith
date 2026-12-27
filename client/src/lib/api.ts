@@ -1174,3 +1174,92 @@ export async function importHaloData(data: any, mode: "merge" | "overwrite" = "m
   if (!res.ok) throw new Error("Halo 数据导入失败");
   return res.json();
 }
+
+/* ── 石碑风化报告（P3.1 内容巡检）────────────── */
+
+export type AuditIssueType =
+  | "broken_link"
+  | "broken_image"
+  | "review_link"
+  | "stale_post"
+  | "missing_excerpt"
+  | "missing_image_alt"
+  | "broken_wikilink";
+
+export type AuditRun = {
+  id: number;
+  trigger: "cron" | "manual";
+  status: "completed" | "failed";
+  totalPosts: number;
+  checkedUrls: number;
+  brokenCount: number;
+  reviewCount: number;
+  staleCount: number;
+  summaryJson: string;
+  startedAt: string;
+  finishedAt: string | null;
+};
+
+export type AuditIssue = {
+  id: number;
+  runId: number;
+  type: AuditIssueType;
+  postSlug: string;
+  postTitle: string;
+  target: string;
+  statusCode: number | null;
+  detail: string;
+  ignored: boolean;
+  createdAt: string;
+};
+
+export type AuditPayload = {
+  runs: AuditRun[];
+  current: { run: AuditRun; issues: AuditIssue[] } | null;
+  ignoreDomains: string[];
+};
+
+export async function fetchAdminAudit(runId?: number): Promise<AuditPayload> {
+  const query = runId ? `?runId=${encodeURIComponent(String(runId))}` : "";
+  const res = await fetch(`${API_BASE}/api/admin/audit${query}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "获取巡检报告失败");
+  return res.json();
+}
+
+export async function runAdminAudit(staleDays?: number): Promise<{
+  run: AuditRun;
+  issues: AuditIssue[];
+  runs: AuditRun[];
+  ignoreDomains: string[];
+}> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/run`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(staleDays ? { staleDays } : {}),
+  });
+  if (!res.ok) throw await toApiError(res, "执行巡检失败");
+  return res.json();
+}
+
+export async function setAuditIssueIgnored(id: number, ignored: boolean): Promise<{ issue: AuditIssue }> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/issues/${encodeURIComponent(String(id))}/ignore`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ ignored }),
+  });
+  if (!res.ok) throw await toApiError(res, "更新忽略状态失败");
+  return res.json();
+}
+
+export async function saveAuditIgnoreDomains(domains: string[]): Promise<{ ignoreDomains: string[] }> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/ignore-domains`, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ domains }),
+  });
+  if (!res.ok) throw await toApiError(res, "保存忽略域名失败");
+  return res.json();
+}
+

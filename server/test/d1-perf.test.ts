@@ -11,7 +11,7 @@ test("createDatabase caches verified D1 schema baseline per binding without shar
 
   // 首个请求完成基线校验后写入 WeakSet 缓存
   const db1 = await createDatabase({ DB: mock.d1, AUTO_SCHEMA_MIGRATION: "false" });
-  assert.equal(mock.queries.length, 26, "first check should verify 13 tables x 2 queries");
+  assert.equal(mock.queries.length, 30, "first check should verify 15 tables x 2 queries");
 
   // 后续并发与串行请求直接命中缓存，零重复查询且返回独立实例
   const [db2, db3, db4] = await Promise.all([
@@ -23,7 +23,7 @@ test("createDatabase caches verified D1 schema baseline per binding without shar
   assert.notEqual(db1, db2);
   assert.notEqual(db2, db3);
   assert.notEqual(db3, db4);
-  assert.equal(mock.queries.length, 26, "subsequent createDatabase calls reuse verified baseline without queries");
+  assert.equal(mock.queries.length, 30, "subsequent createDatabase calls reuse verified baseline without queries");
 
   // 冷启动并发请求各自独立完成校验（不跨请求复用未决 Promise，避免 CF Workers 跨请求 Promise 500）
   const coldMock = createTrackingMockD1();
@@ -32,10 +32,10 @@ test("createDatabase caches verified D1 schema baseline per binding without shar
     createDatabase({ DB: coldMock.d1, AUTO_SCHEMA_MIGRATION: "false" }),
   ]);
   assert.notEqual(cold1, cold2);
-  assert.equal(coldMock.queries.length, 52, "concurrent cold-start calls must verify independently without cross-request promise sharing");
+  assert.equal(coldMock.queries.length, 60, "concurrent cold-start calls must verify independently without cross-request promise sharing");
 
   await createDatabase({ DB: coldMock.d1, AUTO_SCHEMA_MIGRATION: "false" });
-  assert.equal(coldMock.queries.length, 52, "warm calls after concurrent cold-start reuse verified baseline");
+  assert.equal(coldMock.queries.length, 60, "warm calls after concurrent cold-start reuse verified baseline");
 });
 
 test("failed D1 baseline check evicts from cache so next call retries", async () => {
