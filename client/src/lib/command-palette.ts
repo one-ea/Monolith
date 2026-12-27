@@ -34,8 +34,12 @@ export function commandInputOf(query: string): string {
 const GOTO_TARGETS: { label: string; href: string }[] = [
   { label: "首页", href: "/" },
   { label: "归档", href: "/archive" },
+  { label: "碎碎念", href: "/notes" },
   { label: "友链", href: "/friends" },
+  { label: "朋友圈", href: "/circle" },
   { label: "留言板", href: "/guestbook" },
+  { label: "邮件订阅", href: "/newsletter" },
+  { label: "站点探针", href: "/colophon" },
   { label: "关于", href: "/about" },
 ];
 

@@ -37,6 +37,7 @@ describe("filterPaletteItems", () => {
     expect(inputs).toContain("theme light");
     expect(inputs).toContain("theme dark");
     expect(inputs).toContain("goto 首页");
+    expect(inputs).toContain("goto 邮件订阅");
     expect(inputs).toContain("goto 关于");
     expect(inputs).toContain("random");
     // 标签截前 4 个

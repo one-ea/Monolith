@@ -28,6 +28,8 @@ export function createBaselineSqlite(): DatabaseSync {
     CREATE TABLE daily_views (date TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE audit_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, trigger TEXT NOT NULL DEFAULT 'manual', status TEXT NOT NULL DEFAULT 'completed', total_posts INTEGER NOT NULL DEFAULT 0, checked_urls INTEGER NOT NULL DEFAULT 0, broken_count INTEGER NOT NULL DEFAULT 0, review_count INTEGER NOT NULL DEFAULT 0, stale_count INTEGER NOT NULL DEFAULT 0, summary_json TEXT NOT NULL DEFAULT '{}', started_at TEXT NOT NULL DEFAULT (datetime('now')), finished_at TEXT);
     CREATE TABLE audit_issues (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER NOT NULL REFERENCES audit_runs(id) ON DELETE CASCADE, type TEXT NOT NULL, post_slug TEXT NOT NULL, post_title TEXT NOT NULL DEFAULT '', target TEXT NOT NULL, status_code INTEGER, detail TEXT NOT NULL DEFAULT '', ignored INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+    CREATE TABLE subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'pending', token_hash TEXT NOT NULL DEFAULT '', confirmed_at TEXT, unsubscribed_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+    CREATE TABLE post_newsletter_dispatches (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, post_slug TEXT NOT NULL, post_title TEXT NOT NULL DEFAULT '', sent_count INTEGER NOT NULL DEFAULT 0, failed_count INTEGER NOT NULL DEFAULT 0, sent_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(post_id));
   `);
   return sqlite;
 }

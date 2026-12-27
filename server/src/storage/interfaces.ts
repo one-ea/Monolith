@@ -388,6 +388,38 @@ export type AuditRunWithIssues = {
   issues: AuditIssue[];
 };
 
+/* ── 邮件订阅与推送（P2.4）────────────────── */
+export type SubscriberStatus = "pending" | "active" | "unsubscribed";
+
+export type Subscriber = {
+  id: number;
+  email: string;
+  status: SubscriberStatus;
+  tokenHash: string;
+  confirmedAt: string | null;
+  unsubscribedAt: string | null;
+  createdAt: string;
+};
+
+export type NewsletterDispatch = {
+  id: number;
+  postId: number;
+  postSlug: string;
+  postTitle: string;
+  sentCount: number;
+  failedCount: number;
+  sentAt: string;
+};
+
+export type UpsertNewsletterDispatchInput = {
+  postId: number;
+  postSlug: string;
+  postTitle: string;
+  sentCount: number;
+  failedCount: number;
+  sentAt?: string;
+};
+
 /* ── 数据库抽象接口 ───────────────────────── */
 
 export interface IDatabase {
@@ -504,6 +536,20 @@ export interface IDatabase {
   listAuditRuns(limit?: number): Promise<AuditRun[]>;
   getAuditRunWithIssues(runId?: number): Promise<AuditRunWithIssues | null>;
   setAuditIssueIgnored(id: number, ignored: boolean): Promise<AuditIssue | null>;
+
+  /* 邮件订阅与推送 */
+  getSubscriberByEmail(email: string): Promise<Subscriber | null>;
+  getSubscriberById(id: number): Promise<Subscriber | null>;
+  getSubscriberByTokenHash(tokenHash: string): Promise<Subscriber | null>;
+  upsertPendingSubscriber(email: string, tokenHash: string): Promise<Subscriber>;
+  confirmSubscriber(id: number, confirmedAt: string): Promise<Subscriber | null>;
+  unsubscribeSubscriber(id: number, unsubscribedAt: string): Promise<Subscriber | null>;
+  listSubscribers(options?: { status?: SubscriberStatus; query?: string; limit?: number }): Promise<Subscriber[]>;
+  listActiveSubscribers(): Promise<Subscriber[]>;
+  deleteSubscriber(id: number): Promise<boolean>;
+  getNewsletterDispatchByPostId(postId: number): Promise<NewsletterDispatch | null>;
+  upsertNewsletterDispatch(input: UpsertNewsletterDispatchInput): Promise<NewsletterDispatch>;
+  listNewsletterDispatches(limit?: number): Promise<NewsletterDispatch[]>;
 
   /* 系列 */
   getSeriesPosts(seriesSlug: string): Promise<{ slug: string; title: string; seriesOrder: number }[]>;

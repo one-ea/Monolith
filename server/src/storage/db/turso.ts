@@ -7,13 +7,14 @@
 import { drizzle } from "drizzle-orm/libsql";
 import { createClient, type Client } from "@libsql/client";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts, auditRuns, auditIssues } from "../../db/schema";
+import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts, auditRuns, auditIssues, subscribers, postNewsletterDispatches } from "../../db/schema";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
   BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, FriendFeedItem, UpsertFriendFeedItemInput, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
   AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
+  Subscriber, SubscriberStatus, NewsletterDispatch, UpsertNewsletterDispatchInput,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 
@@ -219,6 +220,7 @@ export class TursoAdapter implements IDatabase {
     await this.ensureFriendLinksTable();
     await this.ensureAccessTables();
     await this.ensureAuditTables();
+    await this.ensureNewsletterTables();
 
     await this.db.run(sql`CREATE TABLE IF NOT EXISTS post_versions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2061,5 +2063,220 @@ export class TursoAdapter implements IDatabase {
       .where(eq(auditIssues.id, id))
       .returning();
     return updated ? this.toAuditIssue(updated) : null;
+  }
+
+  /* ── 邮件订阅与推送（P2.4）─────── */
+
+  private async ensureNewsletterTables(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS subscribers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'pending',
+      token_hash TEXT NOT NULL DEFAULT '',
+      confirmed_at TEXT,
+      unsubscribed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS subscribers_status_idx ON subscribers(status, id DESC)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS subscribers_token_hash_idx ON subscribers(token_hash)`);
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS post_newsletter_dispatches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      post_slug TEXT NOT NULL,
+      post_title TEXT NOT NULL DEFAULT '',
+      sent_count INTEGER NOT NULL DEFAULT 0,
+      failed_count INTEGER NOT NULL DEFAULT 0,
+      sent_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS post_newsletter_dispatches_post_idx ON post_newsletter_dispatches(post_id)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS post_newsletter_dispatches_sent_idx ON post_newsletter_dispatches(sent_at DESC, id DESC)`);
+  }
+
+  private toSubscriber(row: typeof subscribers.$inferSelect): Subscriber {
+    const status: SubscriberStatus = row.status === "active" || row.status === "unsubscribed"
+      ? row.status
+      : "pending";
+    return {
+      id: row.id,
+      email: row.email,
+      status,
+      tokenHash: row.tokenHash,
+      confirmedAt: row.confirmedAt ?? null,
+      unsubscribedAt: row.unsubscribedAt ?? null,
+      createdAt: row.createdAt,
+    };
+  }
+
+  private toNewsletterDispatch(row: typeof postNewsletterDispatches.$inferSelect): NewsletterDispatch {
+    return {
+      id: row.id,
+      postId: row.postId,
+      postSlug: row.postSlug,
+      postTitle: row.postTitle,
+      sentCount: row.sentCount,
+      failedCount: row.failedCount,
+      sentAt: row.sentAt,
+    };
+  }
+
+  async getSubscriberByEmail(email: string): Promise<Subscriber | null> {
+    await this.ensureNewsletterTables();
+    const rows = await this.db.select().from(subscribers).where(eq(subscribers.email, email)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async getSubscriberById(id: number): Promise<Subscriber | null> {
+    await this.ensureNewsletterTables();
+    const rows = await this.db.select().from(subscribers).where(eq(subscribers.id, id)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async getSubscriberByTokenHash(tokenHash: string): Promise<Subscriber | null> {
+    await this.ensureNewsletterTables();
+    if (!tokenHash) return null;
+    const rows = await this.db.select().from(subscribers).where(eq(subscribers.tokenHash, tokenHash)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async upsertPendingSubscriber(email: string, tokenHash: string): Promise<Subscriber> {
+    await this.ensureNewsletterTables();
+    const existing = await this.getSubscriberByEmail(email);
+    if (!existing) {
+      const [created] = await this.db
+        .insert(subscribers)
+        .values({
+          email,
+          status: "pending",
+          tokenHash,
+          confirmedAt: null,
+          unsubscribedAt: null,
+        })
+        .returning();
+      return this.toSubscriber(created);
+    }
+    if (existing.status === "active") return existing;
+    const [updated] = await this.db
+      .update(subscribers)
+      .set({
+        status: "pending",
+        tokenHash,
+        confirmedAt: null,
+        unsubscribedAt: null,
+      })
+      .where(eq(subscribers.id, existing.id))
+      .returning();
+    return this.toSubscriber(updated);
+  }
+
+  async confirmSubscriber(id: number, confirmedAt: string): Promise<Subscriber | null> {
+    await this.ensureNewsletterTables();
+    const [updated] = await this.db
+      .update(subscribers)
+      .set({
+        status: "active",
+        confirmedAt,
+        unsubscribedAt: null,
+        tokenHash: "",
+      })
+      .where(eq(subscribers.id, id))
+      .returning();
+    return updated ? this.toSubscriber(updated) : null;
+  }
+
+  async unsubscribeSubscriber(id: number, unsubscribedAt: string): Promise<Subscriber | null> {
+    await this.ensureNewsletterTables();
+    const [updated] = await this.db
+      .update(subscribers)
+      .set({
+        status: "unsubscribed",
+        unsubscribedAt,
+        tokenHash: "",
+      })
+      .where(eq(subscribers.id, id))
+      .returning();
+    return updated ? this.toSubscriber(updated) : null;
+  }
+
+  async listSubscribers(options: { status?: SubscriberStatus; query?: string; limit?: number } = {}): Promise<Subscriber[]> {
+    await this.ensureNewsletterTables();
+    const safeLimit = Math.max(1, Math.min(500, options.limit ?? 200));
+    const conditions = [];
+    if (options.status) {
+      conditions.push(eq(subscribers.status, options.status));
+    }
+    const query = options.query?.trim().toLowerCase() || "";
+    if (query) {
+      const escaped = query.replace(/[\\%_]/g, "\\$&");
+      const pattern = `%${escaped}%`;
+      conditions.push(sql`lower(${subscribers.email}) LIKE ${pattern} ESCAPE '\\'`);
+    }
+    const rows = conditions.length > 0
+      ? await this.db.select().from(subscribers).where(and(...conditions)).orderBy(desc(subscribers.id)).limit(safeLimit)
+      : await this.db.select().from(subscribers).orderBy(desc(subscribers.id)).limit(safeLimit);
+    return rows.map((row) => this.toSubscriber(row));
+  }
+
+  async listActiveSubscribers(): Promise<Subscriber[]> {
+    await this.ensureNewsletterTables();
+    const rows = await this.db
+      .select()
+      .from(subscribers)
+      .where(eq(subscribers.status, "active"))
+      .orderBy(subscribers.id);
+    return rows.map((row) => this.toSubscriber(row));
+  }
+
+  async deleteSubscriber(id: number): Promise<boolean> {
+    await this.ensureNewsletterTables();
+    const deleted = await this.db.delete(subscribers).where(eq(subscribers.id, id)).returning({ id: subscribers.id });
+    return deleted.length > 0;
+  }
+
+  async getNewsletterDispatchByPostId(postId: number): Promise<NewsletterDispatch | null> {
+    await this.ensureNewsletterTables();
+    const rows = await this.db
+      .select()
+      .from(postNewsletterDispatches)
+      .where(eq(postNewsletterDispatches.postId, postId))
+      .limit(1);
+    return rows[0] ? this.toNewsletterDispatch(rows[0]) : null;
+  }
+
+  async upsertNewsletterDispatch(input: UpsertNewsletterDispatchInput): Promise<NewsletterDispatch> {
+    await this.ensureNewsletterTables();
+    const sentAt = input.sentAt ?? new Date().toISOString();
+    const [row] = await this.db
+      .insert(postNewsletterDispatches)
+      .values({
+        postId: input.postId,
+        postSlug: input.postSlug,
+        postTitle: input.postTitle,
+        sentCount: input.sentCount,
+        failedCount: input.failedCount,
+        sentAt,
+      })
+      .onConflictDoUpdate({
+        target: postNewsletterDispatches.postId,
+        set: {
+          postSlug: input.postSlug,
+          postTitle: input.postTitle,
+          sentCount: input.sentCount,
+          failedCount: input.failedCount,
+          sentAt,
+        },
+      })
+      .returning();
+    return this.toNewsletterDispatch(row);
+  }
+
+  async listNewsletterDispatches(limit = 30): Promise<NewsletterDispatch[]> {
+    await this.ensureNewsletterTables();
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    const rows = await this.db
+      .select()
+      .from(postNewsletterDispatches)
+      .orderBy(desc(postNewsletterDispatches.sentAt), desc(postNewsletterDispatches.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toNewsletterDispatch(row));
   }
 }

@@ -300,3 +300,32 @@ export const pgAuditIssues = pgTable("audit_issues", {
   runIdx: index("pg_audit_issues_run_idx").on(table.runId, table.ignored, table.id),
 }));
 
+/* ── 邮件订阅与推送记录（P2.4）──────────────── */
+export const pgSubscribers = pgTable("subscribers", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  status: text("status").notNull().default("pending"),
+  tokenHash: text("token_hash").notNull().default(""),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  statusIdx: index("pg_subscribers_status_idx").on(table.status, table.id),
+  tokenHashIdx: index("pg_subscribers_token_hash_idx").on(table.tokenHash),
+}));
+
+export const pgPostNewsletterDispatches = pgTable("post_newsletter_dispatches", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id")
+    .notNull()
+    .references(() => pgPosts.id, { onDelete: "cascade" }),
+  postSlug: text("post_slug").notNull(),
+  postTitle: text("post_title").notNull().default(""),
+  sentCount: integer("sent_count").notNull().default(0),
+  failedCount: integer("failed_count").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  postIdx: uniqueIndex("pg_post_newsletter_dispatches_post_idx").on(table.postId),
+  sentIdx: index("pg_post_newsletter_dispatches_sent_idx").on(table.sentAt, table.id),
+}));
+

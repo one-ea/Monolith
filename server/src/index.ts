@@ -43,6 +43,20 @@ import { parseCreateNoteInput, parseUpdateNoteInput } from "./note-input";
 import { syncDueFriendFeeds, syncSingleFriendFeed } from "./friend-feeds";
 import { AUDIT_IGNORE_DOMAINS_KEY, runContentAudit } from "./content-audit";
 import {
+  buildConfirmSubscriptionEmail,
+  dispatchPostNewsletter,
+  generateNewsletterToken,
+  getNewsletterSecret,
+  hashNewsletterToken,
+  NEWSLETTER_ENABLED_KEY,
+  NEWSLETTER_GENERIC_SUBSCRIBE_MESSAGE,
+  NEWSLETTER_TURNSTILE_KEY,
+  normalizeSubscriberEmail,
+  parseUnsubscribeTokenId,
+  sendResendSingleEmail,
+  verifyUnsubscribeToken,
+} from "./newsletter";
+import {
   buildPublicLinkGraph, countContentChars, diffMarkdown, netContentDelta,
   normalizeRssOrigin, parseIgnoredAuditDomains, renderLlmsTxt, renderLlmsFullTxt, renderNotesRssFeed, renderRssFeed,
   RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, validateCustomThemeJson, type RssFeed,
@@ -1495,6 +1509,8 @@ app.get("/api/settings/public", async (c) => {
       : all.date_precision === "datetime" ? "datetime" : "date",
     turnstile_enabled: all.turnstile_enabled === "true" ? "true" : "false",
     turnstile_sitekey: all.turnstile_sitekey || "",
+    newsletter_enabled: all.newsletter_enabled === "true" ? "true" : "false",
+    newsletter_turnstile_enabled: all.newsletter_turnstile_enabled === "true" ? "true" : "false",
     site_theme_mode: all.site_theme_mode === "light" || all.site_theme_mode === "dark" ? all.site_theme_mode : "system",
     site_theme_design: all.site_theme_design === "apple" || all.site_theme_design === "pixel" ? all.site_theme_design : "classic",
     custom_theme_json: (() => {
@@ -1743,7 +1759,9 @@ app.get("/sitemap.xml", async (c) => {
   }
 
   // 内置公开导航页
-  for (const builtInPath of ["/about", "/friends", "/guestbook"]) {
+  const builtInPaths = ["/about", "/friends", "/guestbook", "/notes", "/circle", "/colophon"];
+  if (settings.newsletter_enabled === "true") builtInPaths.push("/newsletter");
+  for (const builtInPath of builtInPaths) {
     const builtInLoc = `${siteUrl}${builtInPath}`;
     if (seenLocs.has(builtInLoc)) continue;
     seenLocs.add(builtInLoc);
@@ -1942,6 +1960,7 @@ const loginAttempts = new Map<string, AttemptRecord>();
 const friendLinkAttempts = new Map<string, AttemptRecord>();
 const guestbookAttempts = new Map<string, AttemptRecord>();
 const commentAttempts = new Map<string, AttemptRecord>();
+const newsletterAttempts = new Map<string, AttemptRecord>();
 const RATE_LIMIT_MAX_KEYS = 1000;
 
 function clampIntSetting(value: string | undefined, min: number, max: number, fallback: number): number {
@@ -1956,6 +1975,7 @@ let rateLimitSettingsCache: {
   friendLink: RateLimitRule;
   guestbook: RateLimitRule;
   comment: RateLimitRule;
+  newsletter: RateLimitRule;
   fetchedAt: number;
 } | null = null;
 const RATE_LIMIT_SETTINGS_TTL = 15_000;
@@ -1983,6 +2003,10 @@ async function getRateLimitSettings(db: IDatabase) {
     comment: {
       limit: clampIntSetting(settings.comment_rate_limit, 1, 100, 3),
       windowMs: clampIntSetting(settings.comment_rate_window_minutes, 1, 1440, 5) * 60_000,
+    },
+    newsletter: {
+      limit: clampIntSetting(settings.newsletter_rate_limit, 1, 100, 5),
+      windowMs: clampIntSetting(settings.newsletter_rate_window_hours, 1, 720, 1) * 3_600_000,
     },
     fetchedAt: now,
   };
@@ -2505,6 +2529,298 @@ app.put("/api/admin/audit/ignore-domains", async (c) => {
   const normalized = parseIgnoredAuditDomains(raw);
   await c.get("db").saveSettings({ [AUDIT_IGNORE_DOMAINS_KEY]: normalized.join("\n") });
   return c.json({ ignoreDomains: normalized });
+});
+
+/* ── 邮件订阅公开与管理 API（P2.4 · 双确认 Resend Newsletter）── */
+
+app.post("/api/newsletter/subscribe", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const settings = await getRequestSettings(c);
+  if (settings[NEWSLETTER_ENABLED_KEY] !== "true") {
+    return c.json({ error: "站点暂未开启邮件订阅" }, 403);
+  }
+
+  const parsed = await readJson<{ email?: unknown; turnstile_token?: unknown; website?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+
+  // 蜜罐命中静默返回，防止探测
+  if (typeof parsed.body.website === "string" && parsed.body.website.trim().length > 0) {
+    return c.json({ success: true, message: NEWSLETTER_GENERIC_SUBSCRIBE_MESSAGE });
+  }
+
+  const ip = getClientIp(c);
+  const rateLimits = await getRateLimitSettings(db);
+  if (isRateLimited(newsletterAttempts, ip, Date.now(), rateLimits.newsletter)) {
+    return c.json({ error: "请求过于频繁，请稍后再试" }, 429);
+  }
+
+  if (settings[NEWSLETTER_TURNSTILE_KEY] === "true" && settings.turnstile_sitekey?.trim()) {
+    if (!c.env.TURNSTILE_SECRET) {
+      return c.json({ error: "已开启订阅人机验证，但服务端未配置 TURNSTILE_SECRET" }, 503);
+    }
+    const token = typeof parsed.body.turnstile_token === "string" ? parsed.body.turnstile_token.trim() : "";
+    if (!token) {
+      return c.json({ error: "请先完成人机验证", code: "turnstile_required" }, 400);
+    }
+    const verified = await verifyTurnstileToken(token, c.env.TURNSTILE_SECRET, ip);
+    if (!verified) {
+      return c.json({ error: "人机验证未通过，请重试", code: "turnstile_invalid" }, 403);
+    }
+  }
+
+  const email = normalizeSubscriberEmail(parsed.body.email);
+  if (!email) {
+    return c.json({ error: "请输入有效的邮箱地址" }, 400);
+  }
+
+  // 防枚举：已确认订阅的邮箱返回完全相同的提示，不改状态也不重发邮件
+  const existing = await db.getSubscriberByEmail(email);
+  if (existing?.status === "active") {
+    return c.json({ success: true, message: NEWSLETTER_GENERIC_SUBSCRIBE_MESSAGE });
+  }
+
+  const rawToken = generateNewsletterToken();
+  const tokenHash = await hashNewsletterToken(rawToken);
+  await db.upsertPendingSubscriber(email, tokenHash);
+
+  const apiKey = c.env.RESEND_API_KEY?.trim() || "";
+  const resendFrom = settings.resend_from?.trim() || c.env.RESEND_FROM?.trim() || "";
+  if (apiKey && resendFrom) {
+    const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+    const confirmUrl = `${siteOrigin}/newsletter?action=confirm&token=${encodeURIComponent(rawToken)}`;
+    const confirmMail = buildConfirmSubscriptionEmail({
+      siteTitle: settings.site_title || "Monolith",
+      confirmUrl,
+    });
+    const sendPromise = sendResendSingleEmail({
+      apiKey,
+      from: resendFrom,
+      to: email,
+      subject: confirmMail.subject,
+      html: confirmMail.html,
+    }).catch((err) => {
+      console.error("Newsletter confirm email failed", err);
+    });
+    let waitUntil: ((p: Promise<unknown>) => void) | undefined;
+    try {
+      waitUntil = c.executionCtx?.waitUntil?.bind(c.executionCtx);
+    } catch {
+      /* app.request() 测试环境可能无 ExecutionContext */
+    }
+    if (waitUntil) waitUntil(sendPromise);
+    else await sendPromise;
+  }
+
+  return c.json({ success: true, message: NEWSLETTER_GENERIC_SUBSCRIBE_MESSAGE });
+});
+
+app.post("/api/newsletter/confirm", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ token?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const rawToken = typeof parsed.body.token === "string" ? parsed.body.token.trim() : "";
+  if (!rawToken || rawToken.length > 256) {
+    return c.json({ error: "确认链接无效或已失效" }, 400);
+  }
+
+  const db = c.get("db");
+  const tokenHash = await hashNewsletterToken(rawToken);
+  const subscriber = await db.getSubscriberByTokenHash(tokenHash);
+  if (!subscriber || subscriber.status !== "pending") {
+    return c.json({ error: "确认链接无效或已失效" }, 400);
+  }
+
+  await db.confirmSubscriber(subscriber.id, new Date().toISOString());
+  return c.json({ success: true, status: "active" });
+});
+
+app.post("/api/newsletter/unsubscribe", async (c) => {
+  setPrivateNoStore(c);
+  let token = (c.req.query("token") || "").trim();
+  if (!token) {
+    const contentType = c.req.header("Content-Type") || "";
+    if (contentType.includes("application/json")) {
+      const parsed = await readJson<{ token?: unknown }>(c);
+      if (parsed.ok && typeof parsed.body.token === "string") {
+        token = parsed.body.token.trim();
+      }
+    } else if (contentType.includes("application/x-www-form-urlencoded")) {
+      const formText = await c.req.text().catch(() => "");
+      token = (new URLSearchParams(formText).get("token") || "").trim();
+    }
+  }
+  if (!token || token.length > 256) {
+    return c.json({ error: "退订链接无效" }, 400);
+  }
+
+  const secret = getNewsletterSecret(c.env);
+  if (!secret) {
+    return c.json({ error: "服务端未配置签名密钥" }, 503);
+  }
+
+  const subscriberId = parseUnsubscribeTokenId(token);
+  if (!subscriberId) {
+    return c.json({ error: "退订链接无效" }, 400);
+  }
+
+  const db = c.get("db");
+  const subscriber = await db.getSubscriberById(subscriberId);
+  if (!subscriber) {
+    return c.json({ error: "退订链接无效" }, 400);
+  }
+
+  const valid = await verifyUnsubscribeToken(secret, token, subscriber);
+  if (!valid) {
+    return c.json({ error: "退订链接无效" }, 400);
+  }
+
+  await db.unsubscribeSubscriber(subscriber.id, new Date().toISOString());
+  return c.json({ success: true, status: "unsubscribed" });
+});
+
+app.get("/api/admin/newsletter", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const rawStatus = (c.req.query("status") || "all").trim();
+  const statusFilter = rawStatus === "active" || rawStatus === "pending" || rawStatus === "unsubscribed"
+    ? rawStatus
+    : undefined;
+  const query = (c.req.query("q") || "").trim().toLowerCase();
+
+  const [allSubscribers, filteredSubscribers, dispatches, allPosts, locks, settings] = await Promise.all([
+    db.listSubscribers({ limit: 500 }),
+    db.listSubscribers({ status: statusFilter, query: query || undefined, limit: 200 }),
+    db.listNewsletterDispatches(50),
+    db.getAllPosts(),
+    db.listContentLocks(),
+    db.getSettings(),
+  ]);
+
+  let active = 0;
+  let pending = 0;
+  let unsubscribed = 0;
+  for (const sub of allSubscribers) {
+    if (sub.status === "active") active += 1;
+    else if (sub.status === "pending") pending += 1;
+    else unsubscribed += 1;
+  }
+
+  const lockedPosts = new Set<string>();
+  const lockedTags = new Set<string>();
+  const lockedCategories = new Set<string>();
+  const lockedSeries = new Set<string>();
+  for (const lock of locks) {
+    if (lock.kind === "post") lockedPosts.add(lock.name);
+    else if (lock.kind === "tag") lockedTags.add(lock.name);
+    else if (lock.kind === "category") lockedCategories.add(lock.name);
+    else if (lock.kind === "series") lockedSeries.add(lock.name);
+  }
+
+  const dispatchByPostId = new Map(dispatches.map((item) => [item.postId, item]));
+  const now = Date.now();
+  const eligiblePosts = allPosts
+    .filter((post) => {
+      if (!post.published || !post.listed) return false;
+      if (post.publishAt) {
+        const publishMs = Date.parse(post.publishAt);
+        if (Number.isFinite(publishMs) && publishMs > now) return false;
+      }
+      if (lockedPosts.has(post.slug)) return false;
+      if (post.category && lockedCategories.has(post.category)) return false;
+      if (post.seriesSlug && lockedSeries.has(post.seriesSlug)) return false;
+      if (post.tags.some((tag) => lockedTags.has(tag))) return false;
+      return true;
+    })
+    .map((post) => {
+      const dispatched = dispatchByPostId.get(post.id);
+      return {
+        id: post.id,
+        slug: post.slug,
+        title: post.title,
+        excerpt: post.excerpt || "",
+        createdAt: post.createdAt,
+        dispatchedAt: dispatched?.sentAt ?? null,
+        sentCount: dispatched?.sentCount ?? 0,
+      };
+    });
+
+  const resendFrom = settings.resend_from?.trim() || c.env.RESEND_FROM?.trim() || "";
+  return c.json({
+    stats: {
+      active,
+      pending,
+      unsubscribed,
+      total: allSubscribers.length,
+      dispatchCount: dispatches.length,
+    },
+    subscribers: filteredSubscribers.map((sub) => ({
+      id: sub.id,
+      email: sub.email,
+      status: sub.status,
+      confirmedAt: sub.confirmedAt,
+      unsubscribedAt: sub.unsubscribedAt,
+      createdAt: sub.createdAt,
+    })),
+    dispatches,
+    eligiblePosts,
+    config: {
+      newsletterEnabled: settings[NEWSLETTER_ENABLED_KEY] === "true",
+      turnstileEnabled: settings[NEWSLETTER_TURNSTILE_KEY] === "true",
+      turnstileSitekeyConfigured: Boolean(settings.turnstile_sitekey?.trim()),
+      resendConfigured: Boolean(c.env.RESEND_API_KEY?.trim() && resendFrom),
+      resendFrom,
+    },
+  });
+});
+
+app.put("/api/admin/newsletter/settings", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ newsletter_enabled?: unknown; newsletter_turnstile_enabled?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const patch: Record<string, string> = {};
+  if (typeof parsed.body.newsletter_enabled === "boolean") {
+    patch[NEWSLETTER_ENABLED_KEY] = parsed.body.newsletter_enabled ? "true" : "false";
+  }
+  if (typeof parsed.body.newsletter_turnstile_enabled === "boolean") {
+    patch[NEWSLETTER_TURNSTILE_KEY] = parsed.body.newsletter_turnstile_enabled ? "true" : "false";
+  }
+  if (Object.keys(patch).length === 0) {
+    return c.json({ error: "没有可更新的配置项" }, 400);
+  }
+  await c.get("db").saveSettings(patch);
+  return c.json({ success: true, ...patch });
+});
+
+app.delete("/api/admin/subscribers/:id", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const ok = await c.get("db").deleteSubscriber(id);
+  if (!ok) return c.json({ error: "订阅记录不存在" }, 404);
+  return c.json({ success: true });
+});
+
+app.post("/api/admin/newsletter/send", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ slug?: unknown; force?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const slug = typeof parsed.body.slug === "string" ? parsed.body.slug.trim() : "";
+  const force = parsed.body.force === true;
+  const db = c.get("db");
+  const settings = await getRequestSettings(c);
+  const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+  const result = await dispatchPostNewsletter(db, c.env, settings, slug, {
+    force,
+    siteOrigin,
+  });
+  if (!result.ok) {
+    return c.json(
+      { error: result.error, ...(result.dispatch ? { dispatch: result.dispatch } : {}) },
+      result.status,
+    );
+  }
+  return c.json(result);
 });
 
 // 从 markdown 中提取首张图片 URL，作为封面缺省兜底

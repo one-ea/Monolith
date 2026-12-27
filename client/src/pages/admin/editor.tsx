@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
-import { fetchAdminPost, createPost, updatePost, uploadImage, localizePostImages, fetchPostVersions, restorePostVersion, transferLocalToImgbed, transferExternalToImgbed, type LockInfo, type PostVersion } from "@/lib/api";
+import { fetchAdminPost, createPost, updatePost, uploadImage, localizePostImages, fetchPostVersions, restorePostVersion, transferLocalToImgbed, transferExternalToImgbed, sendAdminNewsletter, type LockInfo, type PostVersion } from "@/lib/api";
 import { CARD_GRID_SIZE_LABEL, CARD_IMAGE_MODE_LABEL, clampCardHeight, clampCardWidth, getArticleCardImageMode, getCardGridSize } from "@/lib/card-layout";
 import { renderMarkdown, hasMathFormula, isKatexLoaded, ensureKatexLoaded } from "@/lib/markdown";
 import { analyzePost } from "@/lib/seo-analyzer";
@@ -146,6 +146,8 @@ export function AdminEditor() {
   const [postLoadError, setPostLoadError] = useState("");
   const [hasPassword, setHasPassword] = useState(false);
   const [inheritedLocks, setInheritedLocks] = useState<LockInfo[]>([]);
+  const [isListed, setIsListed] = useState(true);
+  const [sendNewsletterAfterSave, setSendNewsletterAfterSave] = useState(false);
   const [ogDialogOpen, setOgDialogOpen] = useState(false);
   const [passwordValue, setPasswordValue] = useState("");
   const [passwordChange, setPasswordChange] = useState(false);
@@ -287,6 +289,7 @@ export function AdminEditor() {
         });
         setHasPassword(Boolean(post.hasPassword));
         setInheritedLocks(post.inheritedLocks ?? []);
+        setIsListed(Boolean(post.listed));
         setPasswordValue("");
         setPasswordChange(false);
         setRemovePassword(false);
@@ -420,6 +423,17 @@ export function AdminEditor() {
         category: form.category,
       };
 
+      const isPostLocked = Boolean((hasPassword && !removePassword) || passwordValue.trim() || inheritedLocks.length > 0);
+      const publishMs = payload.publishAt ? Date.parse(payload.publishAt) : NaN;
+      const isFutureScheduled = Number.isFinite(publishMs) && publishMs > Date.now();
+      const shouldPushNewsletter =
+        sendNewsletterAfterSave
+        && siteSettings.newsletter_enabled === "true"
+        && payload.published
+        && isListed
+        && !isFutureScheduled
+        && !isPostLocked;
+
       if (isEdit && params.slug) {
         const passwordPayload = removePassword ? null : passwordValue ? passwordValue : undefined;
         await updatePost(params.slug, {
@@ -435,7 +449,21 @@ export function AdminEditor() {
         setRemovePassword(false);
         lastSavedContentRef.current = payload.content;
         setLastSaved(new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }));
-        showMsg("已保存" + (saveVersion ? "并创建了版本快照" : ""), "success");
+        let feedback = "已保存" + (saveVersion ? "并创建了版本快照" : "");
+        let feedbackTone: "success" | "error" = "success";
+        if (shouldPushNewsletter) {
+          try {
+            const pushRes = await sendAdminNewsletter(payload.slug || params.slug);
+            feedback += pushRes.message
+              ? `；${pushRes.message}`
+              : `；已推送 ${pushRes.sentCount} 封订阅邮件${pushRes.failedCount > 0 ? `（失败 ${pushRes.failedCount} 封）` : ""}`;
+          } catch (pushErr) {
+            feedbackTone = "error";
+            feedback += `；但邮件推送失败：${pushErr instanceof Error ? pushErr.message : "未知错误"}`;
+          }
+          setSendNewsletterAfterSave(false);
+        }
+        showMsg(feedback, feedbackTone);
         clearDraft(params.slug);
         if (saveVersion) setSaveVersion(false);
       } else {
@@ -443,7 +471,21 @@ export function AdminEditor() {
           ...payload,
           ...(passwordValue ? { password: passwordValue } : {}),
         });
-        showMsg("已创建，即将跳转...", "success");
+        let feedback = "已创建，即将跳转...";
+        let feedbackTone: "success" | "error" = "success";
+        if (shouldPushNewsletter) {
+          try {
+            const pushRes = await sendAdminNewsletter(payload.slug);
+            feedback = pushRes.message
+              ? `已创建；${pushRes.message}`
+              : `已创建并推送 ${pushRes.sentCount} 封订阅邮件，即将跳转...`;
+          } catch (pushErr) {
+            feedbackTone = "error";
+            feedback = `已创建，但邮件推送失败：${pushErr instanceof Error ? pushErr.message : "未知错误"}`;
+          }
+          setSendNewsletterAfterSave(false);
+        }
+        showMsg(feedback, feedbackTone);
         lastSavedContentRef.current = payload.content;
         clearDraft("new");
         setTimeout(() => setLocation("/admin"), 1200);
@@ -1001,6 +1043,21 @@ export function AdminEditor() {
                       另受 {inheritedLocks.map((lock) => `${lock.kind === "tag" ? "标签" : lock.kind === "category" ? "分类" : lock.kind === "series" ? "系列" : "文章"}「${lock.key}」`).join("、")} 锁保护；此处只管理单篇密码。
                     </p>
                   )}
+                  {siteSettings.newsletter_enabled === "true"
+                    && form.published
+                    && isListed
+                    && !(form.publishAt && Number.isFinite(Date.parse(form.publishAt)) && Date.parse(form.publishAt) > Date.now())
+                    && !((hasPassword && !removePassword) || passwordValue.trim() || inheritedLocks.length > 0) && (
+                      <label className="mt-[10px] flex min-h-[32px] cursor-pointer items-center gap-[6px] text-[11px] text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={sendNewsletterAfterSave}
+                          onChange={(event) => setSendNewsletterAfterSave(event.target.checked)}
+                          className="h-[14px] w-[14px] rounded border-border accent-foreground"
+                        />
+                        <span>保存后推送给已确认的邮件订阅者</span>
+                      </label>
+                    )}
                 </div>
                 {/* ─── SEO / GEO 检查面板（实时，防抖 500ms） ─── */}
                 <div className="sm:col-span-3 lg:col-span-5">

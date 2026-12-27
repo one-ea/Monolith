@@ -7,13 +7,14 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts, pgAuditRuns, pgAuditIssues } from "../../db/schema-pg";
+import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts, pgAuditRuns, pgAuditIssues, pgSubscribers, pgPostNewsletterDispatches } from "../../db/schema-pg";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
   BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, FriendFeedItem, UpsertFriendFeedItemInput, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
   AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
+  Subscriber, SubscriberStatus, NewsletterDispatch, UpsertNewsletterDispatchInput,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 
@@ -304,6 +305,32 @@ export class PostgresAdapter implements IDatabase {
       )
     `;
     await this.client`CREATE INDEX IF NOT EXISTS pg_audit_issues_run_idx ON audit_issues(run_id, ignored, id)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS subscribers (
+        id SERIAL PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'pending',
+        token_hash TEXT NOT NULL DEFAULT '',
+        confirmed_at TIMESTAMPTZ,
+        unsubscribed_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_subscribers_status_idx ON subscribers(status, id DESC)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_subscribers_token_hash_idx ON subscribers(token_hash)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS post_newsletter_dispatches (
+        id SERIAL PRIMARY KEY,
+        post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+        post_slug TEXT NOT NULL,
+        post_title TEXT NOT NULL DEFAULT '',
+        sent_count INTEGER NOT NULL DEFAULT 0,
+        failed_count INTEGER NOT NULL DEFAULT 0,
+        sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_post_newsletter_dispatches_post_idx ON post_newsletter_dispatches(post_id)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_post_newsletter_dispatches_sent_idx ON post_newsletter_dispatches(sent_at DESC, id DESC)`;
   }
 
   /* ── 内部辅助 ─────────────────── */
@@ -2025,5 +2052,198 @@ export class PostgresAdapter implements IDatabase {
       .where(eq(pgAuditIssues.id, id))
       .returning();
     return updated ? this.toAuditIssue(updated) : null;
+  }
+
+  /* ── 邮件订阅与推送（P2.4）─────── */
+
+  private toSubscriber(row: typeof pgSubscribers.$inferSelect): Subscriber {
+    const status: SubscriberStatus = row.status === "active" || row.status === "unsubscribed"
+      ? row.status
+      : "pending";
+    return {
+      id: row.id,
+      email: row.email,
+      status,
+      tokenHash: row.tokenHash,
+      confirmedAt: this.nullableTs(row.confirmedAt),
+      unsubscribedAt: this.nullableTs(row.unsubscribedAt),
+      createdAt: this.ts(row.createdAt),
+    };
+  }
+
+  private toNewsletterDispatch(row: typeof pgPostNewsletterDispatches.$inferSelect): NewsletterDispatch {
+    return {
+      id: row.id,
+      postId: row.postId,
+      postSlug: row.postSlug,
+      postTitle: row.postTitle,
+      sentCount: row.sentCount,
+      failedCount: row.failedCount,
+      sentAt: this.ts(row.sentAt),
+    };
+  }
+
+  async getSubscriberByEmail(email: string): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    const rows = await this.db.select().from(pgSubscribers).where(eq(pgSubscribers.email, email)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async getSubscriberById(id: number): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    const rows = await this.db.select().from(pgSubscribers).where(eq(pgSubscribers.id, id)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async getSubscriberByTokenHash(tokenHash: string): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    if (!tokenHash) return null;
+    const rows = await this.db.select().from(pgSubscribers).where(eq(pgSubscribers.tokenHash, tokenHash)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async upsertPendingSubscriber(email: string, tokenHash: string): Promise<Subscriber> {
+    await this.ensureCoreTables();
+    const existing = await this.getSubscriberByEmail(email);
+    if (!existing) {
+      const [created] = await this.db
+        .insert(pgSubscribers)
+        .values({
+          email,
+          status: "pending",
+          tokenHash,
+          confirmedAt: null,
+          unsubscribedAt: null,
+        })
+        .returning();
+      return this.toSubscriber(created);
+    }
+    if (existing.status === "active") return existing;
+    const [updated] = await this.db
+      .update(pgSubscribers)
+      .set({
+        status: "pending",
+        tokenHash,
+        confirmedAt: null,
+        unsubscribedAt: null,
+      })
+      .where(eq(pgSubscribers.id, existing.id))
+      .returning();
+    return this.toSubscriber(updated);
+  }
+
+  async confirmSubscriber(id: number, confirmedAt: string): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    const parsed = new Date(confirmedAt);
+    const [updated] = await this.db
+      .update(pgSubscribers)
+      .set({
+        status: "active",
+        confirmedAt: Number.isNaN(parsed.getTime()) ? new Date() : parsed,
+        unsubscribedAt: null,
+        tokenHash: "",
+      })
+      .where(eq(pgSubscribers.id, id))
+      .returning();
+    return updated ? this.toSubscriber(updated) : null;
+  }
+
+  async unsubscribeSubscriber(id: number, unsubscribedAt: string): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    const parsed = new Date(unsubscribedAt);
+    const [updated] = await this.db
+      .update(pgSubscribers)
+      .set({
+        status: "unsubscribed",
+        unsubscribedAt: Number.isNaN(parsed.getTime()) ? new Date() : parsed,
+        tokenHash: "",
+      })
+      .where(eq(pgSubscribers.id, id))
+      .returning();
+    return updated ? this.toSubscriber(updated) : null;
+  }
+
+  async listSubscribers(options: { status?: SubscriberStatus; query?: string; limit?: number } = {}): Promise<Subscriber[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(500, options.limit ?? 200));
+    const conditions = [];
+    if (options.status) {
+      conditions.push(eq(pgSubscribers.status, options.status));
+    }
+    const query = options.query?.trim().toLowerCase() || "";
+    if (query) {
+      const escaped = query.replace(/[\\%_]/g, "\\$&");
+      const pattern = `%${escaped}%`;
+      conditions.push(sql`lower(${pgSubscribers.email}) LIKE ${pattern} ESCAPE '\\'`);
+    }
+    const rows = conditions.length > 0
+      ? await this.db.select().from(pgSubscribers).where(and(...conditions)).orderBy(desc(pgSubscribers.id)).limit(safeLimit)
+      : await this.db.select().from(pgSubscribers).orderBy(desc(pgSubscribers.id)).limit(safeLimit);
+    return rows.map((row) => this.toSubscriber(row));
+  }
+
+  async listActiveSubscribers(): Promise<Subscriber[]> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select()
+      .from(pgSubscribers)
+      .where(eq(pgSubscribers.status, "active"))
+      .orderBy(pgSubscribers.id);
+    return rows.map((row) => this.toSubscriber(row));
+  }
+
+  async deleteSubscriber(id: number): Promise<boolean> {
+    await this.ensureCoreTables();
+    const deleted = await this.db.delete(pgSubscribers).where(eq(pgSubscribers.id, id)).returning({ id: pgSubscribers.id });
+    return deleted.length > 0;
+  }
+
+  async getNewsletterDispatchByPostId(postId: number): Promise<NewsletterDispatch | null> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select()
+      .from(pgPostNewsletterDispatches)
+      .where(eq(pgPostNewsletterDispatches.postId, postId))
+      .limit(1);
+    return rows[0] ? this.toNewsletterDispatch(rows[0]) : null;
+  }
+
+  async upsertNewsletterDispatch(input: UpsertNewsletterDispatchInput): Promise<NewsletterDispatch> {
+    await this.ensureCoreTables();
+    const parsed = input.sentAt ? new Date(input.sentAt) : new Date();
+    const sentAt = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    const [row] = await this.db
+      .insert(pgPostNewsletterDispatches)
+      .values({
+        postId: input.postId,
+        postSlug: input.postSlug,
+        postTitle: input.postTitle,
+        sentCount: input.sentCount,
+        failedCount: input.failedCount,
+        sentAt,
+      })
+      .onConflictDoUpdate({
+        target: pgPostNewsletterDispatches.postId,
+        set: {
+          postSlug: input.postSlug,
+          postTitle: input.postTitle,
+          sentCount: input.sentCount,
+          failedCount: input.failedCount,
+          sentAt,
+        },
+      })
+      .returning();
+    return this.toNewsletterDispatch(row);
+  }
+
+  async listNewsletterDispatches(limit = 30): Promise<NewsletterDispatch[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    const rows = await this.db
+      .select()
+      .from(pgPostNewsletterDispatches)
+      .orderBy(desc(pgPostNewsletterDispatches.sentAt), desc(pgPostNewsletterDispatches.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toNewsletterDispatch(row));
   }
 }

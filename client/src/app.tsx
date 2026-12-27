@@ -40,6 +40,8 @@ const AdminMedia = lazy(() => import("@/pages/admin/media").then((m) => ({ defau
 const AdminAnalytics = lazy(() => import("@/pages/admin/analytics").then((m) => ({ default: m.AdminAnalytics })));
 const AdminSeo = lazy(() => import("@/pages/admin/seo").then((m) => ({ default: m.AdminSeo })));
 const AdminAudit = lazy(() => import("@/pages/admin/audit").then((m) => ({ default: m.AdminAudit })));
+const AdminNewsletter = lazy(() => import("@/pages/admin/newsletter").then((m) => ({ default: m.AdminNewsletter })));
+const NewsletterPage = lazy(() => import("@/pages/newsletter").then((m) => ({ default: m.NewsletterPage })));
 const AdminAccess = lazy(() => import("@/pages/admin/access").then((m) => ({ default: m.AdminAccess })));
 const PrivacyPage = lazy(() => import("@/pages/privacy").then((m) => ({ default: m.PrivacyPage })));
 const ColophonPage = lazy(() => import("@/pages/colophon").then((m) => ({ default: m.ColophonPage })));
@@ -125,6 +127,7 @@ export function App() {
                 <Route path="/guestbook" component={GuestbookPage} />
                 <Route path="/privacy" component={PrivacyPage} />
                 <Route path="/colophon" component={ColophonPage} />
+                <Route path="/newsletter" component={NewsletterPage} />
                 <Route path="/page/:slug" component={DynamicPage} />
                 <Route>
                   <NotFoundPage />
@@ -183,6 +186,7 @@ export function App() {
                   <Route path="/admin/analytics"><AdminAnalytics /></Route>
                   <Route path="/admin/seo"><AdminSeo /></Route>
                   <Route path="/admin/audit"><AdminAudit /></Route>
+                  <Route path="/admin/newsletter"><AdminNewsletter /></Route>
                   <Route path="/admin/access"><AdminAccess /></Route>
                   <Route path="/admin"><AdminDashboard /></Route>
                   <Route><NotFoundPage /></Route>

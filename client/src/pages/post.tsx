@@ -14,6 +14,7 @@ import { ReadingControls, useReadingPreferences } from "@/components/reading-con
 import { TableOfContents, ReadingProgressBar } from "@/components/toc";
 import { SeoHead } from "@/components/seo-head";
 import { CommentsSection } from "@/components/comments";
+import { NewsletterBox } from "@/components/newsletter-box";
 import { RelatedPosts } from "@/components/related-posts";
 import { PostBacklinks } from "@/components/post-backlinks";
 import { SeriesNav } from "@/components/series-nav";
@@ -549,6 +550,11 @@ export function PostPage() {
 
             {/* 相关推荐 */}
             <RelatedPosts currentSlug={post.slug} currentTags={post.tags} />
+
+            {/* 邮件订阅 */}
+            <div className="print:hidden">
+              <NewsletterBox variant="card" />
+            </div>
 
             {/* 评论区 */}
             <CommentsSection slug={post.slug} />

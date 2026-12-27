@@ -4,6 +4,7 @@ import { AnimateIn } from "@/hooks/use-animate";
 import { Icon } from "@/components/ui/icon";
 import { fetchNavPages, type NavPage } from "@/lib/api";
 import { useSiteSettings } from "@/lib/site-settings";
+import { NewsletterBox } from "@/components/newsletter-box";
 
 /** S1 边缘印记响应：/api/edge（no-store，节点随访客位置变化） */
 type EdgeInfo = { colo: string | null; ms: number };
@@ -97,6 +98,7 @@ export function Footer() {
             </Link>
           ))}
         </nav>
+        <NewsletterBox variant="footer" />
         <p className="text-center text-[12px] text-muted-foreground">{displayText}</p>
         <EdgeBadge />
       </AnimateIn>

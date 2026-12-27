@@ -38,6 +38,10 @@ export type PublicSiteSettings = {
   site_theme_mode: string;
   site_theme_design: string;
   custom_theme_json: string;
+  turnstile_enabled: string;
+  turnstile_sitekey: string;
+  newsletter_enabled: string;
+  newsletter_turnstile_enabled: string;
 };
 
 const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
@@ -69,6 +73,10 @@ const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   site_theme_mode: "system",
   site_theme_design: "classic",
   custom_theme_json: "",
+  turnstile_enabled: "false",
+  turnstile_sitekey: "",
+  newsletter_enabled: "false",
+  newsletter_turnstile_enabled: "false",
 };
 
 const SITE_SETTINGS_CACHE_KEY = "monolith_public_settings_v1";

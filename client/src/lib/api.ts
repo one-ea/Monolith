@@ -1263,3 +1263,142 @@ export async function saveAuditIgnoreDomains(domains: string[]): Promise<{ ignor
   return res.json();
 }
 
+/* ── 邮件订阅与推送（P2.4）──────────────────── */
+
+export type SubscriberStatus = "pending" | "active" | "unsubscribed";
+
+export type SubscriberRecord = {
+  id: number;
+  email: string;
+  status: SubscriberStatus;
+  confirmedAt: string | null;
+  unsubscribedAt: string | null;
+  createdAt: string;
+};
+
+export type NewsletterDispatch = {
+  id: number;
+  postId: number;
+  postSlug: string;
+  postTitle: string;
+  sentCount: number;
+  failedCount: number;
+  sentAt: string;
+};
+
+export type EligibleNewsletterPost = {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  createdAt: string;
+  dispatchedAt: string | null;
+  sentCount: number;
+};
+
+export type AdminNewsletterPayload = {
+  stats: {
+    active: number;
+    pending: number;
+    unsubscribed: number;
+    total: number;
+    dispatchCount: number;
+  };
+  subscribers: SubscriberRecord[];
+  dispatches: NewsletterDispatch[];
+  eligiblePosts: EligibleNewsletterPost[];
+  config: {
+    newsletterEnabled: boolean;
+    turnstileEnabled: boolean;
+    turnstileSitekeyConfigured: boolean;
+    resendConfigured: boolean;
+    resendFrom: string;
+  };
+};
+
+export async function subscribeNewsletter(payload: {
+  email: string;
+  turnstile_token?: string;
+  website?: string;
+}): Promise<{ success: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/api/newsletter/subscribe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await toApiError(res, "订阅请求失败");
+  return res.json();
+}
+
+export async function confirmNewsletter(token: string): Promise<{ success: boolean; status: "active" }> {
+  const res = await fetch(`${API_BASE}/api/newsletter/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  if (!res.ok) throw await toApiError(res, "确认链接无效或已失效");
+  return res.json();
+}
+
+export async function unsubscribeNewsletter(token: string): Promise<{ success: boolean; status: "unsubscribed" }> {
+  const res = await fetch(`${API_BASE}/api/newsletter/unsubscribe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  if (!res.ok) throw await toApiError(res, "退订链接无效");
+  return res.json();
+}
+
+export async function fetchAdminNewsletter(options?: {
+  status?: "all" | SubscriberStatus;
+  q?: string;
+}): Promise<AdminNewsletterPayload> {
+  const params = new URLSearchParams();
+  if (options?.status && options.status !== "all") params.set("status", options.status);
+  if (options?.q?.trim()) params.set("q", options.q.trim());
+  const qs = params.toString();
+  const res = await fetch(`${API_BASE}/api/admin/newsletter${qs ? `?${qs}` : ""}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "加载邮件订阅数据失败");
+  return res.json();
+}
+
+export async function updateAdminNewsletterSettings(payload: {
+  newsletter_enabled?: boolean;
+  newsletter_turnstile_enabled?: boolean;
+}): Promise<{ success: boolean }> {
+  const res = await fetch(`${API_BASE}/api/admin/newsletter/settings`, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await toApiError(res, "保存订阅配置失败");
+  return res.json();
+}
+
+export async function deleteAdminSubscriber(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/subscribers/${encodeURIComponent(String(id))}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "删除订阅者失败");
+}
+
+export async function sendAdminNewsletter(slug: string, force = false): Promise<{
+  ok: true;
+  sentCount: number;
+  failedCount: number;
+  dispatch: NewsletterDispatch | null;
+  message?: string;
+}> {
+  const res = await fetch(`${API_BASE}/api/admin/newsletter/send`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, force }),
+  });
+  if (!res.ok) throw await toApiError(res, "发送订阅推送失败");
+  return res.json();
+}
+
