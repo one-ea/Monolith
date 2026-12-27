@@ -16,3 +16,4 @@ export * from "./theme-schema";
 export * from "./wikilinks";
 export * from "./feed-parser";
 export * from "./content-audit";
+export * from "./webmention";

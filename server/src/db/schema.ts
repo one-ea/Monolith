@@ -361,3 +361,41 @@ export const postNewsletterDispatches = sqliteTable("post_newsletter_dispatches"
   sentIdx: index("post_newsletter_dispatches_sent_idx").on(table.sentAt, table.id),
 }));
 
+/* ── IndieWeb Webmention（P2.5）────────────── */
+export const webmentions = sqliteTable("webmentions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  postSlug: text("post_slug")
+    .notNull()
+    .references(() => posts.slug, { onDelete: "cascade" }),
+  sourceUrl: text("source_url").notNull(),
+  targetUrl: text("target_url").notNull(),
+  sourceTitle: text("source_title").notNull().default(""),
+  authorName: text("author_name").notNull().default(""),
+  excerpt: text("excerpt").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  verifiedAt: text("verified_at"),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`(datetime('now'))`),
+}, (table) => ({
+  sourceTargetIdx: uniqueIndex("webmentions_source_target_idx").on(table.sourceUrl, table.targetUrl),
+  postStatusIdx: index("webmentions_post_status_idx").on(table.postSlug, table.status, table.id),
+}));
+
+export const webmentionOutbox = sqliteTable("webmention_outbox", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  postSlug: text("post_slug")
+    .notNull()
+    .references(() => posts.slug, { onDelete: "cascade" }),
+  targetUrl: text("target_url").notNull(),
+  endpointUrl: text("endpoint_url").notNull().default(""),
+  status: text("status").notNull().default("sent"),
+  httpStatus: integer("http_status"),
+  detail: text("detail").notNull().default(""),
+  sentAt: text("sent_at")
+    .notNull()
+    .default(sql`(datetime('now'))`),
+}, (table) => ({
+  postTargetIdx: uniqueIndex("webmention_outbox_post_target_idx").on(table.postSlug, table.targetUrl),
+  sentIdx: index("webmention_outbox_sent_idx").on(table.sentAt, table.id),
+}));

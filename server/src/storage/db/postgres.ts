@@ -7,7 +7,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts, pgAuditRuns, pgAuditIssues, pgSubscribers, pgPostNewsletterDispatches } from "../../db/schema-pg";
+import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts, pgAuditRuns, pgAuditIssues, pgSubscribers, pgPostNewsletterDispatches, pgWebmentions, pgWebmentionOutbox } from "../../db/schema-pg";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
@@ -15,6 +15,7 @@ import type {
   ContentLock, ContentLockKind, PostAccess, PostLock,
   AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
   Subscriber, SubscriberStatus, NewsletterDispatch, UpsertNewsletterDispatchInput,
+  Webmention, WebmentionStatus, UpsertWebmentionInput, WebmentionOutboxItem, WebmentionOutboxStatus, UpsertWebmentionOutboxInput,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 
@@ -331,6 +332,36 @@ export class PostgresAdapter implements IDatabase {
     `;
     await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_post_newsletter_dispatches_post_idx ON post_newsletter_dispatches(post_id)`;
     await this.client`CREATE INDEX IF NOT EXISTS pg_post_newsletter_dispatches_sent_idx ON post_newsletter_dispatches(sent_at DESC, id DESC)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS webmentions (
+        id SERIAL PRIMARY KEY,
+        post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
+        source_url TEXT NOT NULL,
+        target_url TEXT NOT NULL,
+        source_title TEXT NOT NULL DEFAULT '',
+        author_name TEXT NOT NULL DEFAULT '',
+        excerpt TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        verified_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_webmentions_source_target_idx ON webmentions(source_url, target_url)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_webmentions_post_status_idx ON webmentions(post_slug, status, id DESC)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS webmention_outbox (
+        id SERIAL PRIMARY KEY,
+        post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
+        target_url TEXT NOT NULL,
+        endpoint_url TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'sent',
+        http_status INTEGER,
+        detail TEXT NOT NULL DEFAULT '',
+        sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_webmention_outbox_post_target_idx ON webmention_outbox(post_slug, target_url)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_webmention_outbox_sent_idx ON webmention_outbox(sent_at DESC, id DESC)`;
   }
 
   /* ── 内部辅助 ─────────────────── */
@@ -2245,5 +2276,156 @@ export class PostgresAdapter implements IDatabase {
       .orderBy(desc(pgPostNewsletterDispatches.sentAt), desc(pgPostNewsletterDispatches.id))
       .limit(safeLimit);
     return rows.map((row) => this.toNewsletterDispatch(row));
+  }
+
+  /* ── IndieWeb Webmention（P2.5）── */
+
+  private toWebmention(row: typeof pgWebmentions.$inferSelect): Webmention {
+    const status: WebmentionStatus = row.status === "approved" || row.status === "rejected"
+      ? row.status
+      : "pending";
+    return {
+      id: row.id,
+      postSlug: row.postSlug,
+      sourceUrl: row.sourceUrl,
+      targetUrl: row.targetUrl,
+      sourceTitle: row.sourceTitle,
+      authorName: row.authorName,
+      excerpt: row.excerpt,
+      status,
+      verifiedAt: this.nullableTs(row.verifiedAt),
+      createdAt: this.ts(row.createdAt),
+    };
+  }
+
+  private toWebmentionOutbox(row: typeof pgWebmentionOutbox.$inferSelect): WebmentionOutboxItem {
+    const status: WebmentionOutboxStatus = row.status === "no_endpoint" || row.status === "failed"
+      ? row.status
+      : "sent";
+    return {
+      id: row.id,
+      postSlug: row.postSlug,
+      targetUrl: row.targetUrl,
+      endpointUrl: row.endpointUrl,
+      status,
+      httpStatus: row.httpStatus ?? null,
+      detail: row.detail,
+      sentAt: this.ts(row.sentAt),
+    };
+  }
+
+  async upsertWebmention(input: UpsertWebmentionInput): Promise<Webmention> {
+    await this.ensureCoreTables();
+    const parsedVerified = input.verifiedAt ? new Date(input.verifiedAt) : (input.verifiedAt === null ? null : new Date());
+    const verifiedAt = parsedVerified && Number.isNaN(parsedVerified.getTime()) ? new Date() : parsedVerified;
+    const existingRows = await this.db
+      .select()
+      .from(pgWebmentions)
+      .where(and(eq(pgWebmentions.sourceUrl, input.sourceUrl), eq(pgWebmentions.targetUrl, input.targetUrl)))
+      .limit(1);
+    const existing = existingRows[0];
+    if (!existing) {
+      const [created] = await this.db
+        .insert(pgWebmentions)
+        .values({
+          postSlug: input.postSlug,
+          sourceUrl: input.sourceUrl,
+          targetUrl: input.targetUrl,
+          sourceTitle: input.sourceTitle,
+          authorName: input.authorName,
+          excerpt: input.excerpt,
+          status: "pending",
+          verifiedAt,
+        })
+        .returning();
+      return this.toWebmention(created);
+    }
+    const [updated] = await this.db
+      .update(pgWebmentions)
+      .set({
+        postSlug: input.postSlug,
+        sourceTitle: input.sourceTitle,
+        authorName: input.authorName,
+        excerpt: input.excerpt,
+        verifiedAt,
+      })
+      .where(eq(pgWebmentions.id, existing.id))
+      .returning();
+    return this.toWebmention(updated);
+  }
+
+  async getApprovedWebmentions(postSlug: string): Promise<Webmention[]> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select()
+      .from(pgWebmentions)
+      .where(and(eq(pgWebmentions.postSlug, postSlug), eq(pgWebmentions.status, "approved")))
+      .orderBy(desc(pgWebmentions.id));
+    return rows.map((row) => this.toWebmention(row));
+  }
+
+  async listWebmentions(options: { status?: WebmentionStatus; limit?: number } = {}): Promise<Webmention[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(300, options.limit ?? 150));
+    const rows = options.status
+      ? await this.db.select().from(pgWebmentions).where(eq(pgWebmentions.status, options.status)).orderBy(desc(pgWebmentions.id)).limit(safeLimit)
+      : await this.db.select().from(pgWebmentions).orderBy(desc(pgWebmentions.id)).limit(safeLimit);
+    return rows.map((row) => this.toWebmention(row));
+  }
+
+  async updateWebmentionStatus(id: number, status: WebmentionStatus): Promise<Webmention | null> {
+    await this.ensureCoreTables();
+    const [updated] = await this.db
+      .update(pgWebmentions)
+      .set({ status })
+      .where(eq(pgWebmentions.id, id))
+      .returning();
+    return updated ? this.toWebmention(updated) : null;
+  }
+
+  async deleteWebmention(id: number): Promise<boolean> {
+    await this.ensureCoreTables();
+    const deleted = await this.db.delete(pgWebmentions).where(eq(pgWebmentions.id, id)).returning({ id: pgWebmentions.id });
+    return deleted.length > 0;
+  }
+
+  async upsertWebmentionOutbox(input: UpsertWebmentionOutboxInput): Promise<WebmentionOutboxItem> {
+    await this.ensureCoreTables();
+    const parsedSent = input.sentAt ? new Date(input.sentAt) : new Date();
+    const sentAt = Number.isNaN(parsedSent.getTime()) ? new Date() : parsedSent;
+    const [row] = await this.db
+      .insert(pgWebmentionOutbox)
+      .values({
+        postSlug: input.postSlug,
+        targetUrl: input.targetUrl,
+        endpointUrl: input.endpointUrl,
+        status: input.status,
+        httpStatus: input.httpStatus ?? null,
+        detail: input.detail ?? "",
+        sentAt,
+      })
+      .onConflictDoUpdate({
+        target: [pgWebmentionOutbox.postSlug, pgWebmentionOutbox.targetUrl],
+        set: {
+          endpointUrl: input.endpointUrl,
+          status: input.status,
+          httpStatus: input.httpStatus ?? null,
+          detail: input.detail ?? "",
+          sentAt,
+        },
+      })
+      .returning();
+    return this.toWebmentionOutbox(row);
+  }
+
+  async listWebmentionOutbox(limit = 50): Promise<WebmentionOutboxItem[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const rows = await this.db
+      .select()
+      .from(pgWebmentionOutbox)
+      .orderBy(desc(pgWebmentionOutbox.sentAt), desc(pgWebmentionOutbox.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toWebmentionOutbox(row));
   }
 }

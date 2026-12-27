@@ -1402,3 +1402,120 @@ export async function sendAdminNewsletter(slug: string, force = false): Promise<
   return res.json();
 }
 
+/* ── IndieWeb Webmention（P2.5）──────────────── */
+
+export type WebmentionStatus = "pending" | "approved" | "rejected";
+export type WebmentionOutboxStatus = "sent" | "no_endpoint" | "failed";
+
+export type PublicWebmention = {
+  id: number;
+  sourceUrl: string;
+  sourceTitle: string;
+  authorName: string;
+  excerpt: string;
+  createdAt: string;
+};
+
+export type AdminWebmention = PublicWebmention & {
+  postSlug: string;
+  targetUrl: string;
+  status: WebmentionStatus;
+  verifiedAt: string | null;
+};
+
+export type WebmentionOutboxItem = {
+  id: number;
+  postSlug: string;
+  targetUrl: string;
+  endpointUrl: string;
+  status: WebmentionOutboxStatus;
+  httpStatus: number | null;
+  detail: string;
+  sentAt: string;
+};
+
+export type AdminWebmentionsPayload = {
+  stats: {
+    pending: number;
+    approved: number;
+    rejected: number;
+    total: number;
+    outboxSent: number;
+  };
+  items: AdminWebmention[];
+  outbox: WebmentionOutboxItem[];
+  eligiblePosts: { slug: string; title: string; createdAt: string }[];
+  config: {
+    webmentionEnabled: boolean;
+    outboundEnabled: boolean;
+  };
+};
+
+export async function fetchPostWebmentions(slug: string): Promise<PublicWebmention[]> {
+  const res = await fetch(`${API_BASE}/api/posts/${encodeURIComponent(slug)}/webmentions`);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function fetchAdminWebmentions(status: "all" | WebmentionStatus = "all"): Promise<AdminWebmentionsPayload> {
+  const qs = status === "all" ? "" : `?status=${encodeURIComponent(status)}`;
+  const res = await fetch(`${API_BASE}/api/admin/webmentions${qs}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "加载 Webmention 数据失败");
+  return res.json();
+}
+
+export async function updateAdminWebmentionSettings(payload: {
+  webmention_enabled?: boolean;
+  webmention_outbound_enabled?: boolean;
+}): Promise<{ success: boolean }> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/settings`, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await toApiError(res, "保存 Webmention 配置失败");
+  return res.json();
+}
+
+export async function approveAdminWebmention(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/${encodeURIComponent(String(id))}/approve`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "通过审核失败");
+}
+
+export async function rejectAdminWebmention(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/${encodeURIComponent(String(id))}/reject`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "拒绝失败");
+}
+
+export async function deleteAdminWebmention(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/${encodeURIComponent(String(id))}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "删除失败");
+}
+
+export async function sendAdminWebmentions(slug: string): Promise<{
+  ok: true;
+  postSlug: string;
+  scanned: number;
+  sent: number;
+  noEndpoint: number;
+  failed: number;
+}> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/send`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ slug }),
+  });
+  if (!res.ok) throw await toApiError(res, "发送 Webmention 失败");
+  return res.json();
+}

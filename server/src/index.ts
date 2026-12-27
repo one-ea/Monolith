@@ -57,6 +57,12 @@ import {
   verifyUnsubscribeToken,
 } from "./newsletter";
 import {
+  receiveWebmention,
+  sendWebmentionsForPost,
+  WEBMENTION_ENABLED_KEY,
+  WEBMENTION_OUTBOUND_ENABLED_KEY,
+} from "./webmentions";
+import {
   buildPublicLinkGraph, countContentChars, diffMarkdown, netContentDelta,
   normalizeRssOrigin, parseIgnoredAuditDomains, renderLlmsTxt, renderLlmsFullTxt, renderNotesRssFeed, renderRssFeed,
   RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, validateCustomThemeJson, type RssFeed,
@@ -1511,6 +1517,7 @@ app.get("/api/settings/public", async (c) => {
     turnstile_sitekey: all.turnstile_sitekey || "",
     newsletter_enabled: all.newsletter_enabled === "true" ? "true" : "false",
     newsletter_turnstile_enabled: all.newsletter_turnstile_enabled === "true" ? "true" : "false",
+    webmention_enabled: all.webmention_enabled === "true" ? "true" : "false",
     site_theme_mode: all.site_theme_mode === "light" || all.site_theme_mode === "dark" ? all.site_theme_mode : "system",
     site_theme_design: all.site_theme_design === "apple" || all.site_theme_design === "pixel" ? all.site_theme_design : "classic",
     custom_theme_json: (() => {
@@ -1961,6 +1968,7 @@ const friendLinkAttempts = new Map<string, AttemptRecord>();
 const guestbookAttempts = new Map<string, AttemptRecord>();
 const commentAttempts = new Map<string, AttemptRecord>();
 const newsletterAttempts = new Map<string, AttemptRecord>();
+const webmentionAttempts = new Map<string, AttemptRecord>();
 const RATE_LIMIT_MAX_KEYS = 1000;
 
 function clampIntSetting(value: string | undefined, min: number, max: number, fallback: number): number {
@@ -1976,6 +1984,7 @@ let rateLimitSettingsCache: {
   guestbook: RateLimitRule;
   comment: RateLimitRule;
   newsletter: RateLimitRule;
+  webmention: RateLimitRule;
   fetchedAt: number;
 } | null = null;
 const RATE_LIMIT_SETTINGS_TTL = 15_000;
@@ -2007,6 +2016,10 @@ async function getRateLimitSettings(db: IDatabase) {
     newsletter: {
       limit: clampIntSetting(settings.newsletter_rate_limit, 1, 100, 5),
       windowMs: clampIntSetting(settings.newsletter_rate_window_hours, 1, 720, 1) * 3_600_000,
+    },
+    webmention: {
+      limit: clampIntSetting(settings.webmention_rate_limit, 1, 100, 10),
+      windowMs: clampIntSetting(settings.webmention_rate_window_hours, 1, 720, 1) * 3_600_000,
     },
     fetchedAt: now,
   };
@@ -2823,6 +2836,227 @@ app.post("/api/admin/newsletter/send", async (c) => {
   return c.json(result);
 });
 
+/* ── IndieWeb Webmention 公开与管理 API（P2.5）── */
+
+function scheduleBestEffort(c: AppContext, task: Promise<unknown>): void {
+  const safeTask = task.catch((err) => {
+    console.error("Background task failed:", err);
+  });
+  let waitUntil: ((p: Promise<unknown>) => void) | undefined;
+  try {
+    waitUntil = c.executionCtx?.waitUntil?.bind(c.executionCtx);
+  } catch {
+    /* app.request() 测试环境可能无 ExecutionContext */
+  }
+  if (waitUntil) waitUntil(safeTask);
+}
+
+app.post("/api/webmentions", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const settings = await getRequestSettings(c);
+  if (settings[WEBMENTION_ENABLED_KEY] !== "true") {
+    return c.json({ error: "站点暂未开启 Webmention 接收" }, 403);
+  }
+
+  const ip = getClientIp(c);
+  const rateLimits = await getRateLimitSettings(db);
+  if (isRateLimited(webmentionAttempts, ip, Date.now(), rateLimits.webmention)) {
+    return c.json({ error: "请求过于频繁，请稍后再试" }, 429);
+  }
+
+  let source = "";
+  let target = "";
+  const contentType = c.req.header("Content-Type") || "";
+  if (contentType.includes("application/json")) {
+    const parsed = await readJson<{ source?: unknown; target?: unknown }>(c);
+    if (!parsed.ok) return parsed.response;
+    source = typeof parsed.body.source === "string" ? parsed.body.source : "";
+    target = typeof parsed.body.target === "string" ? parsed.body.target : "";
+  } else {
+    const rawBody = await c.req.text().catch(() => "");
+    if (rawBody.length > 4096) return c.json({ error: "请求体过大" }, 400);
+    const params = new URLSearchParams(rawBody);
+    source = params.get("source") || "";
+    target = params.get("target") || "";
+  }
+
+  const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+  const result = await receiveWebmention(db, { source, target, siteOrigin });
+  if (!result.ok) {
+    return c.json({ error: result.error }, result.status);
+  }
+  return c.json(
+    {
+      accepted: true,
+      id: result.webmention.id,
+      status: result.webmention.status,
+    },
+    202,
+  );
+});
+
+app.get("/api/posts/:slug/webmentions", async (c) => {
+  const slug = c.req.param("slug");
+  const db = c.get("db");
+  const access = await resolvePostAccess(c, slug);
+  if (access.status === "not_found") return c.json({ error: "文章未找到" }, 404);
+  if (access.status === "locked") return lockedPostResponse(c, access.access, access.locks);
+  if (access.unlockRequired) setPrivateNoStore(c);
+
+  const settings = await getRequestSettings(c);
+  if (settings[WEBMENTION_ENABLED_KEY] !== "true") {
+    return c.json([]);
+  }
+
+  const items = await db.getApprovedWebmentions(slug);
+  return c.json(
+    items.map((item) => ({
+      id: item.id,
+      sourceUrl: item.sourceUrl,
+      sourceTitle: item.sourceTitle,
+      authorName: item.authorName,
+      excerpt: item.excerpt,
+      createdAt: item.createdAt,
+    })),
+  );
+});
+
+app.get("/api/admin/webmentions", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const rawStatus = (c.req.query("status") || "all").trim();
+  const statusFilter = rawStatus === "pending" || rawStatus === "approved" || rawStatus === "rejected"
+    ? rawStatus
+    : undefined;
+
+  const [allItems, filteredItems, outbox, allPosts, locks, settings] = await Promise.all([
+    db.listWebmentions({ limit: 300 }),
+    db.listWebmentions({ status: statusFilter, limit: 150 }),
+    db.listWebmentionOutbox(50),
+    db.getAllPosts(),
+    db.listContentLocks(),
+    db.getSettings(),
+  ]);
+
+  let pending = 0;
+  let approved = 0;
+  let rejected = 0;
+  for (const item of allItems) {
+    if (item.status === "approved") approved += 1;
+    else if (item.status === "rejected") rejected += 1;
+    else pending += 1;
+  }
+
+  const lockedPosts = new Set<string>();
+  const lockedTags = new Set<string>();
+  const lockedCategories = new Set<string>();
+  const lockedSeries = new Set<string>();
+  for (const lock of locks) {
+    if (lock.kind === "post") lockedPosts.add(lock.name);
+    else if (lock.kind === "tag") lockedTags.add(lock.name);
+    else if (lock.kind === "category") lockedCategories.add(lock.name);
+    else if (lock.kind === "series") lockedSeries.add(lock.name);
+  }
+
+  const now = Date.now();
+  const eligiblePosts = allPosts
+    .filter((post) => {
+      if (!post.published || !post.listed) return false;
+      if (post.publishAt) {
+        const publishMs = Date.parse(post.publishAt);
+        if (Number.isFinite(publishMs) && publishMs > now) return false;
+      }
+      if (lockedPosts.has(post.slug)) return false;
+      if (post.category && lockedCategories.has(post.category)) return false;
+      if (post.seriesSlug && lockedSeries.has(post.seriesSlug)) return false;
+      if (post.tags.some((tag) => lockedTags.has(tag))) return false;
+      return true;
+    })
+    .map((post) => ({
+      slug: post.slug,
+      title: post.title,
+      createdAt: post.createdAt,
+    }));
+
+  return c.json({
+    stats: {
+      pending,
+      approved,
+      rejected,
+      total: allItems.length,
+      outboxSent: outbox.filter((row) => row.status === "sent").length,
+    },
+    items: filteredItems,
+    outbox,
+    eligiblePosts,
+    config: {
+      webmentionEnabled: settings[WEBMENTION_ENABLED_KEY] === "true",
+      outboundEnabled: settings[WEBMENTION_OUTBOUND_ENABLED_KEY] === "true",
+    },
+  });
+});
+
+app.put("/api/admin/webmentions/settings", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ webmention_enabled?: unknown; webmention_outbound_enabled?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const patch: Record<string, string> = {};
+  if (typeof parsed.body.webmention_enabled === "boolean") {
+    patch[WEBMENTION_ENABLED_KEY] = parsed.body.webmention_enabled ? "true" : "false";
+  }
+  if (typeof parsed.body.webmention_outbound_enabled === "boolean") {
+    patch[WEBMENTION_OUTBOUND_ENABLED_KEY] = parsed.body.webmention_outbound_enabled ? "true" : "false";
+  }
+  if (Object.keys(patch).length === 0) {
+    return c.json({ error: "没有可更新的配置项" }, 400);
+  }
+  await c.get("db").saveSettings(patch);
+  return c.json({ success: true, ...patch });
+});
+
+app.post("/api/admin/webmentions/:id/approve", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const updated = await c.get("db").updateWebmentionStatus(id, "approved");
+  if (!updated) return c.json({ error: "Webmention 记录不存在" }, 404);
+  return c.json({ item: updated });
+});
+
+app.post("/api/admin/webmentions/:id/reject", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const updated = await c.get("db").updateWebmentionStatus(id, "rejected");
+  if (!updated) return c.json({ error: "Webmention 记录不存在" }, 404);
+  return c.json({ item: updated });
+});
+
+app.delete("/api/admin/webmentions/:id", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const ok = await c.get("db").deleteWebmention(id);
+  if (!ok) return c.json({ error: "Webmention 记录不存在" }, 404);
+  return c.json({ success: true });
+});
+
+app.post("/api/admin/webmentions/send", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ slug?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const slug = typeof parsed.body.slug === "string" ? parsed.body.slug.trim() : "";
+  const db = c.get("db");
+  const settings = await getRequestSettings(c);
+  const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+  const result = await sendWebmentionsForPost(db, slug, { siteOrigin });
+  if (!result.ok) {
+    return c.json({ error: result.error }, result.status);
+  }
+  return c.json(result);
+});
+
 // 从 markdown 中提取首张图片 URL，作为封面缺省兜底
 function extractFirstImage(markdown: string): string {
   if (!markdown) return "";
@@ -2881,6 +3115,11 @@ app.post("/api/admin/posts", async (c) => {
   );
   if (isPostPubliclyVisible(newPost) && !isLocked) {
     await notifyIndexNow(c, [`posts/${newPost.slug}`]);
+    const wmSettings = await getRequestSettings(c);
+    if (wmSettings[WEBMENTION_OUTBOUND_ENABLED_KEY] === "true") {
+      const siteOrigin = pickSiteOrigin(wmSettings, c.env, c.req.url);
+      scheduleBestEffort(c, sendWebmentionsForPost(db, newPost.slug, { siteOrigin }));
+    }
   }
   return c.json(newPost, 201);
 });
@@ -2931,6 +3170,11 @@ app.put("/api/admin/posts/:slug", async (c) => {
   );
   if (isPostPubliclyVisible(updated) && !isLocked) {
     await notifyIndexNow(c, [`posts/${updated.slug}`]);
+    const wmSettings = await getRequestSettings(c);
+    if (wmSettings[WEBMENTION_OUTBOUND_ENABLED_KEY] === "true") {
+      const siteOrigin = pickSiteOrigin(wmSettings, c.env, c.req.url);
+      scheduleBestEffort(c, sendWebmentionsForPost(db, updated.slug, { siteOrigin }));
+    }
   }
   return c.json(updated);
 });

@@ -14,6 +14,7 @@ import { ReadingControls, useReadingPreferences } from "@/components/reading-con
 import { TableOfContents, ReadingProgressBar } from "@/components/toc";
 import { SeoHead } from "@/components/seo-head";
 import { CommentsSection } from "@/components/comments";
+import { PostWebmentions } from "@/components/post-webmentions";
 import { NewsletterBox } from "@/components/newsletter-box";
 import { RelatedPosts } from "@/components/related-posts";
 import { PostBacklinks } from "@/components/post-backlinks";
@@ -547,6 +548,11 @@ export function PostPage() {
 
             {/* 双向链接与反向引用 */}
             <PostBacklinks currentSlug={post.slug} />
+
+            {/* 外部提及与引用（IndieWeb Webmention） */}
+            <div className="print:hidden">
+              <PostWebmentions slug={post.slug} />
+            </div>
 
             {/* 相关推荐 */}
             <RelatedPosts currentSlug={post.slug} currentTags={post.tags} />

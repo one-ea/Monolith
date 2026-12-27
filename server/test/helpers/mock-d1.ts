@@ -6,7 +6,7 @@ export function createBaselineSqlite(): DatabaseSync {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(`
     CREATE TABLE posts (
-      id INTEGER PRIMARY KEY, slug TEXT, title TEXT, content TEXT, excerpt TEXT, cover_color TEXT,
+      id INTEGER PRIMARY KEY, slug TEXT UNIQUE, title TEXT, content TEXT, excerpt TEXT, cover_color TEXT,
       published INTEGER, listed INTEGER, created_at TEXT, updated_at TEXT, view_count INTEGER DEFAULT 0,
       pinned INTEGER DEFAULT 0, publish_at TEXT, series_slug TEXT, series_order INTEGER DEFAULT 0,
       category TEXT DEFAULT '', cover_image TEXT DEFAULT '', card_width INTEGER DEFAULT 100, card_height INTEGER DEFAULT 220
@@ -30,6 +30,8 @@ export function createBaselineSqlite(): DatabaseSync {
     CREATE TABLE audit_issues (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER NOT NULL REFERENCES audit_runs(id) ON DELETE CASCADE, type TEXT NOT NULL, post_slug TEXT NOT NULL, post_title TEXT NOT NULL DEFAULT '', target TEXT NOT NULL, status_code INTEGER, detail TEXT NOT NULL DEFAULT '', ignored INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
     CREATE TABLE subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'pending', token_hash TEXT NOT NULL DEFAULT '', confirmed_at TEXT, unsubscribed_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
     CREATE TABLE post_newsletter_dispatches (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, post_slug TEXT NOT NULL, post_title TEXT NOT NULL DEFAULT '', sent_count INTEGER NOT NULL DEFAULT 0, failed_count INTEGER NOT NULL DEFAULT 0, sent_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(post_id));
+    CREATE TABLE webmentions (id INTEGER PRIMARY KEY AUTOINCREMENT, post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE, source_url TEXT NOT NULL, target_url TEXT NOT NULL, source_title TEXT NOT NULL DEFAULT '', author_name TEXT NOT NULL DEFAULT '', excerpt TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', verified_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(source_url, target_url));
+    CREATE TABLE webmention_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE, target_url TEXT NOT NULL, endpoint_url TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'sent', http_status INTEGER, detail TEXT NOT NULL DEFAULT '', sent_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(post_slug, target_url));
   `);
   return sqlite;
 }

@@ -420,6 +420,55 @@ export type UpsertNewsletterDispatchInput = {
   sentAt?: string;
 };
 
+/* ── IndieWeb Webmention（P2.5）────────────── */
+export type WebmentionStatus = "pending" | "approved" | "rejected";
+
+export type Webmention = {
+  id: number;
+  postSlug: string;
+  sourceUrl: string;
+  targetUrl: string;
+  sourceTitle: string;
+  authorName: string;
+  excerpt: string;
+  status: WebmentionStatus;
+  verifiedAt: string | null;
+  createdAt: string;
+};
+
+export type UpsertWebmentionInput = {
+  postSlug: string;
+  sourceUrl: string;
+  targetUrl: string;
+  sourceTitle: string;
+  authorName: string;
+  excerpt: string;
+  verifiedAt?: string | null;
+};
+
+export type WebmentionOutboxStatus = "sent" | "no_endpoint" | "failed";
+
+export type WebmentionOutboxItem = {
+  id: number;
+  postSlug: string;
+  targetUrl: string;
+  endpointUrl: string;
+  status: WebmentionOutboxStatus;
+  httpStatus: number | null;
+  detail: string;
+  sentAt: string;
+};
+
+export type UpsertWebmentionOutboxInput = {
+  postSlug: string;
+  targetUrl: string;
+  endpointUrl: string;
+  status: WebmentionOutboxStatus;
+  httpStatus?: number | null;
+  detail?: string;
+  sentAt?: string;
+};
+
 /* ── 数据库抽象接口 ───────────────────────── */
 
 export interface IDatabase {
@@ -550,6 +599,15 @@ export interface IDatabase {
   getNewsletterDispatchByPostId(postId: number): Promise<NewsletterDispatch | null>;
   upsertNewsletterDispatch(input: UpsertNewsletterDispatchInput): Promise<NewsletterDispatch>;
   listNewsletterDispatches(limit?: number): Promise<NewsletterDispatch[]>;
+
+  /* Webmention */
+  upsertWebmention(input: UpsertWebmentionInput): Promise<Webmention>;
+  getApprovedWebmentions(postSlug: string): Promise<Webmention[]>;
+  listWebmentions(options?: { status?: WebmentionStatus; limit?: number }): Promise<Webmention[]>;
+  updateWebmentionStatus(id: number, status: WebmentionStatus): Promise<Webmention | null>;
+  deleteWebmention(id: number): Promise<boolean>;
+  upsertWebmentionOutbox(input: UpsertWebmentionOutboxInput): Promise<WebmentionOutboxItem>;
+  listWebmentionOutbox(limit?: number): Promise<WebmentionOutboxItem[]>;
 
   /* 系列 */
   getSeriesPosts(seriesSlug: string): Promise<{ slug: string; title: string; seriesOrder: number }[]>;

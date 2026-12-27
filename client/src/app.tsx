@@ -41,6 +41,7 @@ const AdminAnalytics = lazy(() => import("@/pages/admin/analytics").then((m) => 
 const AdminSeo = lazy(() => import("@/pages/admin/seo").then((m) => ({ default: m.AdminSeo })));
 const AdminAudit = lazy(() => import("@/pages/admin/audit").then((m) => ({ default: m.AdminAudit })));
 const AdminNewsletter = lazy(() => import("@/pages/admin/newsletter").then((m) => ({ default: m.AdminNewsletter })));
+const AdminWebmentions = lazy(() => import("@/pages/admin/webmentions").then((m) => ({ default: m.AdminWebmentions })));
 const NewsletterPage = lazy(() => import("@/pages/newsletter").then((m) => ({ default: m.NewsletterPage })));
 const AdminAccess = lazy(() => import("@/pages/admin/access").then((m) => ({ default: m.AdminAccess })));
 const PrivacyPage = lazy(() => import("@/pages/privacy").then((m) => ({ default: m.PrivacyPage })));
@@ -187,6 +188,7 @@ export function App() {
                   <Route path="/admin/seo"><AdminSeo /></Route>
                   <Route path="/admin/audit"><AdminAudit /></Route>
                   <Route path="/admin/newsletter"><AdminNewsletter /></Route>
+                  <Route path="/admin/webmentions"><AdminWebmentions /></Route>
                   <Route path="/admin/access"><AdminAccess /></Route>
                   <Route path="/admin"><AdminDashboard /></Route>
                   <Route><NotFoundPage /></Route>

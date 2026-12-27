@@ -7,7 +7,7 @@
 import { drizzle } from "drizzle-orm/libsql";
 import { createClient, type Client } from "@libsql/client";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts, auditRuns, auditIssues, subscribers, postNewsletterDispatches } from "../../db/schema";
+import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts, auditRuns, auditIssues, subscribers, postNewsletterDispatches, webmentions, webmentionOutbox } from "../../db/schema";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
@@ -15,6 +15,7 @@ import type {
   ContentLock, ContentLockKind, PostAccess, PostLock,
   AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
   Subscriber, SubscriberStatus, NewsletterDispatch, UpsertNewsletterDispatchInput,
+  Webmention, WebmentionStatus, UpsertWebmentionInput, WebmentionOutboxItem, WebmentionOutboxStatus, UpsertWebmentionOutboxInput,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 
@@ -221,6 +222,7 @@ export class TursoAdapter implements IDatabase {
     await this.ensureAccessTables();
     await this.ensureAuditTables();
     await this.ensureNewsletterTables();
+    await this.ensureWebmentionTables();
 
     await this.db.run(sql`CREATE TABLE IF NOT EXISTS post_versions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2278,5 +2280,183 @@ export class TursoAdapter implements IDatabase {
       .orderBy(desc(postNewsletterDispatches.sentAt), desc(postNewsletterDispatches.id))
       .limit(safeLimit);
     return rows.map((row) => this.toNewsletterDispatch(row));
+  }
+
+  /* ── IndieWeb Webmention（P2.5）── */
+
+  private async ensureWebmentionTables(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS webmentions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
+      source_url TEXT NOT NULL,
+      target_url TEXT NOT NULL,
+      source_title TEXT NOT NULL DEFAULT '',
+      author_name TEXT NOT NULL DEFAULT '',
+      excerpt TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      verified_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS webmentions_source_target_idx ON webmentions(source_url, target_url)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS webmentions_post_status_idx ON webmentions(post_slug, status, id DESC)`);
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS webmention_outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
+      target_url TEXT NOT NULL,
+      endpoint_url TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'sent',
+      http_status INTEGER,
+      detail TEXT NOT NULL DEFAULT '',
+      sent_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS webmention_outbox_post_target_idx ON webmention_outbox(post_slug, target_url)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS webmention_outbox_sent_idx ON webmention_outbox(sent_at DESC, id DESC)`);
+  }
+
+  private toWebmention(row: typeof webmentions.$inferSelect): Webmention {
+    const status: WebmentionStatus = row.status === "approved" || row.status === "rejected"
+      ? row.status
+      : "pending";
+    return {
+      id: row.id,
+      postSlug: row.postSlug,
+      sourceUrl: row.sourceUrl,
+      targetUrl: row.targetUrl,
+      sourceTitle: row.sourceTitle,
+      authorName: row.authorName,
+      excerpt: row.excerpt,
+      status,
+      verifiedAt: row.verifiedAt ?? null,
+      createdAt: row.createdAt,
+    };
+  }
+
+  private toWebmentionOutbox(row: typeof webmentionOutbox.$inferSelect): WebmentionOutboxItem {
+    const status: WebmentionOutboxStatus = row.status === "no_endpoint" || row.status === "failed"
+      ? row.status
+      : "sent";
+    return {
+      id: row.id,
+      postSlug: row.postSlug,
+      targetUrl: row.targetUrl,
+      endpointUrl: row.endpointUrl,
+      status,
+      httpStatus: row.httpStatus ?? null,
+      detail: row.detail,
+      sentAt: row.sentAt,
+    };
+  }
+
+  async upsertWebmention(input: UpsertWebmentionInput): Promise<Webmention> {
+    await this.ensureWebmentionTables();
+    const verifiedAt = input.verifiedAt === undefined ? new Date().toISOString() : input.verifiedAt;
+    const existingRows = await this.db
+      .select()
+      .from(webmentions)
+      .where(and(eq(webmentions.sourceUrl, input.sourceUrl), eq(webmentions.targetUrl, input.targetUrl)))
+      .limit(1);
+    const existing = existingRows[0];
+    if (!existing) {
+      const [created] = await this.db
+        .insert(webmentions)
+        .values({
+          postSlug: input.postSlug,
+          sourceUrl: input.sourceUrl,
+          targetUrl: input.targetUrl,
+          sourceTitle: input.sourceTitle,
+          authorName: input.authorName,
+          excerpt: input.excerpt,
+          status: "pending",
+          verifiedAt,
+        })
+        .returning();
+      return this.toWebmention(created);
+    }
+    const [updated] = await this.db
+      .update(webmentions)
+      .set({
+        postSlug: input.postSlug,
+        sourceTitle: input.sourceTitle,
+        authorName: input.authorName,
+        excerpt: input.excerpt,
+        verifiedAt,
+      })
+      .where(eq(webmentions.id, existing.id))
+      .returning();
+    return this.toWebmention(updated);
+  }
+
+  async getApprovedWebmentions(postSlug: string): Promise<Webmention[]> {
+    await this.ensureWebmentionTables();
+    const rows = await this.db
+      .select()
+      .from(webmentions)
+      .where(and(eq(webmentions.postSlug, postSlug), eq(webmentions.status, "approved")))
+      .orderBy(desc(webmentions.id));
+    return rows.map((row) => this.toWebmention(row));
+  }
+
+  async listWebmentions(options: { status?: WebmentionStatus; limit?: number } = {}): Promise<Webmention[]> {
+    await this.ensureWebmentionTables();
+    const safeLimit = Math.max(1, Math.min(300, options.limit ?? 150));
+    const rows = options.status
+      ? await this.db.select().from(webmentions).where(eq(webmentions.status, options.status)).orderBy(desc(webmentions.id)).limit(safeLimit)
+      : await this.db.select().from(webmentions).orderBy(desc(webmentions.id)).limit(safeLimit);
+    return rows.map((row) => this.toWebmention(row));
+  }
+
+  async updateWebmentionStatus(id: number, status: WebmentionStatus): Promise<Webmention | null> {
+    await this.ensureWebmentionTables();
+    const [updated] = await this.db
+      .update(webmentions)
+      .set({ status })
+      .where(eq(webmentions.id, id))
+      .returning();
+    return updated ? this.toWebmention(updated) : null;
+  }
+
+  async deleteWebmention(id: number): Promise<boolean> {
+    await this.ensureWebmentionTables();
+    const deleted = await this.db.delete(webmentions).where(eq(webmentions.id, id)).returning({ id: webmentions.id });
+    return deleted.length > 0;
+  }
+
+  async upsertWebmentionOutbox(input: UpsertWebmentionOutboxInput): Promise<WebmentionOutboxItem> {
+    await this.ensureWebmentionTables();
+    const sentAt = input.sentAt ?? new Date().toISOString();
+    const [row] = await this.db
+      .insert(webmentionOutbox)
+      .values({
+        postSlug: input.postSlug,
+        targetUrl: input.targetUrl,
+        endpointUrl: input.endpointUrl,
+        status: input.status,
+        httpStatus: input.httpStatus ?? null,
+        detail: input.detail ?? "",
+        sentAt,
+      })
+      .onConflictDoUpdate({
+        target: [webmentionOutbox.postSlug, webmentionOutbox.targetUrl],
+        set: {
+          endpointUrl: input.endpointUrl,
+          status: input.status,
+          httpStatus: input.httpStatus ?? null,
+          detail: input.detail ?? "",
+          sentAt,
+        },
+      })
+      .returning();
+    return this.toWebmentionOutbox(row);
+  }
+
+  async listWebmentionOutbox(limit = 50): Promise<WebmentionOutboxItem[]> {
+    await this.ensureWebmentionTables();
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const rows = await this.db
+      .select()
+      .from(webmentionOutbox)
+      .orderBy(desc(webmentionOutbox.sentAt), desc(webmentionOutbox.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toWebmentionOutbox(row));
   }
 }

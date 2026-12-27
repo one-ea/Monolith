@@ -31,6 +31,7 @@ const NAV_GROUPS: {
       { href: "/admin/seo", icon: "sparkles", label: "搜索优化" },
       { href: "/admin/audit", icon: "hourglass", label: "风化报告" },
       { href: "/admin/newsletter", icon: "mail", label: "邮件订阅" },
+      { href: "/admin/webmentions", icon: "globe", label: "Webmention" },
       { href: "/admin/access", icon: "shield-check", label: "访问控制" },
       { href: "/admin/backup", icon: "harddrive", label: "备份恢复" },
     ],

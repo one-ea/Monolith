@@ -329,3 +329,37 @@ export const pgPostNewsletterDispatches = pgTable("post_newsletter_dispatches", 
   sentIdx: index("pg_post_newsletter_dispatches_sent_idx").on(table.sentAt, table.id),
 }));
 
+/* ── IndieWeb Webmention（P2.5）────────────── */
+export const pgWebmentions = pgTable("webmentions", {
+  id: serial("id").primaryKey(),
+  postSlug: text("post_slug")
+    .notNull()
+    .references(() => pgPosts.slug, { onDelete: "cascade" }),
+  sourceUrl: text("source_url").notNull(),
+  targetUrl: text("target_url").notNull(),
+  sourceTitle: text("source_title").notNull().default(""),
+  authorName: text("author_name").notNull().default(""),
+  excerpt: text("excerpt").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  sourceTargetIdx: uniqueIndex("pg_webmentions_source_target_idx").on(table.sourceUrl, table.targetUrl),
+  postStatusIdx: index("pg_webmentions_post_status_idx").on(table.postSlug, table.status, table.id),
+}));
+
+export const pgWebmentionOutbox = pgTable("webmention_outbox", {
+  id: serial("id").primaryKey(),
+  postSlug: text("post_slug")
+    .notNull()
+    .references(() => pgPosts.slug, { onDelete: "cascade" }),
+  targetUrl: text("target_url").notNull(),
+  endpointUrl: text("endpoint_url").notNull().default(""),
+  status: text("status").notNull().default("sent"),
+  httpStatus: integer("http_status"),
+  detail: text("detail").notNull().default(""),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  postTargetIdx: uniqueIndex("pg_webmention_outbox_post_target_idx").on(table.postSlug, table.targetUrl),
+  sentIdx: index("pg_webmention_outbox_sent_idx").on(table.sentAt, table.id),
+}));
