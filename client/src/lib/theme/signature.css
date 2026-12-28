@@ -36,11 +36,11 @@
   background-attachment: fixed, fixed, scroll, scroll;
 }
 
-/* Pixel：M3 Expressive 对角 tonal 色块 + 64px 细网格 */
+/* Mochi（data-theme="pixel"）：鸢尾靛 + 抹茶薄荷柔和氛围光 + 64px 细网格 */
 :root[data-theme="pixel"][data-mode="dark"] body {
   background-image:
-    radial-gradient(44rem 30rem at 100% 0%, color-mix(in oklch, var(--primary-container) 55%, transparent), transparent 72%),
-    radial-gradient(40rem 28rem at 0% 100%, color-mix(in oklch, var(--tertiary-container) 42%, transparent), transparent 72%),
+    radial-gradient(50rem 34rem at 96% -4%, color-mix(in oklch, var(--primary-container) 62%, transparent), transparent 72%),
+    radial-gradient(46rem 30rem at 4% 102%, color-mix(in oklch, var(--tertiary-container) 48%, transparent), transparent 72%),
     linear-gradient(to right, var(--page-grid-x) 1px, transparent 1px),
     linear-gradient(to bottom, var(--page-grid-y) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
@@ -49,8 +49,8 @@
 }
 :root[data-theme="pixel"][data-mode="light"] body {
   background-image:
-    radial-gradient(44rem 30rem at 100% 0%, color-mix(in oklch, var(--primary-container) 72%, transparent), transparent 72%),
-    radial-gradient(40rem 28rem at 0% 100%, color-mix(in oklch, var(--tertiary-container) 58%, transparent), transparent 72%),
+    radial-gradient(50rem 34rem at 96% -4%, color-mix(in oklch, var(--primary-container) 78%, transparent), transparent 72%),
+    radial-gradient(46rem 30rem at 4% 102%, color-mix(in oklch, var(--tertiary-container) 60%, transparent), transparent 72%),
     linear-gradient(to right, var(--page-grid-x) 1px, transparent 1px),
     linear-gradient(to bottom, var(--page-grid-y) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
@@ -155,7 +155,7 @@
 :root[data-theme="apple"] [data-slot="card"]:is(:not([data-variant]), [data-variant="default"], [data-variant="interactive"]),
 :root[data-theme="apple"] article.glass-surface {
   border-radius: 18px;
-  border-color: var(--border-subtle);
+  border-color: var(--border);
   background-color: color-mix(in oklch, var(--surface) 88%, transparent);
   box-shadow: var(--shadow-e1);
 }
@@ -216,75 +216,103 @@
   transition-timing-function: var(--ease-decelerate);
 }
 
-/* ═══ Pixel · Material 3 Expressive：tonal 容器与弹性 ═══════════════ */
+/* ═══ Mochi（data-theme="pixel"）：同心连续圆角 + 弹簧物理 + 柔光分组 ═ */
 
-/* Hero：点阵底纹 + 胶囊主标线 + M3 胶囊动作按钮 + tonal 容器面板 */
+/* Hero：点阵底纹 + 柔和主色标线 + 磨砂玻璃分组面板（26px 外框 / 14px 内距 = 12px 内角） */
 :root[data-theme="pixel"] .hero-grid {
-  background-image: radial-gradient(color-mix(in oklch, var(--primary) 26%, transparent) 1.5px, transparent 1.5px);
+  background-image: radial-gradient(color-mix(in oklch, var(--primary) 24%, transparent) 1.5px, transparent 1.5px);
   background-size: 32px 32px;
-  mask-image: linear-gradient(to bottom, black 0%, transparent 78%);
+  mask-image: radial-gradient(ellipse 88% 92% at 50% 0%, black 0%, transparent 78%);
 }
 :root[data-theme="pixel"] .hero-frame {
-  border-left: 4px solid color-mix(in oklch, var(--primary) 55%, transparent);
+  border-left: 4px solid color-mix(in oklch, var(--primary) 58%, transparent);
   border-radius: 4px;
 }
 :root[data-theme="pixel"] .hero-action {
   border-radius: var(--radius-pill);
-  border-color: transparent;
-  background: var(--secondary-container);
-  color: var(--secondary-container-foreground);
+  border-color: var(--glass-border);
+  background: var(--material-tint);
+  color: var(--foreground);
   padding-inline: 16px;
-  transition-timing-function: var(--spring-medium);
+  box-shadow: var(--mochi-card-shadow);
+  transition-duration: 382ms;
+  transition-timing-function: var(--mochi-spring-press-release);
 }
 :root[data-theme="pixel"] .hero-action:hover {
   transform: translateY(-2px) scale(1.02);
-  background: color-mix(in oklch, var(--secondary-container) 88%, var(--foreground) 12%);
-  color: var(--secondary-container-foreground);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--mochi-card-shadow-hover);
+}
+:root[data-theme="pixel"] .hero-action:active {
+  transform: scale(0.95);
+  transition-duration: 210ms;
+  transition-timing-function: var(--mochi-spring-press-down);
 }
 :root[data-theme="pixel"] .hero-panel {
-  border-radius: 24px;
-  border-color: transparent;
-  background: var(--surface-container);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  border-radius: var(--mochi-r-panel);
+  border-color: var(--glass-border);
+  background: var(--material-tint);
+  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+  box-shadow: var(--mochi-glass-shadow);
 }
 :root[data-theme="pixel"] .hero-topic {
-  border-radius: 16px;
-  border-color: transparent;
+  border-radius: var(--mochi-r-topic);
+  border-color: var(--border-subtle);
   background: var(--surface-container-low);
 }
 
-/* 卡片：超大圆角 + 无边框 tonal 底色 + 弹性位移 + 胶囊标签 */
+/* Cadence 发布节奏带：同心圆角（22px 外框 / 14px 内距 = 8px 月格） */
+:root[data-theme="pixel"] .cadence-strip {
+  border-radius: var(--mochi-r-cadence);
+  border-color: var(--border-subtle);
+  background-color: var(--surface);
+  box-shadow: var(--mochi-card-shadow);
+}
+:root[data-theme="pixel"] .cadence-cell {
+  border-radius: var(--mochi-r-cell);
+  border-color: var(--border-subtle);
+}
+
+/* 卡片：纯白/石墨抬升卡 + 顶部受光内高光 + Mochi Control 物理回弹 */
 :root[data-theme="pixel"] [data-slot="card"],
-:root[data-theme="pixel"] article.glass-surface {
-  border-radius: 24px;
+:root[data-theme="pixel"] article.glass-surface,
+:root[data-theme="pixel"] a.glass-surface,
+:root[data-theme="pixel"] .surface-card {
+  border-radius: var(--mochi-r-card);
 }
 :root[data-theme="pixel"] a:has(> article.glass-surface) {
-  border-radius: 24px;
+  border-radius: var(--mochi-r-card);
 }
 :root[data-theme="pixel"] [data-slot="card"]:is(:not([data-variant]), [data-variant="default"], [data-variant="interactive"]),
-:root[data-theme="pixel"] article.glass-surface {
-  border-color: transparent;
-  background-color: var(--surface-container-low);
+:root[data-theme="pixel"] article.glass-surface,
+:root[data-theme="pixel"] a.glass-surface,
+:root[data-theme="pixel"] .surface-card {
+  border-color: var(--border-subtle);
+  background-color: var(--surface);
+  box-shadow: var(--mochi-card-shadow);
 }
 :root[data-theme="pixel"] article.glass-surface [data-slot="badge"] {
   border-radius: var(--radius-pill);
 }
 :root[data-theme="pixel"] [data-slot="card"].card-hover,
-:root[data-theme="pixel"] article.glass-surface {
-  transition-duration: 0.45s;
-  transition-timing-function: var(--spring-medium);
+:root[data-theme="pixel"] article.glass-surface,
+:root[data-theme="pixel"] a.glass-surface {
+  transition-duration: 382ms;
+  transition-timing-function: var(--mochi-spring-control);
 }
 :root[data-theme="pixel"] [data-slot="card"].card-hover:hover,
-:root[data-theme="pixel"] article.glass-surface:hover {
-  transform: translateY(-4px);
-  background-color: var(--surface-container);
-  box-shadow: var(--shadow-e2);
+:root[data-theme="pixel"] article.glass-surface:hover,
+:root[data-theme="pixel"] a.glass-surface:hover {
+  transform: translateY(-3px);
+  border-color: var(--border);
+  box-shadow: var(--mochi-card-shadow-hover);
 }
 
-/* 正文：primary-container 填充引用、20px 圆角块、加粗带胶囊条二级标题 */
+/* 正文：柔和圆润排版 + 同心代码块（20px 外框 / 10px 复制按钮） */
 :root[data-theme="pixel"] .prose-monolith {
-  line-height: 1.86;
+  line-height: 1.88;
 }
 :root[data-theme="pixel"] .prose-monolith h2 {
   position: relative;
@@ -303,36 +331,61 @@
 }
 :root[data-theme="pixel"] .prose-monolith blockquote {
   border-left: 0;
-  border-radius: 20px;
-  background: color-mix(in oklch, var(--primary-container) 42%, transparent);
+  border-radius: 18px;
+  background: color-mix(in oklch, var(--primary-container) 48%, transparent);
   box-shadow: inset 4px 0 0 var(--prose-quote-border);
 }
 :root[data-theme="pixel"] .prose-monolith .code-block-wrapper,
 :root[data-theme="pixel"] .prose-monolith pre:not(.hljs),
 :root[data-theme="pixel"] .prose-monolith .table-wrapper {
-  border-radius: 20px;
+  border-radius: var(--mochi-r-code);
+  box-shadow: var(--mochi-card-shadow);
+}
+:root[data-theme="pixel"] .prose-monolith .copy-code-btn {
+  border-radius: var(--mochi-r-code-btn);
 }
 :root[data-theme="pixel"] .prose-monolith code:not(pre code) {
-  border-radius: 10px;
+  border-radius: 8px;
 }
 :root[data-theme="pixel"] .prose-monolith a {
   text-underline-offset: 4px;
   text-decoration-thickness: 2px;
 }
 
-/* 动效：弹簧出场，略微过冲 */
+/* 动效：精确 Mochi Page / Pop 阻尼谐振弹簧 */
 :root[data-theme="pixel"] .animate-fade-in-up,
 :root[data-theme="pixel"] .scroll-animate.is-visible {
-  animation-duration: 0.52s;
-  animation-timing-function: var(--spring-soft);
+  animation-duration: 516ms;
+  animation-timing-function: var(--mochi-spring-page);
 }
 :root[data-theme="pixel"] .animate-scale-in {
-  animation-duration: 0.45s;
-  animation-timing-function: var(--spring-medium);
+  animation-duration: 428ms;
+  animation-timing-function: var(--mochi-spring-pop);
 }
 :root[data-theme="pixel"] .link-underline::after {
-  transition-duration: 0.36s;
-  transition-timing-function: var(--spring-medium);
+  transition-duration: 382ms;
+  transition-timing-function: var(--mochi-spring-control);
+}
+
+/* 真 G2 连续超椭圆圆角（Chrome/Edge 139+ 渐进增强，其余浏览器平滑回退） */
+@supports (corner-shape: squircle) {
+  :root[data-theme="pixel"] .hero-panel,
+  :root[data-theme="pixel"] .hero-topic,
+  :root[data-theme="pixel"] .cadence-strip,
+  :root[data-theme="pixel"] .cadence-cell,
+  :root[data-theme="pixel"] [data-slot="card"],
+  :root[data-theme="pixel"] article.glass-surface,
+  :root[data-theme="pixel"] a.glass-surface,
+  :root[data-theme="pixel"] .surface-card,
+  :root[data-theme="pixel"] [data-slot="dialog-content"],
+  :root[data-theme="pixel"] [data-slot="sheet-content"],
+  :root[data-theme="pixel"] [data-slot="popover-content"],
+  :root[data-theme="pixel"] .prose-monolith .code-block-wrapper,
+  :root[data-theme="pixel"] .prose-monolith blockquote,
+  :root[data-theme="pixel"] .prose-monolith .table-wrapper,
+  :root[data-theme="pixel"] .prose-monolith .copy-code-btn {
+    corner-shape: squircle;
+  }
 }
 
 /* 小屏保持代码块移动端圆角约定（globals.css 的 --code-mobile-radius） */
@@ -345,7 +398,10 @@
 
 /* 无 backdrop-filter 环境降级为不透明表面 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-theme="apple"] .hero-panel {
+  :root[data-theme="apple"] .hero-panel,
+  :root[data-theme="pixel"] .hero-panel,
+  :root[data-theme="pixel"] [data-slot="dialog-content"],
+  :root[data-theme="pixel"] [data-slot="popover-content"] {
     background: var(--surface-elevated);
   }
 }
@@ -388,35 +444,35 @@
   --reaction-active-text: oklch(0.46 0.15 var(--accent-hue));
 }
 
-/* Pixel · Dark */
+/* Mochi · Dark（data-theme="pixel"，0°–359° 全色域 AA ≥ 9.10:1） */
 :root[data-accent][data-theme="pixel"][data-mode="dark"] {
-  --primary: oklch(0.83 0.075 var(--accent-hue));
-  --primary-foreground: oklch(0.26 0.05 var(--accent-hue));
-  --primary-container: oklch(0.37 0.07 var(--accent-hue));
-  --primary-container-foreground: oklch(0.90 0.05 var(--accent-hue));
-  --chart-1: oklch(0.83 0.075 var(--accent-hue));
-  --prose-link-hover: oklch(0.90 0.06 var(--accent-hue));
-  --prose-link-underline: oklch(0.83 0.075 var(--accent-hue) / 40%);
-  --prose-link-underline-hover: oklch(0.90 0.06 var(--accent-hue) / 62%);
-  --prose-quote-border: oklch(0.83 0.075 var(--accent-hue) / 50%);
-  --series-title: oklch(0.86 0.06 var(--accent-hue));
-  --series-current-text: oklch(0.86 0.06 var(--accent-hue));
-  --reaction-active-text: oklch(0.86 0.06 var(--accent-hue));
+  --primary: oklch(0.80 0.095 var(--accent-hue));
+  --primary-foreground: oklch(0.20 0.04 var(--accent-hue));
+  --primary-container: oklch(0.32 0.06 var(--accent-hue));
+  --primary-container-foreground: oklch(0.91 0.045 var(--accent-hue));
+  --chart-1: oklch(0.80 0.095 var(--accent-hue));
+  --prose-link-hover: oklch(0.89 0.07 var(--accent-hue));
+  --prose-link-underline: oklch(0.80 0.095 var(--accent-hue) / 38%);
+  --prose-link-underline-hover: oklch(0.89 0.07 var(--accent-hue) / 64%);
+  --prose-quote-border: oklch(0.80 0.095 var(--accent-hue) / 55%);
+  --series-title: oklch(0.86 0.065 var(--accent-hue));
+  --series-current-text: oklch(0.86 0.065 var(--accent-hue));
+  --reaction-active-text: oklch(0.86 0.065 var(--accent-hue));
 }
-/* Pixel · Light */
+/* Mochi · Light（data-theme="pixel"，0°–359° 全色域 AA ≥ 5.21:1） */
 :root[data-accent][data-theme="pixel"][data-mode="light"] {
-  --primary: oklch(0.47 0.16 var(--accent-hue));
-  --primary-foreground: oklch(0.99 0.003 var(--accent-hue));
-  --primary-container: oklch(0.90 0.05 var(--accent-hue));
-  --primary-container-foreground: oklch(0.35 0.08 var(--accent-hue));
-  --chart-1: oklch(0.47 0.16 var(--accent-hue));
+  --primary: oklch(0.46 0.16 var(--accent-hue));
+  --primary-foreground: oklch(0.99 0.002 var(--accent-hue));
+  --primary-container: oklch(0.92 0.04 var(--accent-hue));
+  --primary-container-foreground: oklch(0.32 0.08 var(--accent-hue));
+  --chart-1: oklch(0.46 0.16 var(--accent-hue));
   --prose-link-hover: oklch(0.38 0.16 var(--accent-hue));
-  --prose-link-underline: oklch(0.47 0.16 var(--accent-hue) / 42%);
-  --prose-link-underline-hover: oklch(0.38 0.16 var(--accent-hue) / 66%);
-  --prose-quote-border: oklch(0.47 0.16 var(--accent-hue) / 46%);
-  --series-title: oklch(0.47 0.16 var(--accent-hue));
-  --series-current-text: oklch(0.47 0.16 var(--accent-hue));
-  --reaction-active-text: oklch(0.47 0.16 var(--accent-hue));
+  --prose-link-underline: oklch(0.46 0.16 var(--accent-hue) / 40%);
+  --prose-link-underline-hover: oklch(0.38 0.16 var(--accent-hue) / 68%);
+  --prose-quote-border: oklch(0.46 0.16 var(--accent-hue) / 48%);
+  --series-title: oklch(0.46 0.16 var(--accent-hue));
+  --series-current-text: oklch(0.46 0.16 var(--accent-hue));
+  --reaction-active-text: oklch(0.46 0.16 var(--accent-hue));
 }
 
 /* Classic · Dark（主色保持中性白；强调色落在焦点环 / 链接 / 容器 / 系列 / 反应） */

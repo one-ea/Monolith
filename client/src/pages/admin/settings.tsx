@@ -191,7 +191,7 @@ const THEME_DESIGN_OPTIONS: {
 }[] = [
   { id: "classic", name: "Classic Primer", desc: "GitHub Primer 基线 · 站点默认观感", icon: "shapes" },
   { id: "apple", name: "Apple Theme", desc: "HIG · Liquid Glass 玻璃材质（接替原液态玻璃）", icon: "apple" },
-  { id: "pixel", name: "Pixel Theme", desc: "Material 3 Expressive · Container 层级 · 弹簧动效", icon: "smartphone" },
+  { id: "pixel", name: "Mochi Theme", desc: "同心连续圆角 · 弹簧物理 · 液态柔光分组卡", icon: "smartphone" },
 ];
 
 function createSocialLink(link: Partial<SocialLinkConfig> = {}): SocialLinkConfig {

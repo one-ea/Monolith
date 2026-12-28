@@ -40,7 +40,7 @@ export function PublishingCadence({
   return (
     <section
       aria-label="发布节奏带"
-      className={`cadence-strip rounded-md border border-border/20 bg-background/25 px-[16px] py-[14px] ${
+      className={`cadence-strip rounded-md border border-border/70 bg-card/60 px-[16px] py-[14px] ${
         variant === "compact" ? "mt-[14px]" : "mb-[24px]"
       }`}
     >
@@ -63,7 +63,7 @@ export function PublishingCadence({
             <button
               type="button"
               onClick={() => onSelectMonth("")}
-              className="inline-flex min-h-[44px] items-center gap-[4px] rounded border border-border/25 px-[10px] text-[11px] text-muted-foreground transition-colors hover:border-border/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-[44px] items-center gap-[4px] rounded border border-border/65 px-[10px] text-[11px] text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Icon name="rotate-ccw" className="h-[11px] w-[11px]" />
               重置月份
@@ -110,7 +110,7 @@ export function PublishingCadence({
               } ${
                 isSelected
                   ? "border-primary bg-primary/10 ring-1 ring-primary/40"
-                  : "border-border/20 bg-card/15 hover:border-border/40"
+                  : "border-border/55 bg-background/45 hover:border-border/80"
               }`}
               data-level={bucket.level}
             >

@@ -84,10 +84,10 @@ export function Hero({
   const visibleTopics = topics.filter((item) => item.title.trim() && item.desc.trim()).slice(0, 3);
 
   return (
-    <section className="relative border-b border-border/18 py-[40px] sm:py-[52px] lg:py-[64px]">
+    <section className="relative border-b border-border/55 py-[40px] sm:py-[52px] lg:py-[64px]">
       <div className="pointer-events-none absolute inset-0 hero-grid opacity-35" />
       <div className="relative grid gap-[24px] lg:grid-cols-[minmax(0,1fr)_320px] lg:items-stretch">
-        <div className="hero-frame min-w-0 border-l border-border/35 pl-[16px] sm:pl-[20px]">
+        <div className="hero-frame min-w-0 border-l border-border/65 pl-[16px] sm:pl-[20px]">
           <div className="mb-[20px] flex items-center gap-[12px]">
             <div className="min-w-0">
               <p className="font-mono text-[11px] text-muted-foreground">{kicker}</p>
@@ -107,7 +107,7 @@ export function Hero({
               <a
                 key={`${item.label}-${item.href}`}
                 href={item.href}
-                className="hero-action inline-flex min-h-[44px] items-center rounded-md border border-border/18 bg-background/32 px-[12px] text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-y-[2px] hover:border-border/36 hover:bg-card/22 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]"
+                className="hero-action inline-flex min-h-[44px] items-center rounded-md border border-border/70 bg-card/55 px-[12px] text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-y-[2px] hover:border-border hover:bg-card/85 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]"
               >
                 {item.label}
               </a>
@@ -115,10 +115,10 @@ export function Hero({
           </div>
         </div>
 
-        <div className="hero-panel grid gap-[10px] rounded-md border border-border/20 bg-background/35 p-[14px] backdrop-blur-sm">
+        <div className="hero-panel grid gap-[10px] rounded-md border border-border/75 bg-card/65 p-[14px] backdrop-blur-sm">
           <p className="font-mono text-[11px] text-muted-foreground">CURRENT THREADS</p>
           {visibleTopics.map((item) => (
-            <div key={item.title} className="hero-topic rounded-md border border-border/14 bg-card/[0.10] px-[12px] py-[10px]">
+            <div key={item.title} className="hero-topic rounded-md border border-border/60 bg-background/55 px-[12px] py-[10px]">
               <div className="flex items-center justify-between gap-[12px]">
                 <span className="text-[13px] font-medium text-foreground/86">{item.title}</span>
                 <span className="h-[6px] w-[6px] rounded-full bg-foreground/42" />

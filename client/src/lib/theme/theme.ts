@@ -6,7 +6,7 @@
                                        设计语言：classic = GitHub Primer 基线
                                        （默认，原观感兜底块）；apple = HIG ·
                                        Liquid Glass（接替原 fluid 玻璃风格）；
-                                       pixel = Material 3 Expressive。
+                                       pixel = Mochi（同心连续圆角 · 弹簧物理 · 液态柔光）。
    原 data-style(液态玻璃) 轴已于 2026-09-28 移除，其玻璃角色由 Apple Theme 承担。
    持久化：cookie `monolith_site_theme`；新格式 mode|design，兼容旧
    mode|style|design 与 mode|style（style 段忽略、design 回退 classic）。
@@ -24,8 +24,8 @@ const THEME_COOKIE = "monolith_site_theme";
 const THEME_EVENT = "monolith:theme-change";
 
 const THEME_COLOR: Record<"dark" | "light", Record<Theme, string>> = {
-  dark: { apple: "#141418", pixel: "#16121c", classic: "#0d1117" },
-  light: { apple: "#f5f5f7", pixel: "#fbf7ff", classic: "#f6f8fa" },
+  dark: { apple: "#141418", pixel: "#0f1014", classic: "#0d1117" },
+  light: { apple: "#f5f5f7", pixel: "#f1f2f6", classic: "#f6f8fa" },
 };
 
 export function normalizeTheme(value: unknown): Theme {

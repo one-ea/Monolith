@@ -194,16 +194,16 @@ describe("accent palette WCAG AA invariant across 0..359°", () => {
       {
         label: "pixel/dark",
         selector: ':root[data-accent][data-theme="pixel"][data-mode="dark"]',
-        bg: [0.185, 0.012, 300],
-        surface: [0.170, 0.011, 300],
-        primaryFg: [0.26, 0.05],
+        bg: [0.145, 0.008, 272],
+        surface: [0.21, 0.010, 272],
+        primaryFg: [0.20, 0.04],
       },
       {
         label: "pixel/light",
         selector: ':root[data-accent][data-theme="pixel"][data-mode="light"]',
-        bg: [0.985, 0.004, 300],
-        surface: [0.982, 0.004, 300],
-        primaryFg: [0.99, 0.003],
+        bg: [0.958, 0.006, 272],
+        surface: [1, 0, 0],
+        primaryFg: [0.99, 0.002],
       },
       {
         label: "classic/dark",
