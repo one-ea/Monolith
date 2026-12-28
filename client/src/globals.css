@@ -2885,3 +2885,94 @@ html[data-cookie-banner="open"] .app-footer {
   font-size: 12px;
   color: var(--muted-foreground);
 }
+
+/* ── DIY Adaptive Bento 12 列网格与去框感样式 ── */
+@media (min-width: 1024px) {
+  .home-diy-block {
+    grid-column: span var(--home-col-span, 12) / span var(--home-col-span, 12);
+    grid-row: span var(--home-row-span, 1) / span var(--home-row-span, 1);
+  }
+}
+
+.home-diy-grid-col {
+  border-inline: 1px dashed color-mix(in oklch, var(--border) 38%, transparent);
+  background: color-mix(in oklch, var(--foreground) 1.5%, transparent);
+  border-radius: 6px;
+}
+
+.home-diy-handle {
+  touch-action: none;
+}
+
+.home-diy-resize-grip {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 3px;
+  background: linear-gradient(
+    135deg,
+    transparent 0 42%,
+    color-mix(in oklch, var(--muted-foreground) 72%, transparent) 42% 52%,
+    transparent 52% 66%,
+    color-mix(in oklch, var(--muted-foreground) 72%, transparent) 66% 76%,
+    transparent 76%
+  );
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0.72;
+  transition: opacity 0.15s ease;
+}
+
+.home-diy-resize-grip:hover,
+.home-diy-resize-grip:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* 去框感 Soft Bento：压平嵌套边框，保持阅读呼吸感 */
+.home-surface-soft .cadence-strip .cadence-cell {
+  border-color: color-mix(in oklch, var(--border) 22%, transparent);
+  background: color-mix(in oklch, var(--foreground) 2.5%, transparent);
+}
+
+.home-surface-soft .cadence-strip .cadence-cell:hover {
+  border-color: color-mix(in oklch, var(--border) 55%, transparent);
+}
+
+/* CSS Container Queries：文章卡随跨度自动切换排版密度 */
+.home-article-container {
+  container-type: inline-size;
+}
+
+@container (max-width: 230px) {
+  .home-article-title {
+    font-size: 16px !important;
+    line-height: 1.4 !important;
+  }
+
+  .home-article-excerpt {
+    display: none;
+  }
+}
+
+@container (min-width: 231px) and (max-width: 320px) {
+  .home-article-title {
+    font-size: 17px !important;
+    line-height: 1.4 !important;
+  }
+
+  .home-article-excerpt {
+    font-size: 12px !important;
+    line-height: 1.55 !important;
+  }
+}
+
+@container (min-width: 620px) {
+  .home-article-title {
+    font-size: 24px !important;
+  }
+}

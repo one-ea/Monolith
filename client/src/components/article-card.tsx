@@ -30,12 +30,28 @@ function useMediaQuery(query: string | null): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => !query);
 }
 
-export function ArticleCard({ post, priority = false }: { post: PostMeta; priority?: boolean }) {
+export function ArticleCard({
+  post,
+  priority = false,
+  overrideWidth,
+  overrideHeight,
+  disableGridClass = false,
+  surfaceStyle = "classic",
+  disableNavigation = false,
+}: {
+  post: PostMeta;
+  priority?: boolean;
+  overrideWidth?: number;
+  overrideHeight?: number;
+  disableGridClass?: boolean;
+  surfaceStyle?: "classic" | "soft" | "bordered";
+  disableNavigation?: boolean;
+}) {
   const { dateSettings } = useSiteSettings();
   const imgLoading = priority ? "eager" : "lazy";
   const imgFetchPriority = priority ? "high" : undefined;
-  const width = clampCardWidth(post.cardWidth);
-  const height = clampCardHeight(post.cardHeight);
+  const width = clampCardWidth(overrideWidth ?? post.cardWidth);
+  const height = clampCardHeight(overrideHeight ?? post.cardHeight);
   const cover = post.coverImage?.trim() || "";
   const imageMode = getArticleCardImageMode(width, height, Boolean(cover));
   const responsiveCoverQuery =
@@ -50,11 +66,17 @@ export function ArticleCard({ post, priority = false }: { post: PostMeta; priori
   const style = {
     "--article-card-height": `${height}px`,
   } as CSSProperties;
-  const gridClass = getArticleCardGridClass(width);
-  const titleClass = "line-clamp-2 font-heading text-[20px] font-semibold leading-snug tracking-[-0.018em] text-foreground transition-colors duration-200 group-hover:text-foreground/90 lg:text-[23px]";
+  const gridClass = disableGridClass ? "" : getArticleCardGridClass(width);
+  const surfaceClass =
+    surfaceStyle === "soft"
+      ? "border-border/28 bg-card/42 hover:border-border/60 hover:bg-card/65"
+      : surfaceStyle === "bordered"
+        ? "border-border/90 bg-card/82 hover:border-ring/65 hover:bg-card/92"
+        : "border-border/75 bg-card/70 hover:border-border hover:bg-card/85";
+  const titleClass = "home-article-title line-clamp-2 font-heading text-[20px] font-semibold leading-snug tracking-[-0.018em] text-foreground transition-colors duration-200 group-hover:text-foreground/90 lg:text-[23px]";
   const excerptClass = compact
-    ? "mt-[8px] line-clamp-1 text-[13px] leading-[1.65] text-muted-foreground"
-    : "mt-[10px] line-clamp-2 text-[14px] leading-[1.75] text-muted-foreground";
+    ? "home-article-excerpt mt-[8px] line-clamp-1 text-[13px] leading-[1.65] text-muted-foreground"
+    : "home-article-excerpt mt-[10px] line-clamp-2 text-[14px] leading-[1.75] text-muted-foreground";
 
   const meta = (
     <div className="mb-[10px] flex flex-wrap items-center gap-[8px]">
@@ -92,15 +114,10 @@ export function ArticleCard({ post, priority = false }: { post: PostMeta; priori
     </>
   );
 
-  return (
-    <Link
-      href={`/posts/${post.slug}`}
-      className={`group block w-full rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${gridClass}`}
-      style={style}
+  const articleEl = (
+    <article
+      className={`home-article-container relative glass-surface flex h-[var(--article-card-height)] overflow-hidden rounded-md border transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${disableNavigation ? "" : "hover:-translate-y-[2px]"} ${surfaceClass} ${isBackground ? "bg-card/80" : ""}`}
     >
-      <article
-        className={`relative glass-surface flex h-[var(--article-card-height)] overflow-hidden rounded-md border border-border/75 bg-card/70 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[2px] hover:border-border hover:bg-card/85 ${isBackground ? "bg-card/80" : ""}`}
-      >
         {imageMode === "background" && (
           <>
             <img src={cover} alt="" loading={imgLoading} fetchPriority={imgFetchPriority} decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-40 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]" />
@@ -139,7 +156,24 @@ export function ArticleCard({ post, priority = false }: { post: PostMeta; priori
         {imageMode === "text" && (
           <div className="flex min-h-0 w-full flex-col p-[16px] sm:p-[18px] lg:p-[20px]">{body}</div>
         )}
-      </article>
+    </article>
+  );
+
+  if (disableNavigation) {
+    return (
+      <div className={`group block w-full rounded-md ${gridClass}`} style={style}>
+        {articleEl}
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      href={`/posts/${post.slug}`}
+      className={`group block w-full rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${gridClass}`}
+      style={style}
+    >
+      {articleEl}
     </Link>
   );
 }

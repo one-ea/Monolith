@@ -11,6 +11,7 @@ interface PublishingCadenceProps {
   variant?: "compact" | "full";
   selectedMonth?: string;
   onSelectMonth?: (monthKey: string) => void;
+  className?: string;
 }
 
 export function PublishingCadence({
@@ -19,6 +20,7 @@ export function PublishingCadence({
   variant = "compact",
   selectedMonth = "",
   onSelectMonth,
+  className = "",
 }: PublishingCadenceProps) {
   const summary = buildPublishingCadence(posts, {
     months: 12,
@@ -42,7 +44,7 @@ export function PublishingCadence({
       aria-label="发布节奏带"
       className={`cadence-strip rounded-md border border-border/70 bg-card/60 px-[16px] py-[14px] ${
         variant === "compact" ? "mt-[14px]" : "mb-[24px]"
-      }`}
+      } ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-[8px]">
         <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[4px]">

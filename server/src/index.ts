@@ -411,6 +411,92 @@ function normalizeThemeAccent(value: unknown): string {
   return hue <= 360 ? String(hue % 360) : "";
 }
 
+const HOME_LAYOUT_MAX_BYTES = 16_384;
+const HOME_LAYOUT_MAX_ARTICLE_OVERRIDES = 60;
+const HOME_LAYOUT_PRESET_SET = new Set(["classic", "bento", "editorial", "minimal"]);
+const HOME_LAYOUT_SURFACE_SET = new Set(["classic", "soft", "bordered"]);
+const HOME_LAYOUT_BLOCK_IDS = [
+  "hero", "threads", "kpi", "cadence", "latest", "posts", "author", "tags", "categories", "traffic", "stack",
+] as const;
+const HOME_LAYOUT_BLOCK_SET = new Set<string>(HOME_LAYOUT_BLOCK_IDS);
+const HOME_LAYOUT_SAFE_SLUG = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
+
+function clampLayoutInt(value: unknown, min: number, max: number, fallback: number): number {
+  const num = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(num)));
+}
+
+/** 首页 DIY 布局 JSON 严格白名单校验（纯结构整数与安全 slug，禁止 HTML/CSS/脚本，上限 16 KB） */
+function normalizeHomeLayoutJson(value: unknown): string {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return "";
+  if (new TextEncoder().encode(raw).length > HOME_LAYOUT_MAX_BYTES) return "";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return "";
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return "";
+  const record = parsed as Record<string, unknown>;
+  if (record.version !== 1 || !Array.isArray(record.blocks)) return "";
+  const preset = typeof record.preset === "string" && HOME_LAYOUT_PRESET_SET.has(record.preset)
+    ? record.preset
+    : "bento";
+  const surfaceStyle = typeof record.surfaceStyle === "string" && HOME_LAYOUT_SURFACE_SET.has(record.surfaceStyle)
+    ? record.surfaceStyle
+    : (preset === "classic" ? "classic" : "soft");
+
+  const seen = new Set<string>();
+  const blocks: { id: string; visible: boolean; colSpan: number; rowSpan: number }[] = [];
+  for (const item of record.blocks) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const entry = item as Record<string, unknown>;
+    const id = typeof entry.id === "string" ? entry.id : "";
+    if (!HOME_LAYOUT_BLOCK_SET.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    const minCol = id === "posts" ? 6 : id === "hero" || id === "cadence" || id === "latest" ? 4 : 3;
+    blocks.push({
+      id,
+      visible: typeof entry.visible === "boolean" ? entry.visible : true,
+      colSpan: clampLayoutInt(entry.colSpan, minCol, 12, minCol),
+      rowSpan: clampLayoutInt(entry.rowSpan, 1, 6, 1),
+    });
+  }
+  for (const id of HOME_LAYOUT_BLOCK_IDS) {
+    if (!seen.has(id)) {
+      blocks.push({ id, visible: true, colSpan: id === "posts" ? 8 : 4, rowSpan: id === "posts" ? 4 : 1 });
+    }
+  }
+
+  const articleOverrides: Record<string, { colSpan?: number; height?: number; order?: number }> = {};
+  if (record.articleOverrides && typeof record.articleOverrides === "object" && !Array.isArray(record.articleOverrides)) {
+    let count = 0;
+    for (const [slug, ovRaw] of Object.entries(record.articleOverrides as Record<string, unknown>)) {
+      if (count >= HOME_LAYOUT_MAX_ARTICLE_OVERRIDES) break;
+      if (!HOME_LAYOUT_SAFE_SLUG.test(slug) || !ovRaw || typeof ovRaw !== "object" || Array.isArray(ovRaw)) continue;
+      const ov = ovRaw as Record<string, unknown>;
+      const next: { colSpan?: number; height?: number; order?: number } = {};
+      if (ov.colSpan !== undefined) next.colSpan = clampLayoutInt(ov.colSpan, 4, 12, 6);
+      if (ov.height !== undefined) next.height = clampLayoutInt(ov.height, 156, 420, 220);
+      if (ov.order !== undefined) next.order = clampLayoutInt(ov.order, 0, 999, 0);
+      if (Object.keys(next).length > 0) {
+        articleOverrides[slug] = next;
+        count += 1;
+      }
+    }
+  }
+
+  return JSON.stringify({
+    version: 1,
+    preset,
+    surfaceStyle,
+    blocks,
+    articleOverrides,
+  });
+}
+
 function normalizeSettings(settings: unknown): Record<string, string> | undefined {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return undefined;
   const normalized = { ...(settings as Record<string, string>) };
@@ -419,6 +505,12 @@ function normalizeSettings(settings: unknown): Record<string, string> | undefine
   }
   if (Object.prototype.hasOwnProperty.call(normalized, "site_theme_accent")) {
     normalized.site_theme_accent = normalizeThemeAccent(normalized.site_theme_accent);
+  }
+  if (Object.prototype.hasOwnProperty.call(normalized, "home_layout_json")) {
+    normalized.home_layout_json = normalizeHomeLayoutJson(normalized.home_layout_json);
+  }
+  if (Object.prototype.hasOwnProperty.call(normalized, "home_layout_visitor_diy")) {
+    normalized.home_layout_visitor_diy = normalized.home_layout_visitor_diy === "false" ? "false" : "true";
   }
   if (Object.prototype.hasOwnProperty.call(normalized, "indexnow_key")) {
     normalized.indexnow_key = typeof normalized.indexnow_key === "string" ? normalized.indexnow_key.trim().slice(0, 128) : "";
@@ -1587,6 +1679,8 @@ app.get("/api/settings/public", async (c) => {
       const checked = validateCustomThemeJson(raw);
       return checked.ok ? JSON.stringify(checked.theme) : "";
     })(),
+    home_layout_json: normalizeHomeLayoutJson(all.home_layout_json),
+    home_layout_visitor_diy: all.home_layout_visitor_diy === "false" ? "false" : "true",
     custom_snippets: all.custom_snippets || "",
   });
 });

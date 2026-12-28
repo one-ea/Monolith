@@ -40,6 +40,8 @@ export type PublicSiteSettings = {
   site_theme_design: string;
   site_theme_accent: string;
   custom_theme_json: string;
+  home_layout_json: string;
+  home_layout_visitor_diy: string;
   turnstile_enabled: string;
   turnstile_sitekey: string;
   newsletter_enabled: string;
@@ -77,6 +79,8 @@ const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   site_theme_design: "classic",
   site_theme_accent: "",
   custom_theme_json: "",
+  home_layout_json: "",
+  home_layout_visitor_diy: "true",
   turnstile_enabled: "false",
   turnstile_sitekey: "",
   newsletter_enabled: "false",
@@ -132,6 +136,7 @@ type SiteSettingsContextValue = {
   ready: boolean;
   /** 仅当 /api/settings/public 实际请求成功时为 true；请求失败或超时时保持 false */
   loaded: boolean;
+  patchSettings: (partial: Partial<PublicSiteSettings>) => void;
 };
 
 const SiteSettingsContext = createContext<SiteSettingsContextValue | null>(null);
@@ -193,6 +198,18 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     },
     ready,
     loaded,
+    patchSettings: (partial: Partial<PublicSiteSettings>) => {
+      setSettings((prev) => {
+        const merged: PublicSiteSettings = { ...prev, ...partial };
+        try {
+          window.localStorage.setItem(
+            SITE_SETTINGS_CACHE_KEY,
+            JSON.stringify(pickCacheableSiteSettings(merged)),
+          );
+        } catch { /* ignore storage quota errors */ }
+        return merged;
+      });
+    },
   }), [ready, loaded, settings]);
 
   // 公共设置就绪后应用全站主题（控制台「主题外观」的站点级设置：明暗 × 设计语言）。
