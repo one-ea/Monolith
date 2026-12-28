@@ -245,15 +245,24 @@ function srgbChannelToLinear(c: number): number {
 
 function parseAngleDeg(raw: string): number | null {
   const t = raw.trim().toLowerCase();
-  if (t.endsWith("deg")) return Number(t.slice(0, -3));
-  if (t.endsWith("turn")) return Number(t.slice(0, -4)) * 360;
-  if (t.endsWith("rad")) return (Number(t.slice(0, -3)) * 180) / Math.PI;
-  if (t.endsWith("grad")) return Number(t.slice(0, -4)) * 0.9;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
+  let result = NaN;
+  if (t.endsWith("deg")) result = Number(t.slice(0, -3));
+  else if (t.endsWith("turn")) result = Number(t.slice(0, -4)) * 360;
+  else if (t.endsWith("grad")) result = Number(t.slice(0, -4)) * 0.9;
+  else if (t.endsWith("rad")) result = (Number(t.slice(0, -3)) * 180) / Math.PI;
+  else result = Number(t);
+  return Number.isFinite(result) ? result : null;
 }
 
-function parseCssColorToLinearRgb(raw: string): [number, number, number] | null {
+function parseAlpha(raw: string | undefined): number | null {
+  if (raw === undefined || !raw.trim()) return 1;
+  const t = raw.trim();
+  const n = t.endsWith("%") ? Number(t.slice(0, -1)) / 100 : Number(t);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(1, Math.max(0, n));
+}
+
+function parseCssColorToLinearRgba(raw: string): [number, number, number, number] | null {
   const value = raw.trim();
   if (!isSafeCssColor(value)) return null;
 
@@ -262,30 +271,37 @@ function parseCssColorToLinearRgb(raw: string): [number, number, number] | null 
     let r: number;
     let g: number;
     let b: number;
+    let a = 1;
     if (clean.length === 3 || clean.length === 4) {
       r = Number.parseInt(clean[0] + clean[0], 16) / 255;
       g = Number.parseInt(clean[1] + clean[1], 16) / 255;
       b = Number.parseInt(clean[2] + clean[2], 16) / 255;
+      if (clean.length === 4) a = Number.parseInt(clean[3] + clean[3], 16) / 255;
     } else if (clean.length === 6 || clean.length === 8) {
       r = Number.parseInt(clean.slice(0, 2), 16) / 255;
       g = Number.parseInt(clean.slice(2, 4), 16) / 255;
       b = Number.parseInt(clean.slice(4, 6), 16) / 255;
+      if (clean.length === 8) a = Number.parseInt(clean.slice(6, 8), 16) / 255;
     } else {
       return null;
     }
-    return [srgbChannelToLinear(r), srgbChannelToLinear(g), srgbChannelToLinear(b)];
+    return [srgbChannelToLinear(r), srgbChannelToLinear(g), srgbChannelToLinear(b), a];
   }
 
   const open = value.indexOf("(");
   const fnName = value.slice(0, open).toLowerCase();
-  const body = value.slice(open + 1, -1).split("/")[0].trim();
+  const slashParts = value.slice(open + 1, -1).split("/");
+  const body = slashParts[0].trim();
+  const slashAlpha = slashParts.length > 1 ? slashParts[1].trim() : undefined;
   const parts = body.replace(/,/g, " ").split(/\s+/).filter(Boolean);
   if (parts.length < 3) return null;
+  const alpha = parseAlpha(slashAlpha ?? parts[3]);
+  if (alpha === null) return null;
 
   if (fnName === "rgb" || fnName === "rgba") {
     const ch = parts.slice(0, 3).map((p) => (p.endsWith("%") ? Number(p.slice(0, -1)) / 100 : Number(p) / 255));
     if (ch.some((v) => !Number.isFinite(v))) return null;
-    return [srgbChannelToLinear(ch[0]), srgbChannelToLinear(ch[1]), srgbChannelToLinear(ch[2])];
+    return [srgbChannelToLinear(ch[0]), srgbChannelToLinear(ch[1]), srgbChannelToLinear(ch[2]), alpha];
   }
 
   if (fnName === "hsl" || fnName === "hsla") {
@@ -306,7 +322,7 @@ function parseCssColorToLinearRgb(raw: string): [number, number, number] | null 
     else if (hue < 240) [r, g, b] = [0, x, c];
     else if (hue < 300) [r, g, b] = [x, 0, c];
     else [r, g, b] = [c, 0, x];
-    return [srgbChannelToLinear(r + m), srgbChannelToLinear(g + m), srgbChannelToLinear(b + m)];
+    return [srgbChannelToLinear(r + m), srgbChannelToLinear(g + m), srgbChannelToLinear(b + m), alpha];
   }
 
   if (fnName === "oklch" || fnName === "oklab") {
@@ -314,15 +330,15 @@ function parseCssColorToLinearRgb(raw: string): [number, number, number] | null 
     let a: number;
     let b: number;
     if (fnName === "oklch") {
-      const C = Number(parts[1]);
+      const C = parts[1].endsWith("%") ? (Number(parts[1].slice(0, -1)) / 100) * 0.4 : Number(parts[1]);
       const hDeg = parseAngleDeg(parts[2]);
       if (!Number.isFinite(L) || !Number.isFinite(C) || hDeg === null) return null;
       const rad = (hDeg * Math.PI) / 180;
       a = C * Math.cos(rad);
       b = C * Math.sin(rad);
     } else {
-      a = Number(parts[1]);
-      b = Number(parts[2]);
+      a = parts[1].endsWith("%") ? (Number(parts[1].slice(0, -1)) / 100) * 0.4 : Number(parts[1]);
+      b = parts[2].endsWith("%") ? (Number(parts[2].slice(0, -1)) / 100) * 0.4 : Number(parts[2]);
       if (!Number.isFinite(L) || !Number.isFinite(a) || !Number.isFinite(b)) return null;
     }
     const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
@@ -336,6 +352,7 @@ function parseCssColorToLinearRgb(raw: string): [number, number, number] | null 
       clip(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
       clip(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
       clip(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s),
+      alpha,
     ];
   }
 
@@ -346,13 +363,19 @@ function relativeLuminance([r, g, b]: [number, number, number]): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** 计算任意安全颜色（Hex / RGB / HSL / OKLCH / OKLAB）的 WCAG 对比度 */
+/** 计算任意安全颜色（Hex / RGB / HSL / OKLCH / OKLAB）的 WCAG 对比度；透明前景按背景合成，半透明背景返回 null */
 export function estimateColorContrast(foreground: string, background: string): number | null {
-  const fg = parseCssColorToLinearRgb(foreground);
-  const bg = parseCssColorToLinearRgb(background);
-  if (!fg || !bg) return null;
-  const l1 = relativeLuminance(fg);
-  const l2 = relativeLuminance(bg);
+  const fg = parseCssColorToLinearRgba(foreground);
+  const bg = parseCssColorToLinearRgba(background);
+  if (!fg || !bg || bg[3] < 0.999) return null;
+  const alpha = fg[3];
+  const composited: [number, number, number] = [
+    fg[0] * alpha + bg[0] * (1 - alpha),
+    fg[1] * alpha + bg[1] * (1 - alpha),
+    fg[2] * alpha + bg[2] * (1 - alpha),
+  ];
+  const l1 = relativeLuminance(composited);
+  const l2 = relativeLuminance([bg[0], bg[1], bg[2]]);
   return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
 }
 

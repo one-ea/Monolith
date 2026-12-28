@@ -4,6 +4,7 @@ import { Icon } from "@/components/ui/icon";
 import type { PostMeta } from "@/lib/api";
 import type { SiteDateSettings } from "@/lib/site-settings";
 import { buildPublishingCadence, type CadenceBucket } from "@/lib/publishing-cadence";
+import { cn } from "@/lib/utils";
 
 interface PublishingCadenceProps {
   posts: readonly PostMeta[];
@@ -42,9 +43,11 @@ export function PublishingCadence({
   return (
     <section
       aria-label="发布节奏带"
-      className={`cadence-strip rounded-md border border-border/70 bg-card/60 px-[16px] py-[14px] ${
-        variant === "compact" ? "mt-[14px]" : "mb-[24px]"
-      } ${className}`}
+      className={cn(
+        "cadence-strip rounded-md border border-border/70 bg-card/60 px-[16px] py-[14px]",
+        variant === "compact" ? "mt-[14px]" : "mb-[24px]",
+        className,
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-[8px]">
         <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[4px]">

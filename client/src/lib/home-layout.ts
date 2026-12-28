@@ -155,7 +155,21 @@ export const HOME_LAYOUT_PRESET_META: Record<HomeLayoutPresetId, { label: string
   },
 };
 
-const SAFE_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
+const FORBIDDEN_SLUGS = new Set(["__proto__", "constructor", "prototype"]);
+
+export function isSafeHomeLayoutSlug(slug: string): boolean {
+  if (!slug || slug.length > 128) return false;
+  if (FORBIDDEN_SLUGS.has(slug)) return false;
+  if (slug.trim() !== slug || slug === "." || slug === ".." || slug.includes("..")) return false;
+  for (let i = 0; i < slug.length; i += 1) {
+    const code = slug.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return false;
+    const ch = slug[i];
+    if (ch === "/" || ch === "\\" || ch === "#" || ch === "?") return false;
+  }
+  return true;
+}
+
 const VALID_PRESET_SET = new Set<string>(HOME_LAYOUT_PRESET_IDS);
 const VALID_SURFACE_SET = new Set<string>(HOME_SURFACE_STYLES);
 const VALID_BLOCK_SET = new Set<string>(HOME_BLOCK_IDS);
@@ -357,7 +371,7 @@ export function validateHomeLayoutJson(raw: string): HomeLayoutValidationResult 
         warnings.push(`文章覆盖超出 ${HOME_LAYOUT_MAX_ARTICLE_OVERRIDES} 条上限，已截断`);
         break;
       }
-      if (!SAFE_SLUG_PATTERN.test(slug)) {
+      if (!isSafeHomeLayoutSlug(slug)) {
         warnings.push(`已忽略非法文章 slug "${slug}"`);
         continue;
       }
@@ -395,6 +409,10 @@ export function validateHomeLayoutJson(raw: string): HomeLayoutValidationResult 
 
 export function serializeHomeLayout(layout: HomeLayoutConfig): string {
   return JSON.stringify(layout);
+}
+
+export function getHomeLayoutByteLength(layout: HomeLayoutConfig): number {
+  return getUtf8ByteLength(serializeHomeLayout(layout));
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {

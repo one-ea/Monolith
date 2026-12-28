@@ -161,7 +161,7 @@ export function ArticleCard({
 
   if (disableNavigation) {
     return (
-      <div className={`group block h-full w-full rounded-md ${gridClass}`} style={style}>
+      <div className={`group block min-h-0 flex-1 w-full rounded-md ${gridClass}`} style={style}>
         {articleEl}
       </div>
     );

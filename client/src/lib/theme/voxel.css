@@ -344,6 +344,13 @@
   transform: translate(2px, 2px);
   box-shadow: var(--voxel-bevel-btn-pressed);
 }
+[data-theme="voxel"] [data-slot="button"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow:
+    var(--voxel-bevel-btn),
+    0 0 0 2px var(--background);
+}
 [data-theme="voxel"] [data-slot="button"][data-variant="tonal"] {
   background: var(--primary-container);
   color: var(--primary-container-foreground);
@@ -377,6 +384,12 @@
   border: 2px solid var(--voxel-outline);
   background: var(--voxel-slot-bg);
   box-shadow: var(--voxel-bevel-slot);
+}
+[data-theme="voxel"] [data-slot="input"]:focus-visible,
+[data-theme="voxel"] textarea:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-color: var(--ring);
 }
 
 /* Dialog / Sheet / Popover：硬朗像素浮层面板 */
@@ -416,10 +429,10 @@
   background: var(--surface-container-low);
   border-right: 2px solid var(--voxel-outline);
 }
-[data-theme="voxel"] aside nav a span:first-child {
+[data-theme="voxel"] aside:has(a[href="/admin"]) nav a span:first-child {
   display: none;
 }
-[data-theme="voxel"] aside nav a[class*="bg-foreground"] {
+[data-theme="voxel"] aside:has(a[href="/admin"]) nav a[class*="bg-foreground"] {
   border-radius: 0;
   background: var(--primary-container);
   color: var(--primary-container-foreground);

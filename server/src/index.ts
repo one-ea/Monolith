@@ -419,7 +419,20 @@ const HOME_LAYOUT_BLOCK_IDS = [
   "hero", "threads", "kpi", "cadence", "latest", "posts", "author", "tags", "categories", "traffic", "stack",
 ] as const;
 const HOME_LAYOUT_BLOCK_SET = new Set<string>(HOME_LAYOUT_BLOCK_IDS);
-const HOME_LAYOUT_SAFE_SLUG = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
+const FORBIDDEN_LAYOUT_SLUGS = new Set(["__proto__", "constructor", "prototype"]);
+
+function isSafeHomeLayoutSlug(slug: string): boolean {
+  if (!slug || slug.length > 128) return false;
+  if (FORBIDDEN_LAYOUT_SLUGS.has(slug)) return false;
+  if (slug.trim() !== slug || slug === "." || slug === ".." || slug.includes("..")) return false;
+  for (let i = 0; i < slug.length; i += 1) {
+    const code = slug.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return false;
+    const ch = slug[i];
+    if (ch === "/" || ch === "\\" || ch === "#" || ch === "?") return false;
+  }
+  return true;
+}
 
 function clampLayoutInt(value: unknown, min: number, max: number, fallback: number): number {
   const num = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
@@ -427,20 +440,28 @@ function clampLayoutInt(value: unknown, min: number, max: number, fallback: numb
   return Math.min(max, Math.max(min, Math.round(num)));
 }
 
-/** 首页 DIY 布局 JSON 严格白名单校验（纯结构整数与安全 slug，禁止 HTML/CSS/脚本，上限 16 KB） */
-function normalizeHomeLayoutJson(value: unknown): string {
-  const raw = typeof value === "string" ? value.trim() : "";
-  if (!raw) return "";
-  if (new TextEncoder().encode(raw).length > HOME_LAYOUT_MAX_BYTES) return "";
+/** 严格校验首页 DIY 布局 JSON（区分显式空串重置与非法/超限输入，避免静默清空数据库） */
+function validateHomeLayoutJsonServer(value: unknown): { ok: true; value: string } | { ok: false; error: string } {
+  if (value === undefined || value === null) return { ok: true, value: "" };
+  if (typeof value !== "string") return { ok: false, error: "home_layout_json 必须是字符串" };
+  const raw = value.trim();
+  if (!raw) return { ok: true, value: "" };
+  if (new TextEncoder().encode(raw).length > HOME_LAYOUT_MAX_BYTES) {
+    return { ok: false, error: `首页布局配置超出 ${HOME_LAYOUT_MAX_BYTES} 字节上限，请减少单卡覆盖数量` };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return "";
+    return { ok: false, error: "首页布局配置不是合法 JSON" };
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return "";
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "首页布局配置根节点必须是 JSON 对象" };
+  }
   const record = parsed as Record<string, unknown>;
-  if (record.version !== 1 || !Array.isArray(record.blocks)) return "";
+  if (record.version !== 1 || !Array.isArray(record.blocks)) {
+    return { ok: false, error: "首页布局配置仅支持 Schema v1 且 blocks 必须为数组" };
+  }
   const preset = typeof record.preset === "string" && HOME_LAYOUT_PRESET_SET.has(record.preset)
     ? record.preset
     : "bento";
@@ -471,11 +492,19 @@ function normalizeHomeLayoutJson(value: unknown): string {
   }
 
   const articleOverrides: Record<string, { colSpan?: number; height?: number; order?: number }> = {};
-  if (record.articleOverrides && typeof record.articleOverrides === "object" && !Array.isArray(record.articleOverrides)) {
-    let count = 0;
-    for (const [slug, ovRaw] of Object.entries(record.articleOverrides as Record<string, unknown>)) {
-      if (count >= HOME_LAYOUT_MAX_ARTICLE_OVERRIDES) break;
-      if (!HOME_LAYOUT_SAFE_SLUG.test(slug) || !ovRaw || typeof ovRaw !== "object" || Array.isArray(ovRaw)) continue;
+  if (record.articleOverrides !== undefined) {
+    if (!record.articleOverrides || typeof record.articleOverrides !== "object" || Array.isArray(record.articleOverrides)) {
+      return { ok: false, error: "articleOverrides 必须是对象映射" };
+    }
+    const entries = Object.entries(record.articleOverrides as Record<string, unknown>);
+    if (entries.length > HOME_LAYOUT_MAX_ARTICLE_OVERRIDES) {
+      return { ok: false, error: `文章覆盖数量超出 ${HOME_LAYOUT_MAX_ARTICLE_OVERRIDES} 条上限` };
+    }
+    for (const [slug, ovRaw] of entries) {
+      if (!isSafeHomeLayoutSlug(slug)) {
+        return { ok: false, error: `首页布局包含非法文章 slug：${slug}` };
+      }
+      if (!ovRaw || typeof ovRaw !== "object" || Array.isArray(ovRaw)) continue;
       const ov = ovRaw as Record<string, unknown>;
       const next: { colSpan?: number; height?: number; order?: number } = {};
       if (ov.colSpan !== undefined) next.colSpan = clampLayoutInt(ov.colSpan, 4, 12, 6);
@@ -483,18 +512,26 @@ function normalizeHomeLayoutJson(value: unknown): string {
       if (ov.order !== undefined) next.order = clampLayoutInt(ov.order, 0, 999, 0);
       if (Object.keys(next).length > 0) {
         articleOverrides[slug] = next;
-        count += 1;
       }
     }
   }
 
-  return JSON.stringify({
-    version: 1,
-    preset,
-    surfaceStyle,
-    blocks,
-    articleOverrides,
-  });
+  return {
+    ok: true,
+    value: JSON.stringify({
+      version: 1,
+      preset,
+      surfaceStyle,
+      blocks,
+      articleOverrides,
+    }),
+  };
+}
+
+/** 公开读取容错版：仅用于 /api/settings/public，损坏历史值时回退为空串 */
+function normalizeHomeLayoutJson(value: unknown): string {
+  const checked = validateHomeLayoutJsonServer(value);
+  return checked.ok ? checked.value : "";
 }
 
 function normalizeSettings(settings: unknown): Record<string, string> | undefined {
@@ -507,7 +544,12 @@ function normalizeSettings(settings: unknown): Record<string, string> | undefine
     normalized.site_theme_accent = normalizeThemeAccent(normalized.site_theme_accent);
   }
   if (Object.prototype.hasOwnProperty.call(normalized, "home_layout_json")) {
-    normalized.home_layout_json = normalizeHomeLayoutJson(normalized.home_layout_json);
+    const checked = validateHomeLayoutJsonServer(normalized.home_layout_json);
+    if (checked.ok) {
+      normalized.home_layout_json = checked.value;
+    } else {
+      delete normalized.home_layout_json;
+    }
   }
   if (Object.prototype.hasOwnProperty.call(normalized, "home_layout_visitor_diy")) {
     normalized.home_layout_visitor_diy = normalized.home_layout_visitor_diy === "false" ? "false" : "true";
@@ -4164,6 +4206,12 @@ app.put("/api/admin/settings", async (c) => {
   const db = c.get("db");
   const parsed = await readJson<Record<string, string>>(c);
   if (!parsed.ok) return parsed.response;
+  if (parsed.body && typeof parsed.body === "object" && Object.prototype.hasOwnProperty.call(parsed.body, "home_layout_json")) {
+    const checked = validateHomeLayoutJsonServer(parsed.body.home_layout_json);
+    if (!checked.ok) {
+      return c.json({ error: checked.error }, 400);
+    }
+  }
   await db.saveSettings(normalizeSettings(parsed.body) || {});
   return c.json({ success: true });
 });

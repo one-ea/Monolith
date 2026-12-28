@@ -92,4 +92,22 @@ describe("home-grid pure ops", () => {
     const clamped = setBlockColSpan(redone.present, "hero", 2);
     expect(clamped.blocks.find((b) => b.id === "hero")?.colSpan).toBe(4);
   });
+
+  it("keeps minimal overrides when reordering large lists and enforces the 60-override cap", () => {
+    const many = Array.from({ length: 62 }, (_, i) => mockPost(`p${i}`));
+    const slugs = many.map((p) => p.slug);
+    const swapped = moveArticle(getPresetHomeLayout("bento"), slugs, "p61", "p60");
+    expect(Object.keys(swapped.articleOverrides)).toHaveLength(2);
+    const ordered = applyOrderedPosts(many, swapped.articleOverrides).map((p) => p.slug);
+    expect(ordered.slice(58)).toEqual(["p58", "p59", "p61", "p60"]);
+
+    let capped = getPresetHomeLayout("bento");
+    for (let i = 0; i < 60; i += 1) {
+      capped = setArticleColSpan(capped, `p${i}`, 6);
+    }
+    expect(Object.keys(capped.articleOverrides)).toHaveLength(60);
+    const rejected = setArticleColSpan(capped, "p60", 8);
+    expect(Object.keys(rejected.articleOverrides)).toHaveLength(60);
+    expect(rejected.articleOverrides.p60).toBeUndefined();
+  });
 });

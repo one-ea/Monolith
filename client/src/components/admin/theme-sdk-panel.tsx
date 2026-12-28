@@ -61,7 +61,7 @@ export function ThemeSdkPanel({
 
   const previewTokens = useMemo(() => {
     if (!activePack) return null;
-    const map = activePack[previewMode] ?? activePack.dark ?? activePack.light ?? {};
+    const map = activePack[previewMode] ?? {};
     return {
       bg: map["--background"] || (previewMode === "light" ? "#f6f8fa" : "#0d1117"),
       surface: map["--surface"] || map["--card"] || (previewMode === "light" ? "#ffffff" : "#161b22"),
@@ -336,6 +336,7 @@ export function ThemeSdkPanel({
                 variant="outline"
                 size="sm"
                 onClick={() => setPreviewMode("dark")}
+                aria-label="暗色预览"
                 aria-pressed={previewMode === "dark"}
                 className="min-h-[32px] px-[8px]"
               >
@@ -346,6 +347,7 @@ export function ThemeSdkPanel({
                 variant="outline"
                 size="sm"
                 onClick={() => setPreviewMode("light")}
+                aria-label="亮色预览"
                 aria-pressed={previewMode === "light"}
                 className="min-h-[32px] px-[8px]"
               >

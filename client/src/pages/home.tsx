@@ -23,6 +23,7 @@ import {
   resolveEffectiveHomeLayout,
   resolveSiteHomeLayout,
   serializeHomeLayout,
+  validateHomeLayoutJson,
   writeVisitorHomeLayout,
   type HomeBlockId,
   type HomeLayoutConfig,
@@ -360,6 +361,7 @@ export function HomePage() {
   }, []);
 
   const handleScopeChange = (nextScope: HomeLayoutEditScope) => {
+    if (nextScope === scope) return;
     if (nextScope === "site" && !isAdmin) return;
     setScope(nextScope);
     const seed = nextScope === "site" ? resolveSiteHomeLayout(settings.home_layout_json) : effective.layout;
@@ -371,13 +373,23 @@ export function HomePage() {
     setSaving(true);
     setSaveMessage("");
     try {
+      const serialized = serializeHomeLayout(history.present);
+      const checked = validateHomeLayoutJson(serialized);
+      if (!checked.ok || checked.warnings.length > 0) {
+        setSaveMessage(
+          checked.ok
+            ? `保存已拦截，请先调整：${checked.warnings.join("；")}`
+            : `保存已拦截：${checked.error}`,
+        );
+        return;
+      }
+
       if (scope === "site") {
         const token = getToken();
         if (!token) {
           setSaveMessage("管理员登录已失效，请重新登录");
           return;
         }
-        const serialized = serializeHomeLayout(history.present);
         const res = await fetch("/api/admin/settings", {
           method: "PUT",
           headers: {
@@ -386,13 +398,21 @@ export function HomePage() {
           },
           body: JSON.stringify({ home_layout_json: serialized }),
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+          setSaveMessage(payload?.error || "保存失败，请稍后重试");
+          return;
+        }
         patchSettings({ home_layout_json: serialized });
         setSaveMessage("已发布为全站默认布局");
       } else {
         const ok = writeVisitorHomeLayout(history.present);
+        if (!ok) {
+          setSaveMessage("保存失败：浏览器存储空间不足或已禁用");
+          return;
+        }
         setVisitorLayout(history.present);
-        setSaveMessage(ok ? "已保存到本机浏览器" : "保存失败：浏览器存储空间不足");
+        setSaveMessage("已保存到本机浏览器");
       }
     } catch {
       setSaveMessage("保存失败，请稍后重试");
@@ -563,6 +583,8 @@ export function HomePage() {
     const target = event.currentTarget;
     target.setPointerCapture(event.pointerId);
     setSelectedArticleSlug(slug);
+    const hadOriginalOverride = Object.prototype.hasOwnProperty.call(history.present.articleOverrides, slug);
+    const originalOverride = hadOriginalOverride ? { ...history.present.articleOverrides[slug] } : undefined;
 
     let latestSpan = startSpan;
     let latestHeight = startHeight;
@@ -589,7 +611,13 @@ export function HomePage() {
       setResizingLabel("");
       if (latestSpan !== startSpan || latestHeight !== startHeight) {
         setHistory((prev) => {
-          const reverted = setArticleHeight(setArticleColSpan(prev.present, slug, startSpan), slug, startHeight);
+          const revertedOverrides = { ...prev.present.articleOverrides };
+          if (hadOriginalOverride && originalOverride) {
+            revertedOverrides[slug] = originalOverride;
+          } else {
+            delete revertedOverrides[slug];
+          }
+          const reverted = { ...prev.present, articleOverrides: revertedOverrides };
           return commitLayoutHistory({ ...prev, present: reverted }, prev.present);
         });
       }
@@ -959,14 +987,14 @@ export function HomePage() {
                       className={cn(
                         "relative min-w-0",
                         getResponsiveArticleSpanClass(colSpan),
-                        editing && "rounded-md transition-[box-shadow,opacity,transform] duration-150",
+                        editing && "flex flex-col rounded-md transition-[box-shadow,opacity,transform] duration-150",
                         isSelected && "ring-2 ring-ring/70",
                         isDrop && "ring-2 ring-dashed ring-ring",
                         isDragging && "opacity-70",
                       )}
                     >
                       {editing && (
-                        <div className="mb-[4px] flex flex-wrap items-center gap-[4px] rounded-t-md border border-b-0 border-border/55 bg-popover/90 px-[8px] py-[4px] text-[10px]">
+                        <div className="mb-[4px] flex shrink-0 flex-wrap items-center gap-[4px] rounded-t-md border border-b-0 border-border/55 bg-popover/90 px-[8px] py-[4px] text-[10px]">
                           <button
                             type="button"
                             onPointerDown={(event) => handleArticleDragStart(event, post.slug, orderedSlugs)}
@@ -976,6 +1004,62 @@ export function HomePage() {
                           >
                             <Icon name="grip" className="h-[12px] w-[12px]" />
                             <span className="font-mono">{colSpan}/12</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index === 0}
+                            aria-label={`前移文章 ${post.title}`}
+                            title="前移"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (index === 0) return;
+                              const prevSlug = orderedSlugs[index - 1];
+                              applyDraft((prev) => moveArticle(prev, orderedSlugs, post.slug, prevSlug));
+                            }}
+                            className="inline-flex min-h-[22px] min-w-[20px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35"
+                          >
+                            <Icon name="chevron-up" className="h-[12px] w-[12px]" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index === orderedSlugs.length - 1}
+                            aria-label={`后移文章 ${post.title}`}
+                            title="后移"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (index >= orderedSlugs.length - 1) return;
+                              const nextSlug = orderedSlugs[index + 1];
+                              applyDraft((prev) => moveArticle(prev, orderedSlugs, post.slug, nextSlug));
+                            }}
+                            className="inline-flex min-h-[22px] min-w-[20px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35"
+                          >
+                            <Icon name="chevron-down" className="h-[12px] w-[12px]" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={height <= 156}
+                            aria-label={`降低文章 ${post.title} 高度`}
+                            title="降低高度"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              applyDraft((prev) => setArticleHeight(prev, post.slug, Math.max(156, height - 32)));
+                            }}
+                            className="inline-flex min-h-[22px] min-w-[20px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35"
+                          >
+                            <Icon name="minus" className="h-[11px] w-[11px]" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={height >= 420}
+                            aria-label={`增加文章 ${post.title} 高度`}
+                            title="增加高度"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              applyDraft((prev) => setArticleHeight(prev, post.slug, Math.min(420, height + 32)));
+                            }}
+                            className="inline-flex min-h-[22px] min-w-[20px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35"
+                          >
+                            <Icon name="plus" className="h-[11px] w-[11px]" />
                           </button>
                           <div className="ml-auto flex items-center gap-[2px]">
                             {([4, 6, 8, 12] as const).map((stop) => (
@@ -1111,7 +1195,12 @@ export function HomePage() {
           )}
         >
           {(() => {
-            const isTabletFull = (b: (typeof visibleBlocks)[number]) =>
+            const renderedEntries = visibleBlocks
+              .map((block) => ({ block, content: renderBlockContent(block.id) }))
+              .filter((entry) => entry.content !== null);
+            const renderedBlocks = renderedEntries.map((entry) => entry.block);
+
+            const isTabletFull = (b: (typeof renderedBlocks)[number]) =>
               b.colSpan >= 6 || b.id === "kpi" || b.id === "cadence";
             const smSpanMap = new Map<HomeBlockId, "sm:col-span-1" | "sm:col-span-2">();
             let run: HomeBlockId[] = [];
@@ -1126,7 +1215,7 @@ export function HomePage() {
               }
               run = [];
             };
-            for (const b of visibleBlocks) {
+            for (const b of renderedBlocks) {
               if (isTabletFull(b)) {
                 flushRun();
                 smSpanMap.set(b.id, "sm:col-span-2");
@@ -1136,11 +1225,9 @@ export function HomePage() {
             }
             flushRun();
 
-            return visibleBlocks.map((block, index) => {
-            const content = renderBlockContent(block.id);
-            if (!content) return null;
+            return renderedEntries.map(({ block, content }, index) => {
             const meta = HOME_BLOCK_META[block.id];
-            const rowSpan = computeBlockRowSpan(visibleBlocks, index);
+            const rowSpan = computeBlockRowSpan(renderedBlocks, index);
             const isSelected = editing && selectedBlockId === block.id;
             const isDragging = editing && draggingBlockId === block.id;
             const isDropTarget = editing && dropTargetBlockId === block.id && draggingBlockId !== block.id;

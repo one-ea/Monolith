@@ -384,10 +384,10 @@
 [data-theme="apple"] aside:has(a[href="/admin"]) {
   background: var(--surface-container-low);
 }
-[data-theme="apple"] aside nav a span:first-child {
+[data-theme="apple"] aside:has(a[href="/admin"]) nav a span:first-child {
   display: none;
 }
-[data-theme="apple"] aside nav a[class*="bg-foreground"] {
+[data-theme="apple"] aside:has(a[href="/admin"]) nav a[class*="bg-foreground"] {
   background: var(--primary-container);
   color: var(--primary-container-foreground);
   border-radius: var(--radius-pill);

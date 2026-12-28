@@ -73,7 +73,10 @@ describe("home-layout schema & presets", () => {
       ],
       articleOverrides: {
         "valid-post_1": { colSpan: 2, height: 999, order: -5 },
+        "中文": { colSpan: 6, height: 240, order: 1 },
+        "post.md": { colSpan: 8, height: 260, order: 2 },
         "../../evil": { colSpan: 6, height: 220, order: 0 },
+        "a/b": { colSpan: 6, height: 220, order: 0 },
       },
     }));
     expect(dirty.ok).toBe(true);
@@ -85,6 +88,9 @@ describe("home-layout schema & presets", () => {
     expect(dirty.layout.blocks.some((b) => b.id.includes("script"))).toBe(false);
     expect(dirty.layout.blocks.length).toBe(HOME_BLOCK_IDS.length);
     expect(dirty.layout.articleOverrides["../../evil"]).toBeUndefined();
+    expect(dirty.layout.articleOverrides["a/b"]).toBeUndefined();
+    expect(dirty.layout.articleOverrides["中文"]).toEqual({ colSpan: 6, height: 240, order: 1 });
+    expect(dirty.layout.articleOverrides["post.md"]).toEqual({ colSpan: 8, height: 260, order: 2 });
     expect(dirty.layout.articleOverrides["valid-post_1"]).toEqual({
       colSpan: 4,
       height: 420,

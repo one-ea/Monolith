@@ -176,4 +176,48 @@ describe("validateCustomThemeJson / buildCustomThemeCss", () => {
       ).ok,
     ).toBe(false);
   });
+
+  it("正确处理 hsl grad、透明前景 alpha 合成以及 oklch/oklab 百分比通道", () => {
+    const gradRes = validateCustomThemeJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        name: "Grad Check",
+        dark: { "--background": "#000000", "--foreground": "hsl(100grad 100% 50%)" },
+      }),
+    );
+    expect(gradRes.ok).toBe(true);
+    if (!gradRes.ok) return;
+    expect(Number.isFinite(gradRes.contrastChecks[0]?.ratio)).toBe(true);
+    expect(gradRes.contrastChecks[0]?.ratio).toBeGreaterThan(10);
+
+    const alphaRes = validateCustomThemeJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        name: "Alpha Check",
+        light: { "--background": "#ffffff", "--foreground": "rgb(0 0 0 / 0)" },
+      }),
+    );
+    expect(alphaRes.ok).toBe(true);
+    if (!alphaRes.ok) return;
+    expect(alphaRes.contrastChecks[0]?.ratio).toBe(1);
+    expect(alphaRes.contrastChecks[0]?.pass).toBe(false);
+    expect(alphaRes.warnings.length).toBeGreaterThan(0);
+
+    const pctRes = validateCustomThemeJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        name: "Percent Check",
+        dark: {
+          "--background": "#000000",
+          "--foreground": "oklch(0.1 0% 0)",
+          "--prose-link": "oklab(0.1 0% 0%)",
+        },
+      }),
+    );
+    expect(pctRes.ok).toBe(true);
+    if (!pctRes.ok) return;
+    expect(pctRes.contrastChecks.length).toBeGreaterThanOrEqual(2);
+    expect(pctRes.contrastChecks.every((c) => !c.pass)).toBe(true);
+    expect(pctRes.warnings.length).toBeGreaterThanOrEqual(2);
+  });
 });

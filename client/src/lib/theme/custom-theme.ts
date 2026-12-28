@@ -4,6 +4,7 @@ import {
   CUSTOM_THEME_COLOR_TOKENS,
   CUSTOM_THEME_LAYOUT_TOKENS,
   CUSTOM_THEME_SCHEMA_VERSION,
+  isSafeLayoutValue,
   validateCustomThemeJson,
   type CustomThemeBaseDesign,
   type CustomThemeColorToken,
@@ -74,7 +75,7 @@ export function snapshotCurrentThemePack(name: string, author = "Monolith"): Cus
     for (const key of CUSTOM_THEME_LAYOUT_TOKENS) {
       const value = styles.getPropertyValue(key).trim();
       if (!value) continue;
-      if (key === "--radius" || key === "--radius-pill" || key === "--material-blur") {
+      if (isSafeLayoutValue(key, value)) {
         layout[key] = value;
       }
     }

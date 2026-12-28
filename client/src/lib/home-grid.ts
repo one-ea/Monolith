@@ -2,7 +2,11 @@ import type { PostMeta } from "./api";
 import {
   clampInt,
   cloneHomeLayout,
+  getHomeLayoutByteLength,
   HOME_BLOCK_META,
+  HOME_LAYOUT_MAX_ARTICLE_OVERRIDES,
+  HOME_LAYOUT_MAX_BYTES,
+  isSafeHomeLayoutSlug,
   type HomeBlockConfig,
   type HomeBlockId,
   type HomeLayoutConfig,
@@ -197,20 +201,48 @@ export function applyOrderedPosts(
   posts: readonly PostMeta[],
   overrides: HomeLayoutConfig["articleOverrides"],
 ): PostMeta[] {
-  const withIndex = posts.map((post, idx) => ({
-    post,
-    idx,
-    order: overrides[post.slug]?.order,
-  }));
-  withIndex.sort((a, b) => {
-    const aHas = typeof a.order === "number";
-    const bHas = typeof b.order === "number";
-    if (aHas && bHas && a.order !== b.order) return (a.order as number) - (b.order as number);
-    if (aHas && !bHas) return -1;
-    if (!aHas && bHas) return 1;
-    return a.idx - b.idx;
-  });
-  return withIndex.map((item) => item.post);
+  const result: (PostMeta | undefined)[] = new Array(posts.length);
+  const pinnedEntries: { post: PostMeta; order: number; idx: number }[] = [];
+  const unpinned: PostMeta[] = [];
+
+  for (let i = 0; i < posts.length; i += 1) {
+    const post = posts[i];
+    const order = overrides[post.slug]?.order;
+    if (typeof order === "number" && Number.isFinite(order)) {
+      pinnedEntries.push({ post, order: Math.max(0, Math.round(order)), idx: i });
+    } else {
+      unpinned.push(post);
+    }
+  }
+
+  pinnedEntries.sort((a, b) => (a.order !== b.order ? a.order - b.order : a.idx - b.idx));
+  for (const entry of pinnedEntries) {
+    const target = Math.min(posts.length - 1, entry.order);
+    let slot = target;
+    while (slot < posts.length && result[slot] !== undefined) slot += 1;
+    if (slot >= posts.length) {
+      slot = 0;
+      while (slot < posts.length && result[slot] !== undefined) slot += 1;
+    }
+    if (slot < posts.length) result[slot] = entry.post;
+  }
+
+  let cursor = 0;
+  for (const post of unpinned) {
+    while (cursor < posts.length && result[cursor] !== undefined) cursor += 1;
+    if (cursor < posts.length) {
+      result[cursor] = post;
+      cursor += 1;
+    }
+  }
+
+  return result.filter((item): item is PostMeta => item !== undefined);
+}
+
+function canKeepOverride(layout: HomeLayoutConfig, slug: string): boolean {
+  if (!isSafeHomeLayoutSlug(slug)) return false;
+  if (Object.prototype.hasOwnProperty.call(layout.articleOverrides, slug)) return true;
+  return Object.keys(layout.articleOverrides).length < HOME_LAYOUT_MAX_ARTICLE_OVERRIDES;
 }
 
 export function moveArticle(
@@ -226,14 +258,35 @@ export function moveArticle(
   if (fromIdx < 0 || toIdx < 0) return layout;
   const [moved] = slugs.splice(fromIdx, 1);
   slugs.splice(toIdx, 0, moved);
+
   const next = cloneHomeLayout(layout);
-  for (let i = 0; i < slugs.length; i += 1) {
+  // 只为本次换位受影响的最小区间写入 order，避免为全部文章生成覆盖并严守 60 条 / 16 KB 上限
+  const affectedSlugs = new Set<string>(Object.keys(next.articleOverrides));
+  const lo = Math.min(fromIdx, toIdx);
+  const hi = Math.max(fromIdx, toIdx);
+  for (let i = lo; i <= hi; i += 1) {
+    affectedSlugs.add(slugs[i]);
+  }
+  if (affectedSlugs.size > HOME_LAYOUT_MAX_ARTICLE_OVERRIDES) return layout;
+  for (const slug of affectedSlugs) {
+    if (!isSafeHomeLayoutSlug(slug)) return layout;
+  }
+
+  for (let i = lo; i <= hi; i += 1) {
     const slug = slugs[i];
     next.articleOverrides[slug] = {
       ...(next.articleOverrides[slug] || {}),
       order: i,
     };
   }
+  // 维持已存在覆盖项的相对顺序索引，确保回读一致
+  for (const slug of Object.keys(next.articleOverrides)) {
+    const idx = slugs.indexOf(slug);
+    if (idx >= 0 && next.articleOverrides[slug].order !== undefined) {
+      next.articleOverrides[slug].order = idx;
+    }
+  }
+  if (getHomeLayoutByteLength(next) > HOME_LAYOUT_MAX_BYTES) return layout;
   return next;
 }
 
@@ -242,11 +295,13 @@ export function setArticleColSpan(
   slug: string,
   colSpan: 4 | 6 | 8 | 12,
 ): HomeLayoutConfig {
+  if (!canKeepOverride(layout, slug)) return layout;
   const next = cloneHomeLayout(layout);
   next.articleOverrides[slug] = {
     ...(next.articleOverrides[slug] || {}),
     colSpan,
   };
+  if (getHomeLayoutByteLength(next) > HOME_LAYOUT_MAX_BYTES) return layout;
   return next;
 }
 
@@ -255,11 +310,13 @@ export function setArticleHeight(
   slug: string,
   height: number,
 ): HomeLayoutConfig {
+  if (!canKeepOverride(layout, slug)) return layout;
   const next = cloneHomeLayout(layout);
   next.articleOverrides[slug] = {
     ...(next.articleOverrides[slug] || {}),
     height: clampInt(height, 156, 420, 220),
   };
+  if (getHomeLayoutByteLength(next) > HOME_LAYOUT_MAX_BYTES) return layout;
   return next;
 }
 
