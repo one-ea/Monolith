@@ -139,7 +139,7 @@ export function HomeDiyToolbar({
       <div
         role="region"
         aria-label="首页 DIY 布局工具栏"
-        className="home-diy-toolbar sticky top-[56px] z-40 mb-[16px] rounded-md border border-border/75 bg-popover/92 px-[12px] py-[10px] shadow-sm backdrop-blur-md"
+        className="home-diy-toolbar sticky top-[calc(56px+env(safe-area-inset-top))] z-40 mb-[16px] rounded-md border border-border/75 bg-popover/92 px-[12px] py-[10px] shadow-sm backdrop-blur-md"
       >
         <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[8px]">
           <div className="flex items-center gap-[8px]">

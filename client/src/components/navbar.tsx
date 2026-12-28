@@ -104,8 +104,8 @@ export function Navbar() {
 
   return (
     <>
-      <header className="app-header sticky top-0 z-50 w-full border-b border-border/30 bg-background/82 backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex h-[56px] max-w-[1440px] items-center justify-between px-[20px] lg:px-[40px]">
+      <header className="app-header sticky top-0 z-50 w-full border-b border-border/30 bg-background/82 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150">
+        <div className="mx-auto flex h-[56px] max-w-[1440px] items-center justify-between pl-[max(20px,env(safe-area-inset-left))] pr-[max(20px,env(safe-area-inset-right))] lg:pl-[max(40px,env(safe-area-inset-left))] lg:pr-[max(40px,env(safe-area-inset-right))]">
           <Link
             href="/"
             aria-label={`${settings.site_title || "Monolith"} 首页`}

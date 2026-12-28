@@ -67,7 +67,7 @@ export function Footer() {
 
   return (
     <footer className="app-footer mt-auto border-t border-border/40">
-      <AnimateIn animation="animate-fade-in" className="mx-auto flex max-w-[1440px] flex-col items-center gap-[12px] px-[20px] py-[28px] lg:px-[40px]">
+      <AnimateIn animation="animate-fade-in" className="mx-auto flex max-w-[1440px] flex-col items-center gap-[12px] pl-[max(20px,env(safe-area-inset-left))] pr-[max(20px,env(safe-area-inset-right))] pt-[28px] pb-[max(28px,env(safe-area-inset-bottom))] lg:pl-[max(40px,env(safe-area-inset-left))] lg:pr-[max(40px,env(safe-area-inset-right))]">
         <nav aria-label="页脚导航" className="flex flex-wrap items-center justify-center gap-x-[16px] gap-y-[6px]">
           {STATIC_FOOTER_LINKS.map((item) => (
             <Link

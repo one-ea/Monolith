@@ -1110,7 +1110,33 @@ export function HomePage() {
             editing && "pt-[20px]",
           )}
         >
-          {visibleBlocks.map((block, index) => {
+          {(() => {
+            const isTabletFull = (b: (typeof visibleBlocks)[number]) =>
+              b.colSpan >= 6 || b.id === "kpi" || b.id === "cadence";
+            const smSpanMap = new Map<HomeBlockId, "sm:col-span-1" | "sm:col-span-2">();
+            let run: HomeBlockId[] = [];
+            const flushRun = () => {
+              if (run.length === 1) {
+                smSpanMap.set(run[0], "sm:col-span-2");
+              } else {
+                for (let i = 0; i < run.length; i += 1) {
+                  const isLastOdd = run.length % 2 === 1 && i === run.length - 1;
+                  smSpanMap.set(run[i], isLastOdd ? "sm:col-span-2" : "sm:col-span-1");
+                }
+              }
+              run = [];
+            };
+            for (const b of visibleBlocks) {
+              if (isTabletFull(b)) {
+                flushRun();
+                smSpanMap.set(b.id, "sm:col-span-2");
+              } else {
+                run.push(b.id);
+              }
+            }
+            flushRun();
+
+            return visibleBlocks.map((block, index) => {
             const content = renderBlockContent(block.id);
             if (!content) return null;
             const meta = HOME_BLOCK_META[block.id];
@@ -1118,7 +1144,7 @@ export function HomePage() {
             const isSelected = editing && selectedBlockId === block.id;
             const isDragging = editing && draggingBlockId === block.id;
             const isDropTarget = editing && dropTargetBlockId === block.id && draggingBlockId !== block.id;
-            const smSpanClass = block.colSpan >= 6 || block.id === "kpi" || block.id === "cadence" ? "sm:col-span-2" : "sm:col-span-1";
+            const smSpanClass = smSpanMap.get(block.id) || "sm:col-span-2";
             const stretchRow = block.id === "hero" || block.id === "threads" || block.id === "kpi" || block.id === "cadence" || block.id === "latest" || block.id === "author";
 
             return (
@@ -1213,11 +1239,12 @@ export function HomePage() {
                 )}
               </div>
             );
-          })}
+          });
+          })()}
         </div>
 
         {editing && resizingLabel && (
-          <div className="pointer-events-none fixed bottom-[20px] right-[20px] z-50 rounded-md border border-ring/60 bg-popover px-[12px] py-[6px] font-mono text-[12px] text-foreground shadow-md">
+          <div className="pointer-events-none fixed bottom-[max(20px,env(safe-area-inset-bottom))] right-[max(20px,env(safe-area-inset-right))] z-50 rounded-md border border-ring/60 bg-popover px-[12px] py-[6px] font-mono text-[12px] text-foreground shadow-md">
             吸附尺寸：{resizingLabel}
           </div>
         )}
