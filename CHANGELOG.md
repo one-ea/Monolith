@@ -1,12 +1,7 @@
 # Changelog
 
-## [4.0.0](https://github.com/one-ea/Monolith/compare/v3.0.0...v4.0.0) (2026-12-28)
+## [3.1.0](https://github.com/one-ea/Monolith/compare/v3.0.0...v3.1.0) (2026-12-28)
 
-
-### ⚠ BREAKING CHANGES
-
-* Starting from v3.0.0, Monolith is licensed under GNU General Public License v3.0 (GPL-3.0-only). Prior releases up to and including v2.13.0 remain under their original MIT License.
-* **readme:** Starting from v3.0.0, Monolith is licensed under GNU General Public License v3.0 (GPL-3.0-only). Prior releases up to and including v2.13.0 remain under their original MIT License.
 
 ### ✨ Features
 
