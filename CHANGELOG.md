@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.2.0](https://github.com/one-ea/Monolith/compare/v3.1.0...v3.2.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* Starting from v3.0.0, Monolith is licensed under GNU General Public License v3.0 (GPL-3.0-only). Prior releases up to and including v2.13.0 remain under their original MIT License.
+
+### ✨ Features
+
+* promote 4-theme suite, Theme SDK v2, and DIY Bento home engine to main ([#255](https://github.com/one-ea/Monolith/issues/255)) ([9bcbd15](https://github.com/one-ea/Monolith/commit/9bcbd15a5805cfdf79cb5e7b01ac3a91112f963b))
+
+
+### 🧹 Chores
+
+* **release:** set next release version to v3.2.0 ([#257](https://github.com/one-ea/Monolith/issues/257)) ([9af3302](https://github.com/one-ea/Monolith/commit/9af3302c837a66580753ed6fa711bc47b600ed5e))
+
 ## [3.1.0](https://github.com/one-ea/Monolith/compare/v3.0.0...v3.1.0) (2026-12-28)
 
 
