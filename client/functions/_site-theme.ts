@@ -1,3 +1,4 @@
+import { buildCustomThemeCss, validateCustomThemeJson } from "@monolith/seo-core";
 import { fetchBackend, hasBackend, type ApiEnv } from "./_shared";
 
 const THEME_MARKER = "<!-- site-theme-bootstrap -->";
@@ -12,10 +13,26 @@ async function loadSiteTheme(env: ApiEnv, url: URL): Promise<string> {
       signal: AbortSignal.timeout(500),
     });
     if (!response.ok) return "";
-    const { site_theme_mode: mode, site_theme_design: design } = await response.json() as Record<string, unknown>;
+    const {
+      site_theme_mode: mode,
+      site_theme_design: design,
+      custom_theme_json: customThemeJson,
+      site_theme_accent: accentRaw,
+    } = await response.json() as Record<string, unknown>;
     if (mode !== "light" && mode !== "dark" && mode !== "system") return "";
     if (design !== "classic" && design !== "apple" && design !== "pixel") return "";
-    const script = `<script>window.__MONOLITH_SITE_THEME__=${JSON.stringify({ mode, design })};</script>`;
+    const accent = typeof accentRaw === "string" && /^\d{1,3}$/.test(accentRaw) && Number(accentRaw) <= 360
+      ? Number(accentRaw) % 360
+      : undefined;
+    let styleTag = "";
+    if (typeof customThemeJson === "string" && customThemeJson.trim()) {
+      const validated = validateCustomThemeJson(customThemeJson);
+      if (validated.ok) {
+        const css = buildCustomThemeCss(validated.theme);
+        if (css) styleTag = `<style id="monolith-custom-theme">${css}</style>`;
+      }
+    }
+    const script = `<script>window.__MONOLITH_SITE_THEME__=${JSON.stringify({ mode, design, accent })};</script>${styleTag}`;
     cachedTheme = { origin: url.origin, script, expires: Date.now() + 15_000 };
     return script;
   } catch {

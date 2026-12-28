@@ -21,8 +21,10 @@ const AdminLayout = lazy(() => import("@/components/admin-layout").then((m) => (
 const PostPage = lazy(() => import("@/pages/post").then((m) => ({ default: m.PostPage })));
 const DocsPage = lazy(() => import("@/pages/docs").then((m) => ({ default: m.DocsPage })));
 const ArchivePage = lazy(() => import("@/pages/archive").then((m) => ({ default: m.ArchivePage })));
+const NotesPage = lazy(() => import("@/pages/notes").then((m) => ({ default: m.NotesPage })));
 const AboutPage = lazy(() => import("@/pages/about").then((m) => ({ default: m.AboutPage })));
 const FriendsPage = lazy(() => import("@/pages/friends").then((m) => ({ default: m.FriendsPage })));
+const CirclePage = lazy(() => import("@/pages/circle").then((m) => ({ default: m.CirclePage })));
 const GuestbookPage = lazy(() => import("@/pages/guestbook").then((m) => ({ default: m.GuestbookPage })));
 const AdminLogin = lazy(() => import("@/pages/admin/login").then((m) => ({ default: m.AdminLogin })));
 const AdminDashboard = lazy(() => import("@/pages/admin/dashboard").then((m) => ({ default: m.AdminDashboard })));
@@ -33,11 +35,17 @@ const AdminPages = lazy(() => import("@/pages/admin/pages").then((m) => ({ defau
 const AdminComments = lazy(() => import("@/pages/admin/comments").then((m) => ({ default: m.AdminComments })));
 const AdminFriends = lazy(() => import("@/pages/admin/friends").then((m) => ({ default: m.AdminFriends })));
 const AdminGuestbook = lazy(() => import("@/pages/admin/guestbook").then((m) => ({ default: m.AdminGuestbook })));
+const AdminNotes = lazy(() => import("@/pages/admin/notes").then((m) => ({ default: m.AdminNotes })));
 const AdminMedia = lazy(() => import("@/pages/admin/media").then((m) => ({ default: m.AdminMedia })));
 const AdminAnalytics = lazy(() => import("@/pages/admin/analytics").then((m) => ({ default: m.AdminAnalytics })));
 const AdminSeo = lazy(() => import("@/pages/admin/seo").then((m) => ({ default: m.AdminSeo })));
+const AdminAudit = lazy(() => import("@/pages/admin/audit").then((m) => ({ default: m.AdminAudit })));
+const AdminNewsletter = lazy(() => import("@/pages/admin/newsletter").then((m) => ({ default: m.AdminNewsletter })));
+const AdminWebmentions = lazy(() => import("@/pages/admin/webmentions").then((m) => ({ default: m.AdminWebmentions })));
+const NewsletterPage = lazy(() => import("@/pages/newsletter").then((m) => ({ default: m.NewsletterPage })));
 const AdminAccess = lazy(() => import("@/pages/admin/access").then((m) => ({ default: m.AdminAccess })));
 const PrivacyPage = lazy(() => import("@/pages/privacy").then((m) => ({ default: m.PrivacyPage })));
+const ColophonPage = lazy(() => import("@/pages/colophon").then((m) => ({ default: m.ColophonPage })));
 const DynamicPage = lazy(() => import("@/pages/dynamic-page").then((m) => ({ default: m.DynamicPage })));
 const NotFoundPage = lazy(() => import("@/pages/not-found").then((m) => ({ default: m.NotFoundPage })));
 
@@ -113,10 +121,15 @@ export function App() {
                 <Route path="/docs/:seriesSlug/:slug?" component={DocsPage} />
                 <Route path="/posts/:slug" component={PostPage} />
                 <Route path="/archive" component={ArchivePage} />
+                <Route path="/notes">{() => <NotesPage mode="notes" />}</Route>
+                <Route path="/now">{() => <NotesPage mode="now" />}</Route>
                 <Route path="/about" component={AboutPage} />
                 <Route path="/friends" component={FriendsPage} />
+                <Route path="/circle" component={CirclePage} />
                 <Route path="/guestbook" component={GuestbookPage} />
                 <Route path="/privacy" component={PrivacyPage} />
+                <Route path="/colophon" component={ColophonPage} />
+                <Route path="/newsletter" component={NewsletterPage} />
                 <Route path="/page/:slug" component={DynamicPage} />
                 <Route>
                   <NotFoundPage />
@@ -170,9 +183,13 @@ export function App() {
                   <Route path="/admin/comments"><AdminComments /></Route>
                   <Route path="/admin/friends"><AdminFriends /></Route>
                   <Route path="/admin/guestbook"><AdminGuestbook /></Route>
+                  <Route path="/admin/notes"><AdminNotes /></Route>
                   <Route path="/admin/media"><AdminMedia /></Route>
                   <Route path="/admin/analytics"><AdminAnalytics /></Route>
                   <Route path="/admin/seo"><AdminSeo /></Route>
+                  <Route path="/admin/audit"><AdminAudit /></Route>
+                  <Route path="/admin/newsletter"><AdminNewsletter /></Route>
+                  <Route path="/admin/webmentions"><AdminWebmentions /></Route>
                   <Route path="/admin/access"><AdminAccess /></Route>
                   <Route path="/admin"><AdminDashboard /></Route>
                   <Route><NotFoundPage /></Route>

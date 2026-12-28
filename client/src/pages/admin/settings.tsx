@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { getToken } from "@/lib/api";
 import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode, type SiteThemeMode, type Theme } from "@/lib/site-theme";
+import { ThemeSdkPanel } from "@/components/admin/theme-sdk-panel";
+import { applyAccentHue, normalizeAccentHue } from "@/lib/theme/accent";
+
 import {
   parseCustomSnippets,
   serializeCustomSnippets,
@@ -14,6 +17,20 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea, inputVariants } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+
+const ACCENT_PRESETS = [
+  { hue: 255, name: "蓝" },
+  { hue: 195, name: "青" },
+  { hue: 150, name: "绿" },
+  { hue: 85, name: "琥珀" },
+  { hue: 25, name: "红" },
+  { hue: 350, name: "玫红" },
+  { hue: 300, name: "紫" },
+] as const;
+
+const ACCENT_HUE_TRACK = `linear-gradient(to right, ${[0, 60, 120, 180, 240, 300, 359]
+  .map((hue) => `oklch(0.72 0.15 ${hue})`)
+  .join(", ")})`;
 
 type Settings = {
   site_title: string;
@@ -45,6 +62,8 @@ type Settings = {
   turnstile_sitekey: string;
   site_theme_mode: string;
   site_theme_design: string;
+  site_theme_accent: string;
+  custom_theme_json: string;
   custom_snippets: string;
   site_origin: string;
   webhook_urls: string;
@@ -100,6 +119,8 @@ const defaultSettings: Settings = {
   turnstile_sitekey: "",
   site_theme_mode: "system",
   site_theme_design: "classic",
+  site_theme_accent: "",
+  custom_theme_json: "",
   custom_snippets: "",
   site_origin: "",
   webhook_urls: "",
@@ -434,6 +455,7 @@ export function AdminSettings() {
   const turnstileEnabled = settings.turnstile_enabled === "true";
   const themeMode = normalizeSiteThemeMode(settings.site_theme_mode);
   const themeDesign = normalizeTheme(settings.site_theme_design);
+  const accentHue = normalizeAccentHue(settings.site_theme_accent);
   const customSnippets = parseCustomSnippets(settings.custom_snippets);
   const socialLinks = getSocialLinks(settings);
   const heroActions = parseHeroActions(settings.hero_actions);
@@ -485,6 +507,11 @@ export function AdminSettings() {
 
   const addHeroTopic = () => {
     updateHeroTopics([...heroTopics, { id: createStableId("hero-topic"), title: "新主题", desc: "描述这个主题对读者的价值" }]);
+  };
+
+  const previewAccent = (value: string) => {
+    updateSetting("site_theme_accent", value);
+    applyAccentHue(value);
   };
 
   const previewSiteTheme = (mode: SiteThemeMode, design: Theme) => {
@@ -731,6 +758,53 @@ export function AdminSettings() {
                   </div>
                   <p className="text-[11px] leading-[1.55] text-muted-foreground">点击即在本页即时预览；保存后对全站生效，未保存的改动刷新后会还原。</p>
                 </Card>
+                <Card className="mt-[16px] bg-card/20 p-[16px] sm:p-[20px] space-y-[12px] shadow-none">
+                  <div className="flex items-center justify-between gap-[12px]">
+                    <label htmlFor="site-theme-accent" className="block text-[11px] font-medium text-muted-foreground uppercase tracking-normal">强调色</label>
+                    <span className="font-mono text-[11px] text-muted-foreground">{accentHue === null ? "主题默认" : `${accentHue}°`}</span>
+                  </div>
+                  <input
+                    id="site-theme-accent"
+                    type="range"
+                    min={0}
+                    max={359}
+                    step={1}
+                    value={accentHue ?? 250}
+                    onChange={(event) => previewAccent(event.target.value)}
+                    aria-label="强调色色相"
+                    className="h-[10px] w-full cursor-pointer appearance-none rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                    style={{ background: ACCENT_HUE_TRACK }}
+                  />
+                  <div className="flex flex-wrap items-center gap-[8px]">
+                    {ACCENT_PRESETS.map((preset) => (
+                      <button
+                        key={preset.hue}
+                        type="button"
+                        onClick={() => previewAccent(String(preset.hue))}
+                        aria-label={`强调色 ${preset.name}`}
+                        aria-pressed={accentHue === preset.hue}
+                        title={preset.name}
+                        className={`h-[32px] w-[32px] rounded-full border-2 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                          accentHue === preset.hue ? "scale-110 border-foreground" : "border-transparent hover:scale-105"
+                        }`}
+                        style={{ background: `oklch(0.68 0.16 ${preset.hue})` }}
+                      />
+                    ))}
+                    <Button type="button" variant="outline" size="sm" onClick={() => previewAccent("")} disabled={accentHue === null}>
+                      恢复默认
+                    </Button>
+                  </div>
+                  <p className="text-[11px] leading-[1.55] text-muted-foreground">
+                    色相覆盖经全色域（0°–359°）按各设计语言亮暗明度校准，确保正文链接、容器文字与主按钮前景色均满足 WCAG AA（≥ 4.5:1）；点击即时预览，保存后全站生效，首屏无闪烁。
+                  </p>
+                </Card>
+                <div className="mt-[16px]">
+                  <ThemeSdkPanel
+                    value={settings.custom_theme_json}
+                    siteTitle={settings.site_title || "Monolith"}
+                    onChange={(nextJson) => updateSetting("custom_theme_json", nextJson)}
+                  />
+                </div>
               </div>
             </div>
           )}

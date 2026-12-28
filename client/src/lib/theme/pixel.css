@@ -67,6 +67,7 @@
   --font-ui: "Google Sans", "Google Sans Text", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-display: "Google Sans", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", sans-serif;
   --font-code: "Roboto Mono", ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  --font-mono: "Roboto Mono", ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
 
   /* 排版角色：更强的标题层级（Material hierarchy）*/
   --type-display-size: 52px;

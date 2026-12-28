@@ -64,6 +64,7 @@ export default defineConfig({
         globIgnores: [
           "**/og-default.png",
           "**/katex*.{js,css}",
+          "**/mermaid*.js",
           "**/monaco*",
           "**/editor-*.js",
           "**/dashboard-*.js",
@@ -144,6 +145,11 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules/katex")) return "katex";
           if (id.includes("node_modules/lucide-react")) return "icons";
+          const coreSubMatch = id.match(/node_modules\/@mermaid-js\/core\/dist\/([^/]+)\//);
+          if (coreSubMatch) return `mermaid-core-${coreSubMatch[1]}`;
+          const mermaidMatch = id.match(/node_modules\/@mermaid-js\/([^/]+)\//);
+          if (mermaidMatch) return `mermaid-${mermaidMatch[1]}`;
+          if (id.includes("node_modules/mermaid/")) return "mermaid-entry";
         },
       },
     },

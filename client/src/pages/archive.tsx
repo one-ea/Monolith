@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Badge } from "@/components/ui/badge";
+import { Icon } from "@/components/ui/icon";
 import { Separator } from "@/components/ui/separator";
+
+const KnowledgeGraph = lazy(() =>
+  import("@/components/knowledge-graph").then((m) => ({ default: m.KnowledgeGraph })),
+);
 import { fetchPosts, type PostMeta } from "@/lib/api";
 import { AnimateIn } from "@/hooks/use-animate";
 import { SeoHead } from "@/components/seo-head";
@@ -23,6 +28,7 @@ export function ArchivePage() {
   const [posts, setPosts] = useState<PostMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [viewMode, setViewMode] = useState<"list" | "graph">("list");
 
   const loadPosts = () => {
     setLoading(true);
@@ -138,11 +144,37 @@ export function ArchivePage() {
             <h1 className="font-heading text-[28px] font-semibold tracking-[-0.03em] sm:text-[36px]">{archiveTitle}</h1>
             <p className="mt-[8px] text-[14px] leading-[1.7] text-muted-foreground">{archiveDescription}</p>
           </div>
-          {(selectedCategory || selectedTag || selectedMonth) && (
-            <Link href="/archive" className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-border/20 px-[12px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              查看全部
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-[8px]">
+            <div className="inline-flex items-center rounded-md border border-border/25 bg-background/40 p-[2px]" role="group" aria-label="归档视图">
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                aria-pressed={viewMode === "list"}
+                className={`inline-flex min-h-[34px] items-center gap-[5px] rounded-sm px-[10px] text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                  viewMode === "list" ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon name="list" className="h-[13px] w-[13px]" />
+                <span>列表</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("graph")}
+                aria-pressed={viewMode === "graph"}
+                className={`inline-flex min-h-[34px] items-center gap-[5px] rounded-sm px-[10px] text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                  viewMode === "graph" ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon name="shapes" className="h-[13px] w-[13px]" />
+                <span>图谱</span>
+              </button>
+            </div>
+            {(selectedCategory || selectedTag || selectedMonth) && (
+              <Link href="/archive" className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-border/20 px-[12px] text-[12px] text-muted-foreground transition-colors hover:bg-accent/35 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                查看全部
+              </Link>
+            )}
+          </div>
         </div>
       </div>
       <Separator className="my-[24px] bg-border/25" />
@@ -221,7 +253,11 @@ export function ArchivePage() {
         </>
       )}
 
-      {loading ? (
+      {viewMode === "graph" ? (
+        <Suspense fallback={<div className="h-[320px] animate-pulse rounded-md border border-border/20 bg-card/20" />}>
+          <KnowledgeGraph selectedTag={selectedTag} />
+        </Suspense>
+      ) : loading ? (
         <div className="space-y-[12px]">{[1, 2, 3, 4].map((i) => <div key={i} className="h-[44px] animate-pulse rounded bg-card/20" />)}</div>
       ) : error ? (
         <LoadErrorNotice message={error} onRetry={loadPosts} />

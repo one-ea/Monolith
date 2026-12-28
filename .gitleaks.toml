@@ -56,5 +56,6 @@ regexes = [
   '''(?i)REPLACE(_[A-Z0-9]+)+''',
   '''(?i)(example|your|my|fake|dummy|test)[-_]?(key|token|secret|password)''',
   '''(?i)placeholder''',
+  '''test-jwt-secret-(?:webmention|for-newsletter)-123456''',
   '''x{8,}''',
 ]

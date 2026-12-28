@@ -8,6 +8,7 @@
 @import "./lib/theme/apple.css";
 @import "./lib/theme/pixel.css";
 @import "./lib/theme/motion.css";
+@import "./lib/theme/signature.css";
 
 /* 暗色变体只认主题引擎写入的 data-mode。不要再加 `.dark *` 分支：
    <html> 历史上带过写死的 class="dark"，那个分支会在亮色模式下恒命中。 */
@@ -257,10 +258,14 @@
   --code-text: oklch(0.85 0 0);
   --code-header-bg: oklch(0.13 0.006 220);
   --code-header-border: oklch(1 0 0 / 6%);
-  --code-lang-text: oklch(0.55 0.08 250);
+  --code-lang-text: oklch(0.72 0.06 250);
   --code-title-bg: oklch(0.18 0.006 220);
   --code-title-border: oklch(1 0 0 / 6%);
   --code-title-text: oklch(0.55 0 0);
+  --page-grid-x: color-mix(in oklch, var(--foreground) 4.5%, transparent);
+  --page-grid-y: color-mix(in oklch, var(--foreground) 3.8%, transparent);
+  --hero-grid-x: color-mix(in oklch, var(--foreground) 10%, transparent);
+  --hero-grid-y: color-mix(in oklch, var(--foreground) 8%, transparent);
   --code-line-text: oklch(0.35 0 0);
   --code-line-num-bg: var(--code-bg);
   --code-copy-bg: oklch(1 0 0 / 4%);
@@ -502,6 +507,10 @@
   --code-title-bg: oklch(0.93 0.002 250);
   --code-title-border: oklch(0 0 0 / 8%);
   --code-title-text: oklch(0.45 0 0);
+  --page-grid-x: color-mix(in oklch, var(--foreground) 7%, transparent);
+  --page-grid-y: color-mix(in oklch, var(--foreground) 6%, transparent);
+  --hero-grid-x: color-mix(in oklch, var(--foreground) 13%, transparent);
+  --hero-grid-y: color-mix(in oklch, var(--foreground) 11%, transparent);
   --code-line-text: oklch(0.65 0 0);
   --code-line-num-bg: var(--code-bg);
   --code-copy-bg: oklch(0.93 0 0);
@@ -652,8 +661,8 @@
     -webkit-overflow-scrolling: touch;
     -webkit-tap-highlight-color: transparent;
     background-image:
-      linear-gradient(to right, color-mix(in oklch, var(--border) 12%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklch, var(--border) 10%, transparent) 1px, transparent 1px);
+      linear-gradient(to right, var(--page-grid-x) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--page-grid-y) 1px, transparent 1px);
     background-size: 96px 96px;
     background-position: center top;
   }
@@ -695,8 +704,8 @@
   }
   .hero-grid {
     background-image:
-      linear-gradient(to right, color-mix(in oklch, var(--border) 34%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklch, var(--border) 28%, transparent) 1px, transparent 1px);
+      linear-gradient(to right, var(--hero-grid-x) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--hero-grid-y) 1px, transparent 1px);
     background-size: 56px 56px;
     mask-image: linear-gradient(to bottom, black 0%, transparent 72%);
   }
@@ -926,7 +935,7 @@
   padding: 2px 7px;
   margin: 0 2px;
   font-size: 13px;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
   background: var(--prose-code-bg);
   border: 1px solid var(--prose-code-border);
   border-radius: 5px;
@@ -976,7 +985,7 @@
   font-size: 13px;
   line-height: 1.85;
   letter-spacing: 0;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 @media (max-width: 768px) {
@@ -1039,7 +1048,7 @@
   font-size: 13px;
   line-height: 1.85;
   letter-spacing: 0;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 .prose-monolith pre code {
@@ -1160,7 +1169,7 @@
   color: var(--code-lang-text);
   pointer-events: none;
   user-select: none;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1225,7 +1234,7 @@
   border-radius: 8px 8px 0 0;
   font-size: 12px;
   color: var(--code-title-text);
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
   overflow: hidden;
   position: sticky;
   left: 0;
@@ -2720,3 +2729,158 @@ html[data-cookie-banner="open"] .app-footer {
 :root[data-mode="light"] .tag-hue-3 { --tag-fg: oklch(0.50 0.13 80);  --tag-bg: oklch(0.72 0.14 85 / 12%);  --tag-border: oklch(0.72 0.14 85 / 30%); }
 :root[data-mode="light"] .tag-hue-4 { --tag-fg: oklch(0.50 0.19 27);  --tag-bg: oklch(0.65 0.16 25 / 9%);   --tag-border: oklch(0.65 0.16 25 / 26%); }
 :root[data-mode="light"] .tag-hue-5 { --tag-fg: oklch(0.46 0.12 200); --tag-bg: oklch(0.68 0.13 195 / 10%); --tag-border: oklch(0.68 0.13 195 / 28%); }
+
+/* ─────────────────────────────────────────────
+   正文图片灯箱光标提示（P1.3）
+   ───────────────────────────────────────────── */
+.prose-monolith figure.md-figure img:not(.no-lightbox) {
+  cursor: zoom-in;
+}
+
+/* ─────────────────────────────────────────────
+   打印与导出 PDF 排版（P1.3 · @media print）
+   ───────────────────────────────────────────── */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111111 !important;
+    color-scheme: light !important;
+    font-size: 11pt !important;
+    line-height: 1.65 !important;
+  }
+
+  .app-header,
+  .app-footer,
+  .toc-desktop,
+  .toc-mobile,
+  .reading-mode-toggle,
+  .reading-stele-bar,
+  .copy-code-btn,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  main,
+  .post-layout,
+  .post-content {
+    display: block !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  .prose-monolith,
+  .prose-monolith p,
+  .prose-monolith li,
+  .prose-monolith td,
+  .prose-monolith th,
+  .prose-monolith h1,
+  .prose-monolith h2,
+  .prose-monolith h3,
+  .prose-monolith h4,
+  .prose-monolith strong {
+    color: #111111 !important;
+  }
+
+  .prose-monolith h2,
+  .prose-monolith h3,
+  .prose-monolith h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .prose-monolith figure,
+  .prose-monolith blockquote,
+  .prose-monolith table,
+  .prose-monolith .code-block-wrapper {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .prose-monolith .code-block-wrapper {
+    border: 1px solid #d0d7de !important;
+    background: #f6f8fa !important;
+    overflow: visible !important;
+  }
+
+  .prose-monolith .code-block-wrapper pre {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    overflow: visible !important;
+    font-size: 9pt !important;
+    color: #1f2328 !important;
+  }
+
+  .prose-monolith blockquote {
+    border-left: 3px solid #6e7781 !important;
+    background: #f6f8fa !important;
+  }
+
+  .prose-monolith img {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .prose-monolith a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 8.5pt;
+    color: #57606a;
+    word-break: break-all;
+  }
+
+  .prose-monolith .mermaid-block.is-rendered {
+    background: #ffffff !important;
+    border: 1px solid #d0d7de !important;
+  }
+
+  .prose-monolith .mermaid-diagram svg {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+}
+
+/* ─────────────────────────────────────────────
+   Mermaid 按需图表容器（P1.3）
+   ───────────────────────────────────────────── */
+.prose-monolith .mermaid-block.is-rendered .mermaid-source {
+  display: none;
+}
+
+.prose-monolith .mermaid-diagram {
+  padding: 16px;
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.prose-monolith .mermaid-diagram[hidden] {
+  display: none;
+}
+
+.prose-monolith .mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.prose-monolith .mermaid-error-note {
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}

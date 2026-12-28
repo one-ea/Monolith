@@ -215,6 +215,32 @@ export type CreateGuestbookMessageInput = {
   content: string;
 };
 
+/* ── 碎碎念（/notes · /now） ────────────────── */
+export type Note = {
+  id: number;
+  content: string;
+  mediaUrls: string[];
+  linkUrl: string;
+  linkTitle: string;
+  tags: string[];
+  pinned: boolean;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreateNoteInput = {
+  content: string;
+  mediaUrls?: string[];
+  linkUrl?: string;
+  linkTitle?: string;
+  tags?: string[];
+  pinned?: boolean;
+  published?: boolean;
+};
+
+export type UpdateNoteInput = Partial<CreateNoteInput>;
+
 export type FriendLinkStatus = "pending" | "approved" | "rejected";
 export type FriendLinkSource = "manual" | "submission" | "imported";
 
@@ -232,6 +258,35 @@ export type FriendLink = {
   createdAt: string;
   updatedAt: string;
   reviewedAt: string | null;
+  feedUrl?: string;
+  feedEnabled?: boolean;
+  feedLastFetchedAt?: string | null;
+  feedLastError?: string;
+  feedEtag?: string;
+  feedLastModified?: string;
+};
+
+export type FriendFeedItem = {
+  id: number;
+  friendId: number;
+  friendName: string;
+  friendUrl: string;
+  friendAvatarUrl: string;
+  guid: string;
+  title: string;
+  url: string;
+  summary: string;
+  publishedAt: string;
+  fetchedAt: string;
+};
+
+export type UpsertFriendFeedItemInput = {
+  friendId: number;
+  guid: string;
+  title: string;
+  url: string;
+  summary: string;
+  publishedAt: string;
 };
 
 export type CreateFriendLinkInput = {
@@ -244,9 +299,16 @@ export type CreateFriendLinkInput = {
   status?: FriendLinkStatus;
   source?: FriendLinkSource;
   sortOrder?: number;
+  feedUrl?: string;
+  feedEnabled?: boolean;
 };
 
-export type UpdateFriendLinkInput = Partial<CreateFriendLinkInput>;
+export type UpdateFriendLinkInput = Partial<CreateFriendLinkInput> & {
+  feedLastFetchedAt?: string | null;
+  feedLastError?: string;
+  feedEtag?: string;
+  feedLastModified?: string;
+};
 
 export type PostVersion = {
   id: number;
@@ -255,6 +317,161 @@ export type PostVersion = {
   content: string;
   excerpt: string | null;
   createdAt: string;
+};
+
+/* ── 内容风化巡检（P3.1）──────────────────── */
+export type AuditIssueType =
+  | "broken_link"
+  | "broken_image"
+  | "review_link"
+  | "stale_post"
+  | "missing_excerpt"
+  | "missing_image_alt"
+  | "broken_wikilink";
+
+export type AuditTrigger = "cron" | "manual";
+export type AuditRunStatus = "completed" | "failed";
+
+export type AuditRun = {
+  id: number;
+  trigger: AuditTrigger;
+  status: AuditRunStatus;
+  totalPosts: number;
+  checkedUrls: number;
+  brokenCount: number;
+  reviewCount: number;
+  staleCount: number;
+  summaryJson: string;
+  startedAt: string;
+  finishedAt: string | null;
+};
+
+export type AuditIssue = {
+  id: number;
+  runId: number;
+  type: AuditIssueType;
+  postSlug: string;
+  postTitle: string;
+  target: string;
+  statusCode: number | null;
+  detail: string;
+  ignored: boolean;
+  createdAt: string;
+};
+
+export type CreateAuditIssueInput = {
+  type: AuditIssueType;
+  postSlug: string;
+  postTitle: string;
+  target: string;
+  statusCode?: number | null;
+  detail?: string;
+};
+
+export type CreateAuditRunInput = {
+  trigger: AuditTrigger;
+  status?: AuditRunStatus;
+  totalPosts: number;
+  checkedUrls: number;
+  brokenCount: number;
+  reviewCount: number;
+  staleCount: number;
+  summaryJson?: string;
+  startedAt?: string;
+  finishedAt?: string | null;
+  issues?: CreateAuditIssueInput[];
+  keepLatest?: number;
+};
+
+export type AuditRunWithIssues = {
+  run: AuditRun;
+  issues: AuditIssue[];
+};
+
+/* ── 邮件订阅与推送（P2.4）────────────────── */
+export type SubscriberStatus = "pending" | "active" | "unsubscribed";
+
+export type Subscriber = {
+  id: number;
+  email: string;
+  status: SubscriberStatus;
+  tokenHash: string;
+  confirmedAt: string | null;
+  unsubscribedAt: string | null;
+  createdAt: string;
+};
+
+export type NewsletterDispatch = {
+  id: number;
+  postId: number;
+  postSlug: string;
+  postTitle: string;
+  sentCount: number;
+  failedCount: number;
+  sentAt: string;
+};
+
+export type UpsertNewsletterDispatchInput = {
+  postId: number;
+  postSlug: string;
+  postTitle: string;
+  sentCount: number;
+  failedCount: number;
+  sentAt?: string;
+};
+
+/* ── IndieWeb Webmention（P2.5）────────────── */
+export type WebmentionStatus = "pending" | "approved" | "rejected";
+
+export type Webmention = {
+  id: number;
+  postSlug: string;
+  sourceUrl: string;
+  targetUrl: string;
+  sourceTitle: string;
+  authorName: string;
+  excerpt: string;
+  status: WebmentionStatus;
+  verifiedAt: string | null;
+  createdAt: string;
+};
+
+export type UpsertWebmentionInput = {
+  postSlug: string;
+  sourceUrl: string;
+  targetUrl: string;
+  sourceTitle: string;
+  authorName: string;
+  excerpt: string;
+  verifiedAt?: string | null;
+};
+
+export type WebmentionOutboxStatus = "sent" | "no_endpoint" | "failed";
+
+export type WebmentionOutboxItem = {
+  id: number;
+  postSlug: string;
+  targetUrl: string;
+  endpointUrl: string;
+  status: WebmentionOutboxStatus;
+  httpStatus: number | null;
+  detail: string;
+  sentAt: string;
+};
+
+export type UpsertWebmentionOutboxInput = {
+  postSlug: string;
+  targetUrl: string;
+  endpointUrl: string;
+  status: WebmentionOutboxStatus;
+  httpStatus?: number | null;
+  detail?: string;
+  sentAt?: string;
+};
+
+export type PostLinkRow = {
+  sourcePostId: number;
+  targetSlug: string;
 };
 
 /* ── 数据库抽象接口 ───────────────────────── */
@@ -348,6 +565,13 @@ export interface IDatabase {
   approveGuestbookMessage(id: number): Promise<boolean>;
   deleteGuestbookMessage(id: number): Promise<boolean>;
 
+  /* 碎碎念 */
+  getPublishedNotes(limit?: number, beforeId?: number): Promise<Note[]>;
+  getAllNotes(limit?: number, beforeId?: number): Promise<Note[]>;
+  createNote(input: CreateNoteInput): Promise<Note>;
+  updateNote(id: number, input: UpdateNoteInput): Promise<Note | null>;
+  deleteNote(id: number): Promise<boolean>;
+
   /* 友链 */
   getApprovedFriendLinks(): Promise<FriendLink[]>;
   getAllFriendLinks(): Promise<FriendLink[]>;
@@ -357,6 +581,42 @@ export interface IDatabase {
   rejectFriendLink(id: number): Promise<boolean>;
   deleteFriendLink(id: number): Promise<boolean>;
   importFriendLinks(input: CreateFriendLinkInput[]): Promise<number>;
+  getFriendFeedItems(limit?: number): Promise<FriendFeedItem[]>;
+  upsertFriendFeedItems(items: UpsertFriendFeedItemInput[]): Promise<number>;
+  getFeedFetchCandidates(limit?: number): Promise<FriendLink[]>;
+
+  /* 内容风化巡检 */
+  createAuditRun(input: CreateAuditRunInput): Promise<AuditRun>;
+  listAuditRuns(limit?: number): Promise<AuditRun[]>;
+  getAuditRunWithIssues(runId?: number): Promise<AuditRunWithIssues | null>;
+  setAuditIssueIgnored(id: number, ignored: boolean): Promise<AuditIssue | null>;
+
+  /* 邮件订阅与推送 */
+  getSubscriberByEmail(email: string): Promise<Subscriber | null>;
+  getSubscriberById(id: number): Promise<Subscriber | null>;
+  getSubscriberByTokenHash(tokenHash: string): Promise<Subscriber | null>;
+  upsertPendingSubscriber(email: string, tokenHash: string): Promise<Subscriber>;
+  confirmSubscriber(id: number, confirmedAt: string): Promise<Subscriber | null>;
+  unsubscribeSubscriber(id: number, unsubscribedAt: string): Promise<Subscriber | null>;
+  listSubscribers(options?: { status?: SubscriberStatus; query?: string; limit?: number }): Promise<Subscriber[]>;
+  listActiveSubscribers(): Promise<Subscriber[]>;
+  deleteSubscriber(id: number): Promise<boolean>;
+  getNewsletterDispatchByPostId(postId: number): Promise<NewsletterDispatch | null>;
+  upsertNewsletterDispatch(input: UpsertNewsletterDispatchInput): Promise<NewsletterDispatch>;
+  listNewsletterDispatches(limit?: number): Promise<NewsletterDispatch[]>;
+
+  /* Webmention */
+  upsertWebmention(input: UpsertWebmentionInput): Promise<Webmention>;
+  getApprovedWebmentions(postSlug: string): Promise<Webmention[]>;
+  listWebmentions(options?: { status?: WebmentionStatus; limit?: number }): Promise<Webmention[]>;
+  updateWebmentionStatus(id: number, status: WebmentionStatus): Promise<Webmention | null>;
+  deleteWebmention(id: number): Promise<boolean>;
+  upsertWebmentionOutbox(input: UpsertWebmentionOutboxInput): Promise<WebmentionOutboxItem>;
+  listWebmentionOutbox(limit?: number): Promise<WebmentionOutboxItem[]>;
+
+  /* 双向链接索引 */
+  syncPostLinks(postId: number, targetSlugs: string[]): Promise<void>;
+  getAllPostLinks(): Promise<PostLinkRow[]>;
 
   /* 系列 */
   getSeriesPosts(seriesSlug: string): Promise<{ slug: string; title: string; seriesOrder: number }[]>;

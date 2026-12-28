@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
-import { fetchAdminPost, createPost, updatePost, uploadImage, localizePostImages, fetchPostVersions, restorePostVersion, transferLocalToImgbed, transferExternalToImgbed, type LockInfo, type PostVersion } from "@/lib/api";
+import { fetchAdminPost, createPost, updatePost, uploadImage, fetchOgAutoUploadStatus, localizePostImages, fetchPostVersions, restorePostVersion, transferLocalToImgbed, transferExternalToImgbed, sendAdminNewsletter, type LockInfo, type PostVersion } from "@/lib/api";
+import { generateSteleOgFile } from "@/lib/og-render";
 import { CARD_GRID_SIZE_LABEL, CARD_IMAGE_MODE_LABEL, clampCardHeight, clampCardWidth, getArticleCardImageMode, getCardGridSize } from "@/lib/card-layout";
 import { renderMarkdown, hasMathFormula, isKatexLoaded, ensureKatexLoaded } from "@/lib/markdown";
 import { analyzePost } from "@/lib/seo-analyzer";
 import { buildPageDocument, runAudit, summarizeAudit, type SiteContext } from "@monolith/seo-core";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { OgGeneratorDialog } from "@/components/admin/og-generator-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,6 +17,7 @@ import { Popover, PopoverTrigger, PopoverContent, PopoverTitle, PopoverDescripti
 import Editor, { type Monaco } from "@monaco-editor/react";
 import type * as MonacoTypes from "monaco-editor";
 import { useSiteSettings } from "@/lib/site-settings";
+import { useMermaidRenderer } from "@/hooks/use-mermaid";
 import { formatSiteDate } from "@/lib/date-format";
 import { createFallbackSlug, generateSlug } from "@/lib/slug";
 
@@ -145,6 +148,11 @@ export function AdminEditor() {
   const [postLoadError, setPostLoadError] = useState("");
   const [hasPassword, setHasPassword] = useState(false);
   const [inheritedLocks, setInheritedLocks] = useState<LockInfo[]>([]);
+  const [isListed, setIsListed] = useState(true);
+  const [sendNewsletterAfterSave, setSendNewsletterAfterSave] = useState(false);
+  const [ogDialogOpen, setOgDialogOpen] = useState(false);
+  const [ogAutoSupported, setOgAutoSupported] = useState(false);
+  const [autoGenerateOg, setAutoGenerateOg] = useState(true);
   const [passwordValue, setPasswordValue] = useState("");
   const [passwordChange, setPasswordChange] = useState(false);
   const [removePassword, setRemovePassword] = useState(false);
@@ -192,6 +200,19 @@ export function AdminEditor() {
   const [syncScroll, setSyncScroll] = useState(true);
   const syncScrollRef = useRef(true);
   const previewRef = useRef<HTMLDivElement>(null);
+  useMermaidRenderer(previewRef, showPreview ? previewHtml : "");
+  useEffect(() => {
+    let active = true;
+    fetchOgAutoUploadStatus()
+      .then((res) => {
+        if (active) setOgAutoSupported(Boolean(res.autoUploadSupported));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const hasCardCover = Boolean(form.coverImage.trim());
   const cardImageMode = getArticleCardImageMode(form.cardWidth, form.cardHeight, hasCardCover);
   const cardImageModeLabel = CARD_IMAGE_MODE_LABEL[cardImageMode];
@@ -285,6 +306,7 @@ export function AdminEditor() {
         });
         setHasPassword(Boolean(post.hasPassword));
         setInheritedLocks(post.inheritedLocks ?? []);
+        setIsListed(Boolean(post.listed));
         setPasswordValue("");
         setPasswordChange(false);
         setRemovePassword(false);
@@ -418,6 +440,44 @@ export function AdminEditor() {
         category: form.category,
       };
 
+      const isPostLocked = Boolean((hasPassword && !removePassword) || passwordValue.trim() || inheritedLocks.length > 0);
+      const publishMs = payload.publishAt ? Date.parse(payload.publishAt) : NaN;
+      const isFutureScheduled = Number.isFinite(publishMs) && publishMs > Date.now();
+      const shouldPushNewsletter =
+        sendNewsletterAfterSave
+        && siteSettings.newsletter_enabled === "true"
+        && payload.published
+        && isListed
+        && !isFutureScheduled
+        && !isPostLocked;
+
+      if (
+        autoGenerateOg
+        && ogAutoSupported
+        && !payload.coverImage?.trim()
+        && payload.published
+        && isListed
+        && !isFutureScheduled
+        && !isPostLocked
+      ) {
+        try {
+          const ogFile = await generateSteleOgFile({
+            siteTitle: siteSettings.site_title.trim() || "Monolith",
+            slug: payload.slug || params.slug || "post",
+            title: payload.title,
+            excerpt: payload.excerpt || "",
+            content: payload.content || "",
+            category: payload.category || "",
+            tags: tagsList,
+          });
+          const uploaded = await uploadImage(ogFile, { folder: "og", slug: payload.slug || params.slug || "post" });
+          payload.coverImage = uploaded.url;
+          updateField("coverImage", uploaded.url);
+        } catch {
+          /* 自动生成 OG 失败不阻断文章保存 */
+        }
+      }
+
       if (isEdit && params.slug) {
         const passwordPayload = removePassword ? null : passwordValue ? passwordValue : undefined;
         await updatePost(params.slug, {
@@ -433,7 +493,21 @@ export function AdminEditor() {
         setRemovePassword(false);
         lastSavedContentRef.current = payload.content;
         setLastSaved(new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }));
-        showMsg("已保存" + (saveVersion ? "并创建了版本快照" : ""), "success");
+        let feedback = "已保存" + (saveVersion ? "并创建了版本快照" : "");
+        let feedbackTone: "success" | "error" = "success";
+        if (shouldPushNewsletter) {
+          try {
+            const pushRes = await sendAdminNewsletter(payload.slug || params.slug);
+            feedback += pushRes.message
+              ? `；${pushRes.message}`
+              : `；已推送 ${pushRes.sentCount} 封订阅邮件${pushRes.failedCount > 0 ? `（失败 ${pushRes.failedCount} 封）` : ""}`;
+          } catch (pushErr) {
+            feedbackTone = "error";
+            feedback += `；但邮件推送失败：${pushErr instanceof Error ? pushErr.message : "未知错误"}`;
+          }
+          setSendNewsletterAfterSave(false);
+        }
+        showMsg(feedback, feedbackTone);
         clearDraft(params.slug);
         if (saveVersion) setSaveVersion(false);
       } else {
@@ -441,7 +515,21 @@ export function AdminEditor() {
           ...payload,
           ...(passwordValue ? { password: passwordValue } : {}),
         });
-        showMsg("已创建，即将跳转...", "success");
+        let feedback = "已创建，即将跳转...";
+        let feedbackTone: "success" | "error" = "success";
+        if (shouldPushNewsletter) {
+          try {
+            const pushRes = await sendAdminNewsletter(payload.slug);
+            feedback = pushRes.message
+              ? `已创建；${pushRes.message}`
+              : `已创建并推送 ${pushRes.sentCount} 封订阅邮件，即将跳转...`;
+          } catch (pushErr) {
+            feedbackTone = "error";
+            feedback = `已创建，但邮件推送失败：${pushErr instanceof Error ? pushErr.message : "未知错误"}`;
+          }
+          setSendNewsletterAfterSave(false);
+        }
+        showMsg(feedback, feedbackTone);
         lastSavedContentRef.current = payload.content;
         clearDraft("new");
         setTimeout(() => setLocation("/admin"), 1200);
@@ -929,6 +1017,15 @@ export function AdminEditor() {
                         }}
                       />
                     </label>
+                    <button
+                      type="button"
+                      onClick={() => setOgDialogOpen(true)}
+                      className="inline-flex h-[34px] shrink-0 items-center gap-[4px] rounded-lg border border-border bg-background px-[10px] text-[12px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      title="本地生成 1200×630 石碑 OG 分享封面"
+                    >
+                      <Icon name="sparkles" className="h-[12px] w-[12px]" />
+                      <span className="hidden sm:inline">生成 OG</span>
+                    </button>
                     {form.coverImage && (
                       <div className="h-[30px] w-[48px] shrink-0 overflow-hidden rounded-md border border-border/25">
                         <img src={form.coverImage} alt="封面预览" className="h-full w-full object-cover" />
@@ -990,6 +1087,37 @@ export function AdminEditor() {
                       另受 {inheritedLocks.map((lock) => `${lock.kind === "tag" ? "标签" : lock.kind === "category" ? "分类" : lock.kind === "series" ? "系列" : "文章"}「${lock.key}」`).join("、")} 锁保护；此处只管理单篇密码。
                     </p>
                   )}
+                    {ogAutoSupported
+                      && !form.coverImage.trim()
+                      && form.published
+                      && isListed
+                      && !(form.publishAt && Number.isFinite(Date.parse(form.publishAt)) && Date.parse(form.publishAt) > Date.now())
+                      && !((hasPassword && !removePassword) || passwordValue.trim() || inheritedLocks.length > 0) && (
+                        <label className="mt-[8px] flex min-h-[30px] cursor-pointer items-center gap-[6px] text-[11px] text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            checked={autoGenerateOg}
+                            onChange={(event) => setAutoGenerateOg(event.target.checked)}
+                            className="h-[14px] w-[14px] rounded border-border accent-foreground"
+                          />
+                          <span>无封面时自动生成 1200×630 石碑 OG 封面</span>
+                        </label>
+                      )}
+                  {siteSettings.newsletter_enabled === "true"
+                    && form.published
+                    && isListed
+                    && !(form.publishAt && Number.isFinite(Date.parse(form.publishAt)) && Date.parse(form.publishAt) > Date.now())
+                    && !((hasPassword && !removePassword) || passwordValue.trim() || inheritedLocks.length > 0) && (
+                      <label className="mt-[10px] flex min-h-[32px] cursor-pointer items-center gap-[6px] text-[11px] text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={sendNewsletterAfterSave}
+                          onChange={(event) => setSendNewsletterAfterSave(event.target.checked)}
+                          className="h-[14px] w-[14px] rounded border-border accent-foreground"
+                        />
+                        <span>保存后推送给已确认的邮件订阅者</span>
+                      </label>
+                    )}
                 </div>
                 {/* ─── SEO / GEO 检查面板（实时，防抖 500ms） ─── */}
                 <div className="sm:col-span-3 lg:col-span-5">
@@ -1410,6 +1538,24 @@ export function AdminEditor() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <OgGeneratorDialog
+        open={ogDialogOpen}
+        onOpenChange={setOgDialogOpen}
+        siteTitle={siteSettings.site_title.trim() || "Monolith"}
+        slug={form.slug}
+        title={form.title}
+        excerpt={form.excerpt}
+        content={form.content}
+        category={form.category}
+        tags={form.tags.split(",").map((tag) => tag.trim()).filter(Boolean)}
+        isLocked={Boolean((hasPassword && !removePassword) || passwordValue.trim() || inheritedLocks.length > 0)}
+        onUploadGenerated={async (file) => {
+          const result = await uploadImage(file, { folder: "og", slug: form.slug });
+          updateField("coverImage", result.url);
+          showMsg("石碑 OG 封面已上传并设为封面", "success");
+        }}
+      />
 
     </div>
   );

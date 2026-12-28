@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
-import type { RevisionDiff } from "@monolith/seo-core";
+import type { LinkGraphNode, LinkGraphPayload, RevisionDiff } from "@monolith/seo-core";
+export type { LinkGraphNode, LinkGraphPayload };
 // 当本地开发时，VITE_API_URL 未设，默认利用 vite.config.ts 的 proxy (即 "");
 // 线上构建时可通过设置 .env 的 VITE_API_URL 指向真实部署的 worker url 
 const API_BASE = import.meta.env.VITE_API_URL || "";
@@ -126,6 +127,22 @@ export type FriendLink = {
   createdAt?: string;
   updatedAt?: string;
   reviewedAt?: string | null;
+  feedUrl?: string;
+  feedEnabled?: boolean;
+  feedLastFetchedAt?: string | null;
+  feedLastError?: string;
+};
+
+export type FriendFeedItem = {
+  id: number;
+  friendId: number;
+  friendName: string;
+  friendUrl: string;
+  friendAvatarUrl: string;
+  title: string;
+  url: string;
+  summary: string;
+  publishedAt: string;
 };
 
 export type FriendLinkInput = {
@@ -137,6 +154,8 @@ export type FriendLinkInput = {
   ownerEmail?: string;
   status?: FriendLinkStatus;
   sortOrder?: number;
+  feedUrl?: string;
+  feedEnabled?: boolean;
 };
 
 async function readError(res: Response, fallback: string): Promise<string> {
@@ -151,6 +170,86 @@ async function readError(res: Response, fallback: string): Promise<string> {
 /* ── 公开 API ──────────────────────────────── */
 export async function fetchPosts(): Promise<PostMeta[]> {
   return fetchJsonWithCache<PostMeta[]>("/api/posts", 60_000);
+}
+
+export async function fetchLinkGraph(): Promise<LinkGraphPayload> {
+  return fetchJsonWithCache<LinkGraphPayload>("/api/graph", 60_000);
+}
+
+/* ── 碎碎念（/notes · /now） ───────────────── */
+export type NoteItem = {
+  id: number;
+  content: string;
+  mediaUrls: string[];
+  linkUrl: string;
+  linkTitle: string;
+  tags: string[];
+  pinned: boolean;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type NotesListResponse = {
+  items: NoteItem[];
+  hasMore: boolean;
+  nextBeforeId: number | null;
+};
+
+export type NoteMutationInput = {
+  content?: string;
+  mediaUrls?: string[];
+  linkUrl?: string;
+  linkTitle?: string;
+  tags?: string[];
+  pinned?: boolean;
+  published?: boolean;
+};
+
+export async function fetchNotes(limit = 20, beforeId?: number): Promise<NotesListResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (beforeId !== undefined) params.set("before", String(beforeId));
+  const res = await fetch(`${API_BASE}/api/notes?${params.toString()}`);
+  if (!res.ok) throw await toApiError(res, "碎碎念加载失败");
+  return (await res.json()) as NotesListResponse;
+}
+
+export async function fetchAdminNotes(limit = 50, beforeId?: number): Promise<NotesListResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (beforeId !== undefined) params.set("before", String(beforeId));
+  const res = await fetch(`${API_BASE}/api/admin/notes?${params.toString()}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "碎碎念加载失败");
+  return (await res.json()) as NotesListResponse;
+}
+
+export async function createAdminNote(input: NoteMutationInput & { content: string }): Promise<NoteItem> {
+  const res = await fetch(`${API_BASE}/api/admin/notes`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw await toApiError(res, "发布碎碎念失败");
+  return (await res.json()) as NoteItem;
+}
+
+export async function updateAdminNote(id: number, input: NoteMutationInput): Promise<NoteItem> {
+  const res = await fetch(`${API_BASE}/api/admin/notes/${id}`, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw await toApiError(res, "更新碎碎念失败");
+  return (await res.json()) as NoteItem;
+}
+
+export async function deleteAdminNote(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/notes/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "删除碎碎念失败");
 }
 
 export async function fetchPost(slug: string, options?: { unlockToken?: string }): Promise<Post> {
@@ -266,6 +365,10 @@ export async function fetchTags(): Promise<{ id: number; name: string }[]> {
 
 export async function fetchFriends(): Promise<FriendLink[]> {
   return fetchJsonWithCache<FriendLink[]>("/api/friends", 60_000);
+}
+
+export async function fetchFriendFeed(): Promise<{ items: FriendFeedItem[] }> {
+  return fetchJsonWithCache<{ items: FriendFeedItem[] }>("/api/friends/feed", 60_000);
 }
 
 export async function applyFriendLink(data: FriendLinkInput): Promise<{ success: boolean }> {
@@ -504,15 +607,37 @@ export async function restorePostVersion(slug: string, versionId: number): Promi
   return res.json();
 }
 
-export async function uploadImage(file: File): Promise<{ url: string }> {
+export async function uploadImage(
+  file: File,
+  options?: { folder?: "og"; slug?: string },
+): Promise<{ url: string; key?: string }> {
   const formData = new FormData();
   formData.append("file", file);
+  if (options?.folder) formData.append("folder", options.folder);
+  if (options?.slug) formData.append("slug", options.slug);
   const res = await fetch(`${API_BASE}/api/admin/upload`, {
     method: "POST",
     headers: authHeaders(),
     body: formData,
   });
   if (!res.ok) throw new Error("上传失败");
+  return res.json();
+}
+
+export async function fetchOgAutoUploadStatus(): Promise<{ autoUploadSupported: boolean }> {
+  const res = await fetch(`${API_BASE}/api/admin/og/status`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) return { autoUploadSupported: false };
+  return res.json();
+}
+
+export async function rebuildLinkGraphIndex(): Promise<{ indexedPosts: number; totalEdges: number }> {
+  const res = await fetch(`${API_BASE}/api/admin/graph/rebuild`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "重建双向链接索引失败");
   return res.json();
 }
 
@@ -853,6 +978,24 @@ export async function approveFriend(id: number): Promise<void> {
   if (!res.ok) throw new Error(await readError(res, "审核失败"));
 }
 
+export async function refreshFriendFeed(id: number): Promise<{ status: string; added: number; error?: string }> {
+  const res = await fetch(`${API_BASE}/api/admin/friends/${id}/refresh-feed`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(await readError(res, "刷新订阅源失败"));
+  return res.json();
+}
+
+export async function refreshAllFriendFeeds(): Promise<{ results: Array<{ friendId: number; name: string; status: string; added: number; error?: string }> }> {
+  const res = await fetch(`${API_BASE}/api/admin/friends/refresh-feeds`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(await readError(res, "批量刷新订阅源失败"));
+  return res.json();
+}
+
 export async function rejectFriend(id: number): Promise<void> {
   const res = await fetch(`${API_BASE}/api/admin/friends/${id}/reject`, {
     method: "POST",
@@ -1051,5 +1194,384 @@ export async function importHaloData(data: any, mode: "merge" | "overwrite" = "m
     body: JSON.stringify({ data, mode }),
   });
   if (!res.ok) throw new Error("Halo 数据导入失败");
+  return res.json();
+}
+
+/* ── 石碑风化报告（P3.1 内容巡检）────────────── */
+
+export type AuditIssueType =
+  | "broken_link"
+  | "broken_image"
+  | "review_link"
+  | "stale_post"
+  | "missing_excerpt"
+  | "missing_image_alt"
+  | "broken_wikilink";
+
+export type AuditRun = {
+  id: number;
+  trigger: "cron" | "manual";
+  status: "completed" | "failed";
+  totalPosts: number;
+  checkedUrls: number;
+  brokenCount: number;
+  reviewCount: number;
+  staleCount: number;
+  summaryJson: string;
+  startedAt: string;
+  finishedAt: string | null;
+};
+
+export type AuditIssue = {
+  id: number;
+  runId: number;
+  type: AuditIssueType;
+  postSlug: string;
+  postTitle: string;
+  target: string;
+  statusCode: number | null;
+  detail: string;
+  ignored: boolean;
+  createdAt: string;
+};
+
+export type AuditDigestConfig = {
+  enabled: boolean;
+  email: string;
+  resendConfigured: boolean;
+  webhookConfigured: boolean;
+};
+
+export type AuditPayload = {
+  runs: AuditRun[];
+  current: { run: AuditRun; issues: AuditIssue[] } | null;
+  ignoreDomains: string[];
+  digestConfig?: AuditDigestConfig;
+};
+
+export async function saveAuditDigestConfig(payload: {
+  enabled?: boolean;
+  email?: string;
+}): Promise<{ digestConfig: AuditDigestConfig }> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/digest`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await toApiError(res, "保存周报配置失败");
+  return res.json();
+}
+
+export async function sendTestAuditDigest(): Promise<{
+  emailSent: boolean;
+  webhookSent: number;
+  skippedReason?: string;
+}> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/digest/test`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "发送测试周报失败");
+  return res.json();
+}
+
+export async function fetchAdminAudit(runId?: number): Promise<AuditPayload> {
+  const query = runId ? `?runId=${encodeURIComponent(String(runId))}` : "";
+  const res = await fetch(`${API_BASE}/api/admin/audit${query}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "获取巡检报告失败");
+  return res.json();
+}
+
+export async function runAdminAudit(staleDays?: number): Promise<{
+  run: AuditRun;
+  issues: AuditIssue[];
+  runs: AuditRun[];
+  ignoreDomains: string[];
+}> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/run`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(staleDays ? { staleDays } : {}),
+  });
+  if (!res.ok) throw await toApiError(res, "执行巡检失败");
+  return res.json();
+}
+
+export async function setAuditIssueIgnored(id: number, ignored: boolean): Promise<{ issue: AuditIssue }> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/issues/${encodeURIComponent(String(id))}/ignore`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ ignored }),
+  });
+  if (!res.ok) throw await toApiError(res, "更新忽略状态失败");
+  return res.json();
+}
+
+export async function saveAuditIgnoreDomains(domains: string[]): Promise<{ ignoreDomains: string[] }> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/ignore-domains`, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ domains }),
+  });
+  if (!res.ok) throw await toApiError(res, "保存忽略域名失败");
+  return res.json();
+}
+
+/* ── 邮件订阅与推送（P2.4）──────────────────── */
+
+export type SubscriberStatus = "pending" | "active" | "unsubscribed";
+
+export type SubscriberRecord = {
+  id: number;
+  email: string;
+  status: SubscriberStatus;
+  confirmedAt: string | null;
+  unsubscribedAt: string | null;
+  createdAt: string;
+};
+
+export type NewsletterDispatch = {
+  id: number;
+  postId: number;
+  postSlug: string;
+  postTitle: string;
+  sentCount: number;
+  failedCount: number;
+  sentAt: string;
+};
+
+export type EligibleNewsletterPost = {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  createdAt: string;
+  dispatchedAt: string | null;
+  sentCount: number;
+};
+
+export type AdminNewsletterPayload = {
+  stats: {
+    active: number;
+    pending: number;
+    unsubscribed: number;
+    total: number;
+    dispatchCount: number;
+  };
+  subscribers: SubscriberRecord[];
+  dispatches: NewsletterDispatch[];
+  eligiblePosts: EligibleNewsletterPost[];
+  config: {
+    newsletterEnabled: boolean;
+    turnstileEnabled: boolean;
+    turnstileSitekeyConfigured: boolean;
+    resendConfigured: boolean;
+    resendFrom: string;
+  };
+};
+
+export async function subscribeNewsletter(payload: {
+  email: string;
+  turnstile_token?: string;
+  website?: string;
+}): Promise<{ success: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/api/newsletter/subscribe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await toApiError(res, "订阅请求失败");
+  return res.json();
+}
+
+export async function confirmNewsletter(token: string): Promise<{ success: boolean; status: "active" }> {
+  const res = await fetch(`${API_BASE}/api/newsletter/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  if (!res.ok) throw await toApiError(res, "确认链接无效或已失效");
+  return res.json();
+}
+
+export async function unsubscribeNewsletter(token: string): Promise<{ success: boolean; status: "unsubscribed" }> {
+  const res = await fetch(`${API_BASE}/api/newsletter/unsubscribe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  if (!res.ok) throw await toApiError(res, "退订链接无效");
+  return res.json();
+}
+
+export async function fetchAdminNewsletter(options?: {
+  status?: "all" | SubscriberStatus;
+  q?: string;
+}): Promise<AdminNewsletterPayload> {
+  const params = new URLSearchParams();
+  if (options?.status && options.status !== "all") params.set("status", options.status);
+  if (options?.q?.trim()) params.set("q", options.q.trim());
+  const qs = params.toString();
+  const res = await fetch(`${API_BASE}/api/admin/newsletter${qs ? `?${qs}` : ""}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "加载邮件订阅数据失败");
+  return res.json();
+}
+
+export async function updateAdminNewsletterSettings(payload: {
+  newsletter_enabled?: boolean;
+  newsletter_turnstile_enabled?: boolean;
+}): Promise<{ success: boolean }> {
+  const res = await fetch(`${API_BASE}/api/admin/newsletter/settings`, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await toApiError(res, "保存订阅配置失败");
+  return res.json();
+}
+
+export async function deleteAdminSubscriber(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/subscribers/${encodeURIComponent(String(id))}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "删除订阅者失败");
+}
+
+export async function sendAdminNewsletter(slug: string, force = false): Promise<{
+  ok: true;
+  sentCount: number;
+  failedCount: number;
+  dispatch: NewsletterDispatch | null;
+  message?: string;
+}> {
+  const res = await fetch(`${API_BASE}/api/admin/newsletter/send`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, force }),
+  });
+  if (!res.ok) throw await toApiError(res, "发送订阅推送失败");
+  return res.json();
+}
+
+/* ── IndieWeb Webmention（P2.5）──────────────── */
+
+export type WebmentionStatus = "pending" | "approved" | "rejected";
+export type WebmentionOutboxStatus = "sent" | "no_endpoint" | "failed";
+
+export type PublicWebmention = {
+  id: number;
+  sourceUrl: string;
+  sourceTitle: string;
+  authorName: string;
+  excerpt: string;
+  createdAt: string;
+};
+
+export type AdminWebmention = PublicWebmention & {
+  postSlug: string;
+  targetUrl: string;
+  status: WebmentionStatus;
+  verifiedAt: string | null;
+};
+
+export type WebmentionOutboxItem = {
+  id: number;
+  postSlug: string;
+  targetUrl: string;
+  endpointUrl: string;
+  status: WebmentionOutboxStatus;
+  httpStatus: number | null;
+  detail: string;
+  sentAt: string;
+};
+
+export type AdminWebmentionsPayload = {
+  stats: {
+    pending: number;
+    approved: number;
+    rejected: number;
+    total: number;
+    outboxSent: number;
+  };
+  items: AdminWebmention[];
+  outbox: WebmentionOutboxItem[];
+  eligiblePosts: { slug: string; title: string; createdAt: string }[];
+  config: {
+    webmentionEnabled: boolean;
+    outboundEnabled: boolean;
+  };
+};
+
+export async function fetchPostWebmentions(slug: string): Promise<PublicWebmention[]> {
+  const res = await fetch(`${API_BASE}/api/posts/${encodeURIComponent(slug)}/webmentions`);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function fetchAdminWebmentions(status: "all" | WebmentionStatus = "all"): Promise<AdminWebmentionsPayload> {
+  const qs = status === "all" ? "" : `?status=${encodeURIComponent(status)}`;
+  const res = await fetch(`${API_BASE}/api/admin/webmentions${qs}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "加载 Webmention 数据失败");
+  return res.json();
+}
+
+export async function updateAdminWebmentionSettings(payload: {
+  webmention_enabled?: boolean;
+  webmention_outbound_enabled?: boolean;
+}): Promise<{ success: boolean }> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/settings`, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await toApiError(res, "保存 Webmention 配置失败");
+  return res.json();
+}
+
+export async function approveAdminWebmention(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/${encodeURIComponent(String(id))}/approve`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "通过审核失败");
+}
+
+export async function rejectAdminWebmention(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/${encodeURIComponent(String(id))}/reject`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "拒绝失败");
+}
+
+export async function deleteAdminWebmention(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/${encodeURIComponent(String(id))}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "删除失败");
+}
+
+export async function sendAdminWebmentions(slug: string): Promise<{
+  ok: true;
+  postSlug: string;
+  scanned: number;
+  sent: number;
+  noEndpoint: number;
+  failed: number;
+}> {
+  const res = await fetch(`${API_BASE}/api/admin/webmentions/send`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ slug }),
+  });
+  if (!res.ok) throw await toApiError(res, "发送 Webmention 失败");
   return res.json();
 }

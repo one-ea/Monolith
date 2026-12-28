@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode, readInitialSiteTheme, resolveSiteThemeMode } from "@/lib/theme/theme";
+import { applyAccentHue } from "@/lib/theme/accent";
+import { applyCustomThemeJson } from "@/lib/theme/custom-theme";
 
 export type SiteDatePrecision = "date" | "datetime" | "datetime_seconds";
 
@@ -36,6 +38,13 @@ export type PublicSiteSettings = {
   date_precision: string;
   site_theme_mode: string;
   site_theme_design: string;
+  site_theme_accent: string;
+  custom_theme_json: string;
+  turnstile_enabled: string;
+  turnstile_sitekey: string;
+  newsletter_enabled: string;
+  newsletter_turnstile_enabled: string;
+  webmention_enabled: string;
 };
 
 const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
@@ -66,6 +75,13 @@ const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   date_precision: "date",
   site_theme_mode: "system",
   site_theme_design: "classic",
+  site_theme_accent: "",
+  custom_theme_json: "",
+  turnstile_enabled: "false",
+  turnstile_sitekey: "",
+  newsletter_enabled: "false",
+  newsletter_turnstile_enabled: "false",
+  webmention_enabled: "false",
 };
 
 const SITE_SETTINGS_CACHE_KEY = "monolith_public_settings_v1";
@@ -186,7 +202,9 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     if (!ready) return;
     const siteMode = normalizeSiteThemeMode(settings.site_theme_mode);
     applySiteTheme(resolveSiteThemeMode(siteMode), normalizeTheme(settings.site_theme_design), { cookieMode: siteMode });
-  }, [ready, settings.site_theme_mode, settings.site_theme_design]);
+    applyAccentHue(settings.site_theme_accent);
+    applyCustomThemeJson(settings.custom_theme_json);
+  }, [ready, settings.site_theme_mode, settings.site_theme_design, settings.site_theme_accent, settings.custom_theme_json]);
 
   // 站点为 system 时跟随系统明暗变化；读者已显式选择明/暗时，resolve 会返回其偏好，重复应用无副作用，
   // 但监听必须保持注册——读者把偏好切回“与站点一致”时会清除偏好，之后需要立即恢复跟随系统。

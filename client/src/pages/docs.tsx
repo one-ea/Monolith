@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Link, useParams } from "wouter";
 import { Icon } from "@/components/ui/icon";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SeoHead } from "@/components/seo-head";
@@ -11,6 +12,9 @@ import { extractHeadings, renderMarkdown, renderMarkdownAsync, hasMathFormula, i
 import { formatSiteDate } from "@/lib/date-format";
 import { useSiteSettings } from "@/lib/site-settings";
 import { buildSeriesOverviewSummary, splitSeriesReadme } from "@/lib/series-readme";
+import { handleCopyCodeClick } from "@/lib/copy-code";
+import { useMermaidRenderer } from "@/hooks/use-mermaid";
+import { resolveLightboxClick, type LightboxImageItem } from "@/lib/prose-images";
 
 const README_SENTINEL = "__readme__";
 
@@ -89,6 +93,20 @@ export function DocsPage() {
   const [seriesLocked, setSeriesLocked] = useState(false);
   const [lockedLocks, setLockedLocks] = useState<LockInfo[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
+  const [lightboxImages, setLightboxImages] = useState<LightboxImageItem[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useMermaidRenderer(contentRef, htmlContent);
+
+  const handleProseClick = (event: MouseEvent<HTMLDivElement>) => {
+    handleCopyCodeClick(event);
+    const resolved = resolveLightboxClick(contentRef.current, event.target);
+    if (resolved) {
+      event.preventDefault();
+      setLightboxImages(resolved.images);
+      setLightboxIndex(resolved.index);
+    }
+  };
 
   const isOverviewMode = !params.slug;
 
@@ -298,7 +316,7 @@ export function DocsPage() {
         />
 
         <div className="mx-auto w-full max-w-[1240px] px-[16px] sm:px-[20px] lg:px-[32px] xl:px-[20px]">
-          <div className="flex items-center gap-[8px] py-[18px] text-[12px] text-muted-foreground">
+          <div className="flex items-center gap-[8px] py-[18px] text-[12px] text-muted-foreground print:hidden">
             <Link href="/" className="transition-colors hover:text-foreground">首页</Link>
             <Icon name="chevron-right" className="h-[12px] w-[12px]" />
             <span className="text-muted-foreground">文档</span>
@@ -306,7 +324,7 @@ export function DocsPage() {
             <span className="truncate text-foreground/80">{seriesTitle}</span>
           </div>
 
-          <div className="mb-[20px] xl:hidden">
+          <div className="mb-[20px] xl:hidden print:hidden">
             <Sheet>
               <SheetTrigger className="inline-flex min-h-[44px] items-center gap-[8px] rounded-md border border-border/25 bg-card/30 px-[12px] text-[13px] text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 <Icon name="menu" className="h-[15px] w-[15px]" />
@@ -320,7 +338,7 @@ export function DocsPage() {
           </div>
 
           <div className="grid gap-[28px] pb-[64px] xl:grid-cols-[200px_minmax(0,720px)_180px] xl:gap-[28px]">
-            <aside className="hidden xl:block">
+            <aside className="hidden xl:block print:hidden">
               <SeriesDirectory seriesSlug={params.seriesSlug} currentSlug={README_SENTINEL} posts={directoryPosts} />
             </aside>
 
@@ -374,7 +392,7 @@ export function DocsPage() {
                       <TableOfContents headings={headings} />
                     </div>
                   )}
-                  <div className="prose-monolith" dangerouslySetInnerHTML={{ __html: htmlContent }} />
+                  <div ref={contentRef} className="prose-monolith" dangerouslySetInnerHTML={{ __html: htmlContent }} onClick={handleProseClick} />
                 </section>
               )}
 
@@ -418,6 +436,11 @@ export function DocsPage() {
             </div>
           </div>
         </div>
+        <ImageLightbox
+          images={lightboxImages}
+          index={lightboxIndex}
+          onIndexChange={setLightboxIndex}
+        />
       </>
     );
   }
@@ -445,7 +468,7 @@ export function DocsPage() {
       <ReadingProgressBar />
 
       <div className="mx-auto w-full max-w-[1240px] px-[16px] sm:px-[20px] lg:px-[32px] xl:px-[20px]">
-        <div className="flex items-center gap-[8px] py-[18px] text-[12px] text-muted-foreground">
+        <div className="flex items-center gap-[8px] py-[18px] text-[12px] text-muted-foreground print:hidden">
           <Link href="/" className="transition-colors hover:text-foreground">首页</Link>
           <Icon name="chevron-right" className="h-[12px] w-[12px]" />
           <span className="text-muted-foreground">文档</span>
@@ -455,7 +478,7 @@ export function DocsPage() {
           </Link>
         </div>
 
-        <div className="mb-[20px] xl:hidden">
+        <div className="mb-[20px] xl:hidden print:hidden">
           <Sheet>
             <SheetTrigger className="inline-flex min-h-[44px] items-center gap-[8px] rounded-md border border-border/25 bg-card/30 px-[12px] text-[13px] text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <Icon name="menu" className="h-[15px] w-[15px]" />
@@ -469,7 +492,7 @@ export function DocsPage() {
         </div>
 
         <div className="grid gap-[28px] pb-[64px] xl:grid-cols-[200px_minmax(0,720px)_180px] xl:gap-[28px]">
-          <aside className="hidden xl:block">
+          <aside className="hidden xl:block print:hidden">
             <SeriesDirectory seriesSlug={params.seriesSlug} currentSlug={post.slug} posts={directoryPosts} />
           </aside>
 
@@ -499,9 +522,9 @@ export function DocsPage() {
 
             {headings.length >= 2 && <div className="mb-[24px] xl:hidden"><TableOfContents headings={headings} /></div>}
 
-            <div className="prose-monolith" dangerouslySetInnerHTML={{ __html: htmlContent }} />
+            <div ref={contentRef} className="prose-monolith" dangerouslySetInnerHTML={{ __html: htmlContent }} onClick={handleProseClick} />
 
-            <div className="mt-[44px] grid grid-cols-1 gap-[10px] border-t border-border/20 pt-[20px] sm:grid-cols-2">
+            <div className="mt-[44px] grid grid-cols-1 gap-[10px] border-t border-border/20 pt-[20px] sm:grid-cols-2 print:hidden">
               {previous ? (
                 <Link href={`/docs/${params.seriesSlug}/${previous.slug}`} className="group flex min-h-[72px] min-w-0 items-center gap-[10px] rounded-md border border-border/18 bg-card/15 p-[12px] transition-colors hover:bg-card/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <Icon name="chevron-left" className="h-[16px] w-[16px] shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-[2px]" />
@@ -516,11 +539,16 @@ export function DocsPage() {
             </div>
           </article>
 
-          <div className="hidden xl:col-start-3 xl:block">
+          <div className="hidden xl:col-start-3 xl:block print:hidden">
             {headings.length >= 2 && <TableOfContents headings={headings} />}
           </div>
         </div>
       </div>
+      <ImageLightbox
+        images={lightboxImages}
+        index={lightboxIndex}
+        onIndexChange={setLightboxIndex}
+      />
     </>
   );
 }

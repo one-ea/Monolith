@@ -147,6 +147,30 @@ export const pgGuestbookMessages = pgTable(
   })
 );
 
+/* ── 碎碎念表（/notes · /now）──────────────── */
+export const pgNotes = pgTable(
+  "notes",
+  {
+    id: serial("id").primaryKey(),
+    content: text("content").notNull(),
+    mediaUrls: text("media_urls").notNull().default("[]"),
+    linkUrl: text("link_url").notNull().default(""),
+    linkTitle: text("link_title").notNull().default(""),
+    tags: text("tags").notNull().default("[]"),
+    pinned: boolean("pinned").notNull().default(false),
+    published: boolean("published").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    publishedPinnedCreatedIdx: index("pg_notes_published_pinned_created_idx").on(
+      table.published,
+      table.pinned,
+      table.id,
+    ),
+  })
+);
+
 /* ── 友链表 ──────────────────────────────── */
 export const pgFriendLinks = pgTable(
   "friend_links",
@@ -164,10 +188,37 @@ export const pgFriendLinks = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    feedUrl: text("feed_url").notNull().default(""),
+    feedEnabled: boolean("feed_enabled").notNull().default(false),
+    feedLastFetchedAt: timestamp("feed_last_fetched_at", { withTimezone: true }),
+    feedLastError: text("feed_last_error").notNull().default(""),
+    feedEtag: text("feed_etag").notNull().default(""),
+    feedLastModified: text("feed_last_modified").notNull().default(""),
   },
   (table) => ({
     urlIdx: uniqueIndex("pg_friend_links_url_idx").on(table.url),
     statusIdx: index("pg_friend_links_status_idx").on(table.status),
+  })
+);
+
+/* ── 友链 RSS 聚合条目表 ───────────────────── */
+export const pgFriendFeedItems = pgTable(
+  "friend_feed_items",
+  {
+    id: serial("id").primaryKey(),
+    friendId: integer("friend_id")
+      .notNull()
+      .references(() => pgFriendLinks.id, { onDelete: "cascade" }),
+    itemGuid: text("item_guid").notNull(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    summary: text("summary").notNull().default(""),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    guidIdx: uniqueIndex("pg_friend_feed_items_guid_idx").on(table.friendId, table.itemGuid),
+    publishedIdx: index("pg_friend_feed_items_published_idx").on(table.publishedAt),
   })
 );
 
@@ -213,4 +264,115 @@ export const pgPostVersions = pgTable("post_versions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
   postCreatedIdx: index("pg_post_versions_post_created_idx").on(table.postId, table.createdAt),
+}));
+
+/* ── 内容风化巡检表（P3.1）────────────────── */
+export const pgAuditRuns = pgTable("audit_runs", {
+  id: serial("id").primaryKey(),
+  trigger: text("trigger").notNull().default("manual"),
+  status: text("status").notNull().default("completed"),
+  totalPosts: integer("total_posts").notNull().default(0),
+  checkedUrls: integer("checked_urls").notNull().default(0),
+  brokenCount: integer("broken_count").notNull().default(0),
+  reviewCount: integer("review_count").notNull().default(0),
+  staleCount: integer("stale_count").notNull().default(0),
+  summaryJson: text("summary_json").notNull().default("{}"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (table) => ({
+  startedIdx: index("pg_audit_runs_started_idx").on(table.startedAt, table.id),
+}));
+
+export const pgAuditIssues = pgTable("audit_issues", {
+  id: serial("id").primaryKey(),
+  runId: integer("run_id")
+    .notNull()
+    .references(() => pgAuditRuns.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  postSlug: text("post_slug").notNull(),
+  postTitle: text("post_title").notNull().default(""),
+  target: text("target").notNull(),
+  statusCode: integer("status_code"),
+  detail: text("detail").notNull().default(""),
+  ignored: boolean("ignored").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  runIdx: index("pg_audit_issues_run_idx").on(table.runId, table.ignored, table.id),
+}));
+
+/* ── 邮件订阅与推送记录（P2.4）──────────────── */
+export const pgSubscribers = pgTable("subscribers", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  status: text("status").notNull().default("pending"),
+  tokenHash: text("token_hash").notNull().default(""),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  statusIdx: index("pg_subscribers_status_idx").on(table.status, table.id),
+  tokenHashIdx: index("pg_subscribers_token_hash_idx").on(table.tokenHash),
+}));
+
+export const pgPostNewsletterDispatches = pgTable("post_newsletter_dispatches", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id")
+    .notNull()
+    .references(() => pgPosts.id, { onDelete: "cascade" }),
+  postSlug: text("post_slug").notNull(),
+  postTitle: text("post_title").notNull().default(""),
+  sentCount: integer("sent_count").notNull().default(0),
+  failedCount: integer("failed_count").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  postIdx: uniqueIndex("pg_post_newsletter_dispatches_post_idx").on(table.postId),
+  sentIdx: index("pg_post_newsletter_dispatches_sent_idx").on(table.sentAt, table.id),
+}));
+
+/* ── IndieWeb Webmention（P2.5）────────────── */
+export const pgWebmentions = pgTable("webmentions", {
+  id: serial("id").primaryKey(),
+  postSlug: text("post_slug")
+    .notNull()
+    .references(() => pgPosts.slug, { onDelete: "cascade" }),
+  sourceUrl: text("source_url").notNull(),
+  targetUrl: text("target_url").notNull(),
+  sourceTitle: text("source_title").notNull().default(""),
+  authorName: text("author_name").notNull().default(""),
+  excerpt: text("excerpt").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  sourceTargetIdx: uniqueIndex("pg_webmentions_source_target_idx").on(table.sourceUrl, table.targetUrl),
+  postStatusIdx: index("pg_webmentions_post_status_idx").on(table.postSlug, table.status, table.id),
+}));
+
+export const pgWebmentionOutbox = pgTable("webmention_outbox", {
+  id: serial("id").primaryKey(),
+  postSlug: text("post_slug")
+    .notNull()
+    .references(() => pgPosts.slug, { onDelete: "cascade" }),
+  targetUrl: text("target_url").notNull(),
+  endpointUrl: text("endpoint_url").notNull().default(""),
+  status: text("status").notNull().default("sent"),
+  httpStatus: integer("http_status"),
+  detail: text("detail").notNull().default(""),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  postTargetIdx: uniqueIndex("pg_webmention_outbox_post_target_idx").on(table.postSlug, table.targetUrl),
+  sentIdx: index("pg_webmention_outbox_sent_idx").on(table.sentAt, table.id),
+}));
+
+/* ── 双向链接索引表（P2.2）──────────────────── */
+export const pgPostLinks = pgTable("post_links", {
+  id: serial("id").primaryKey(),
+  sourcePostId: integer("source_post_id")
+    .notNull()
+    .references(() => pgPosts.id, { onDelete: "cascade" }),
+  targetSlug: text("target_slug").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  sourceTargetIdx: uniqueIndex("pg_post_links_source_target_idx").on(table.sourcePostId, table.targetSlug),
+  targetSlugIdx: index("pg_post_links_target_slug_idx").on(table.targetSlug),
 }));

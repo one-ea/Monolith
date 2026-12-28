@@ -4,6 +4,7 @@ import { AnimateIn } from "@/hooks/use-animate";
 import { Icon } from "@/components/ui/icon";
 import { fetchNavPages, type NavPage } from "@/lib/api";
 import { useSiteSettings } from "@/lib/site-settings";
+import { NewsletterBox } from "@/components/newsletter-box";
 
 /** S1 边缘印记响应：/api/edge（no-store，节点随访客位置变化） */
 type EdgeInfo = { colo: string | null; ms: number };
@@ -35,17 +36,19 @@ function EdgeBadge() {
   }, []);
   if (!edge) return null;
   return (
-    <p
-      className="font-mono text-[11px] tracking-normal text-muted-foreground"
-      title="本页由 Cloudflare 边缘节点实时交付，节点代码与往返时延因你的位置而异"
+    <Link
+      href="/colophon"
+      className="inline-flex min-h-[32px] items-center rounded-sm px-[6px] font-mono text-[11px] tracking-normal text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      title="查看站点探针与运行架构"
     >
       Served from {edge.colo} · edge {edge.ms}ms
-    </p>
+    </Link>
   );
 }
 
 const STATIC_FOOTER_LINKS = [
   { href: "/archive", label: "归档" },
+  { href: "/notes", label: "碎碎念" },
   { href: "/about", label: "关于" },
   { href: "/privacy", label: "隐私政策" },
 ];
@@ -95,6 +98,7 @@ export function Footer() {
             </Link>
           ))}
         </nav>
+        <NewsletterBox variant="footer" />
         <p className="text-center text-[12px] text-muted-foreground">{displayText}</p>
         <EdgeBadge />
       </AnimateIn>

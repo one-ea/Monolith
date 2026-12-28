@@ -39,10 +39,39 @@ import {
 import { writeAnalyticsPoint, isWebsiteAllowed } from "./analytics/ae-tracker";
 import { queryAEAnalytics } from "./analytics/ae-query";
 import { attachAnalyticsInsights } from "./analytics/insights";
+import { parseCreateNoteInput, parseUpdateNoteInput } from "./note-input";
+import { syncDueFriendFeeds, syncSingleFriendFeed } from "./friend-feeds";
 import {
-  countContentChars, diffMarkdown, netContentDelta,
-  normalizeRssOrigin, renderLlmsTxt, renderLlmsFullTxt, renderRssFeed,
-  RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, type RssFeed,
+  AUDIT_DIGEST_EMAIL_KEY,
+  AUDIT_DIGEST_ENABLED_KEY,
+  AUDIT_IGNORE_DOMAINS_KEY,
+  runContentAudit,
+  sendAuditWeeklyDigest,
+} from "./content-audit";
+import {
+  buildConfirmSubscriptionEmail,
+  dispatchPostNewsletter,
+  generateNewsletterToken,
+  getNewsletterSecret,
+  hashNewsletterToken,
+  NEWSLETTER_ENABLED_KEY,
+  NEWSLETTER_GENERIC_SUBSCRIBE_MESSAGE,
+  NEWSLETTER_TURNSTILE_KEY,
+  normalizeSubscriberEmail,
+  parseUnsubscribeTokenId,
+  sendResendSingleEmail,
+  verifyUnsubscribeToken,
+} from "./newsletter";
+import {
+  receiveWebmention,
+  sendWebmentionsForPost,
+  WEBMENTION_ENABLED_KEY,
+  WEBMENTION_OUTBOUND_ENABLED_KEY,
+} from "./webmentions";
+import {
+  buildPublicLinkGraph, countContentChars, diffMarkdown, extractWikilinks, netContentDelta,
+  normalizeRssOrigin, parseIgnoredAuditDomains, renderLlmsTxt, renderLlmsFullTxt, renderNotesRssFeed, renderRssFeed,
+  RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, validateCustomThemeJson, type RssFeed,
 } from "@monolith/seo-core";
 
 /* ── 类型定义 ──────────────────────────────── */
@@ -374,11 +403,22 @@ function normalizeSiteTimezone(value: unknown): string {
   }
 }
 
+/** 全局强调色：0–359 的整数色相；空串 = 各主题默认主色 */
+function normalizeThemeAccent(value: unknown): string {
+  const text = typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
+  if (!/^\d{1,3}$/.test(text)) return "";
+  const hue = Number(text);
+  return hue <= 360 ? String(hue % 360) : "";
+}
+
 function normalizeSettings(settings: unknown): Record<string, string> | undefined {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return undefined;
   const normalized = { ...(settings as Record<string, string>) };
   if (Object.prototype.hasOwnProperty.call(normalized, "site_timezone")) {
     normalized.site_timezone = normalizeSiteTimezone(normalized.site_timezone);
+  }
+  if (Object.prototype.hasOwnProperty.call(normalized, "site_theme_accent")) {
+    normalized.site_theme_accent = normalizeThemeAccent(normalized.site_theme_accent);
   }
   if (Object.prototype.hasOwnProperty.call(normalized, "indexnow_key")) {
     normalized.indexnow_key = typeof normalized.indexnow_key === "string" ? normalized.indexnow_key.trim().slice(0, 128) : "";
@@ -661,6 +701,75 @@ app.get("/api/posts", async (c) => {
   c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
   const result = await db.getPublishedPosts();
   return c.json(result);
+});
+
+// 公开：双向链接知识图谱（优先读取 post_links 索引表，零正文 IO；仅含已公开、已列出、未命中访问锁的文章）
+app.get("/api/graph", async (c) => {
+  const db = c.get("db");
+  c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=60");
+  const [links, summaries] = await Promise.all([
+    db.getAllPostLinks(),
+    db.getPublishedPosts(),
+  ]);
+
+  if (links.length === 0 && summaries.length > 0) {
+    const withContent = await db.getRecentPublishedPosts(300, { includeContent: true });
+    const metaMap = new Map(summaries.map((item) => [item.slug, item]));
+    return c.json(
+      buildPublicLinkGraph(
+        withContent.map((post) => {
+          const meta = metaMap.get(post.slug);
+          return {
+            slug: post.slug,
+            title: post.title,
+            excerpt: post.excerpt || meta?.excerpt || "",
+            category: meta?.category || "",
+            tags: meta?.tags || [],
+            content: post.content,
+            createdAt: post.createdAt,
+          };
+        }),
+      ),
+    );
+  }
+
+  const nodeBySlug = new Map(
+    summaries.map((item) => [
+      item.slug,
+      {
+        slug: item.slug,
+        title: item.title,
+        excerpt: (item.excerpt || "").trim(),
+        category: (item.category || "").trim(),
+        tags: Array.isArray(item.tags) ? item.tags : [],
+        createdAt: item.createdAt,
+        inDegree: 0,
+        outDegree: 0,
+      },
+    ]),
+  );
+  const slugById = new Map(summaries.map((item) => [item.id, item.slug]));
+  const edgeKeys = new Set<string>();
+  const edges: { source: string; target: string }[] = [];
+
+  for (const link of links) {
+    const sourceSlug = slugById.get(link.sourcePostId);
+    if (!sourceSlug || sourceSlug === link.targetSlug) continue;
+    const sourceNode = nodeBySlug.get(sourceSlug);
+    const targetNode = nodeBySlug.get(link.targetSlug);
+    if (!sourceNode || !targetNode) continue;
+    const edgeKey = `${sourceSlug}\0${link.targetSlug}`;
+    if (edgeKeys.has(edgeKey)) continue;
+    edgeKeys.add(edgeKey);
+    edges.push({ source: sourceSlug, target: link.targetSlug });
+    sourceNode.outDegree += 1;
+    targetNode.inDegree += 1;
+  }
+
+  return c.json({
+    nodes: Array.from(nodeBySlug.values()),
+    edges,
+  });
 });
 
 // 搜索文章
@@ -1240,6 +1349,25 @@ app.get("/api/guestbook", async (c) => {
   });
 });
 
+// 获取公开碎碎念列表（/notes · /now）
+app.get("/api/notes", async (c) => {
+  const beforeId = Number.parseInt(c.req.query("before") || "", 10);
+  const rawLimit = Number.parseInt(c.req.query("limit") || "20", 10);
+  const pageSize = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 20;
+  const rows = await c.get("db").getPublishedNotes(
+    pageSize + 1,
+    Number.isInteger(beforeId) && beforeId > 0 ? beforeId : undefined,
+  );
+  const hasMore = rows.length > pageSize;
+  const items = rows.slice(0, pageSize);
+  c.header("Cache-Control", "public, max-age=15, s-maxage=60, stale-while-revalidate=30");
+  return c.json({
+    items,
+    hasMore,
+    nextBeforeId: hasMore ? items.at(-1)?.id ?? null : null,
+  });
+});
+
 // 提交留言板留言（公开接口，需审核后才显示）
 app.post("/api/guestbook", async (c) => {
   const ip = getClientIp(c);
@@ -1447,8 +1575,18 @@ app.get("/api/settings/public", async (c) => {
       : all.date_precision === "datetime" ? "datetime" : "date",
     turnstile_enabled: all.turnstile_enabled === "true" ? "true" : "false",
     turnstile_sitekey: all.turnstile_sitekey || "",
+    newsletter_enabled: all.newsletter_enabled === "true" ? "true" : "false",
+    newsletter_turnstile_enabled: all.newsletter_turnstile_enabled === "true" ? "true" : "false",
+    webmention_enabled: all.webmention_enabled === "true" ? "true" : "false",
     site_theme_mode: all.site_theme_mode === "light" || all.site_theme_mode === "dark" ? all.site_theme_mode : "system",
     site_theme_design: all.site_theme_design === "apple" || all.site_theme_design === "pixel" ? all.site_theme_design : "classic",
+    site_theme_accent: normalizeThemeAccent(all.site_theme_accent),
+    custom_theme_json: (() => {
+      const raw = all.custom_theme_json || "";
+      if (!raw.trim()) return "";
+      const checked = validateCustomThemeJson(raw);
+      return checked.ok ? JSON.stringify(checked.theme) : "";
+    })(),
     custom_snippets: all.custom_snippets || "",
   });
 });
@@ -1470,6 +1608,32 @@ app.get("/api/friends", async (c) => {
     avatarUrl: link.avatarUrl || "",
     sortOrder: link.sortOrder ?? index,
   })));
+});
+
+// 公开：友链「朋友圈」RSS 聚合流（每站最多近期 3 条防刷屏，仅纯文本与 http/https 外链）
+app.get("/api/friends/feed", async (c) => {
+  const rows = await c.get("db").getFriendFeedItems(120);
+  const perFriendCount = new Map<number, number>();
+  const items = [];
+  for (const row of rows) {
+    const count = perFriendCount.get(row.friendId) ?? 0;
+    if (count >= 3) continue;
+    perFriendCount.set(row.friendId, count + 1);
+    items.push({
+      id: row.id,
+      friendId: row.friendId,
+      friendName: row.friendName,
+      friendUrl: row.friendUrl,
+      friendAvatarUrl: row.friendAvatarUrl,
+      title: row.title,
+      url: row.url,
+      summary: row.summary,
+      publishedAt: row.publishedAt,
+    });
+    if (items.length >= 60) break;
+  }
+  c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=60");
+  return c.json({ items });
 });
 
 app.post("/api/friends/apply", async (c) => {
@@ -1582,6 +1746,41 @@ app.get("/rss.xml", async (c) => {
   });
 });
 
+// 独立碎碎念 RSS 2.0 源（/notes/rss.xml，仅输出已发布公开动态）
+app.get("/notes/rss.xml", async (c) => {
+  const db = c.get("db");
+  const settings = await db.getSettings();
+  if (settings.rss_enabled === "false") return c.text("RSS 未开启", 404);
+
+  const items = await db.getPublishedNotes(30);
+  const configuredOrigin = normalizeRssOrigin(settings.site_origin) ?? normalizeRssOrigin(c.env.SITE_ORIGIN);
+  const siteOrigin = configuredOrigin ?? new URL(c.req.url).origin;
+  const buildDate = new Date().toUTCString();
+
+  const xml = renderNotesRssFeed({
+    siteTitle: settings.site_title || "Monolith",
+    siteDescription: settings.site_description || "",
+    siteOrigin,
+    buildDate,
+    items: items.map((note) => {
+      const pubDate = parseUtcDate(note.createdAt);
+      return {
+        id: note.id,
+        content: note.content,
+        linkUrl: note.linkUrl,
+        linkTitle: note.linkTitle,
+        mediaUrls: note.mediaUrls,
+        tags: note.tags,
+        pubDate: Number.isNaN(pubDate.getTime()) ? buildDate : pubDate.toUTCString(),
+      };
+    }),
+  });
+
+  return new Response(xml, {
+    headers: { "Content-Type": RSS_CONTENT_TYPE, "Cache-Control": RSS_CACHE_CONTROL },
+  });
+});
+
 // sitemap.xml — 动态站点地图
 app.get("/sitemap.xml", async (c) => {
   const db = c.get("db");
@@ -1628,7 +1827,9 @@ app.get("/sitemap.xml", async (c) => {
   }
 
   // 内置公开导航页
-  for (const builtInPath of ["/about", "/friends", "/guestbook"]) {
+  const builtInPaths = ["/about", "/friends", "/guestbook", "/notes", "/now", "/circle", "/colophon"];
+  if (settings.newsletter_enabled === "true") builtInPaths.push("/newsletter");
+  for (const builtInPath of builtInPaths) {
     const builtInLoc = `${siteUrl}${builtInPath}`;
     if (seenLocs.has(builtInLoc)) continue;
     seenLocs.add(builtInLoc);
@@ -1827,6 +2028,8 @@ const loginAttempts = new Map<string, AttemptRecord>();
 const friendLinkAttempts = new Map<string, AttemptRecord>();
 const guestbookAttempts = new Map<string, AttemptRecord>();
 const commentAttempts = new Map<string, AttemptRecord>();
+const newsletterAttempts = new Map<string, AttemptRecord>();
+const webmentionAttempts = new Map<string, AttemptRecord>();
 const RATE_LIMIT_MAX_KEYS = 1000;
 
 function clampIntSetting(value: string | undefined, min: number, max: number, fallback: number): number {
@@ -1841,6 +2044,8 @@ let rateLimitSettingsCache: {
   friendLink: RateLimitRule;
   guestbook: RateLimitRule;
   comment: RateLimitRule;
+  newsletter: RateLimitRule;
+  webmention: RateLimitRule;
   fetchedAt: number;
 } | null = null;
 const RATE_LIMIT_SETTINGS_TTL = 15_000;
@@ -1868,6 +2073,14 @@ async function getRateLimitSettings(db: IDatabase) {
     comment: {
       limit: clampIntSetting(settings.comment_rate_limit, 1, 100, 3),
       windowMs: clampIntSetting(settings.comment_rate_window_minutes, 1, 1440, 5) * 60_000,
+    },
+    newsletter: {
+      limit: clampIntSetting(settings.newsletter_rate_limit, 1, 100, 5),
+      windowMs: clampIntSetting(settings.newsletter_rate_window_hours, 1, 720, 1) * 3_600_000,
+    },
+    webmention: {
+      limit: clampIntSetting(settings.webmention_rate_limit, 1, 100, 10),
+      windowMs: clampIntSetting(settings.webmention_rate_window_hours, 1, 720, 1) * 3_600_000,
     },
     fetchedAt: now,
   };
@@ -2265,6 +2478,722 @@ app.delete("/api/admin/guestbook/:id", async (c) => {
   return c.json({ success: true });
 });
 
+// 碎碎念管理（复用管理员鉴权 + MCP_API_TOKEN 快捷发文）
+app.get("/api/admin/notes", async (c) => {
+  const beforeId = Number.parseInt(c.req.query("before") || "", 10);
+  const rawLimit = Number.parseInt(c.req.query("limit") || "50", 10);
+  const pageSize = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+  const rows = await c.get("db").getAllNotes(
+    pageSize + 1,
+    Number.isInteger(beforeId) && beforeId > 0 ? beforeId : undefined,
+  );
+  const hasMore = rows.length > pageSize;
+  const items = rows.slice(0, pageSize);
+  return c.json({
+    items,
+    hasMore,
+    nextBeforeId: hasMore ? items.at(-1)?.id ?? null : null,
+  });
+});
+
+app.post("/api/admin/notes", async (c) => {
+  const parsed = await readJson<Record<string, unknown>>(c);
+  if (!parsed.ok) return parsed.response;
+  const validated = parseCreateNoteInput(parsed.body);
+  if (!validated.ok) return c.json({ error: validated.error }, 400);
+  const created = await c.get("db").createNote(validated.data);
+  return c.json(created, 201);
+});
+
+app.put("/api/admin/notes/:id", async (c) => {
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const parsed = await readJson<Record<string, unknown>>(c);
+  if (!parsed.ok) return parsed.response;
+  const validated = parseUpdateNoteInput(parsed.body);
+  if (!validated.ok) return c.json({ error: validated.error }, 400);
+  const updated = await c.get("db").updateNote(id, validated.data);
+  if (!updated) return c.json({ error: "碎碎念不存在" }, 404);
+  return c.json(updated);
+});
+
+app.delete("/api/admin/notes/:id", async (c) => {
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const ok = await c.get("db").deleteNote(id);
+  if (!ok) return c.json({ error: "碎碎念不存在" }, 404);
+  return c.json({ success: true });
+});
+
+// 石碑风化报告（P3.1）：死链、旧文与双链巡检（仅管理员）
+app.get("/api/admin/audit", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const rawRunId = c.req.query("runId");
+  let runId: number | undefined;
+  if (rawRunId !== undefined && rawRunId.trim() !== "") {
+    const parsedId = Number.parseInt(rawRunId, 10);
+    if (!Number.isInteger(parsedId) || parsedId <= 0) {
+      return c.json({ error: "无效 runId" }, 400);
+    }
+    runId = parsedId;
+  }
+
+  const [runs, current, rawIgnoreDomains, allSettings] = await Promise.all([
+    db.listAuditRuns(10),
+    db.getAuditRunWithIssues(runId),
+    db.getSetting(AUDIT_IGNORE_DOMAINS_KEY),
+    db.getSettings(),
+  ]);
+  const resendFrom = allSettings.resend_from?.trim() || c.env.RESEND_FROM?.trim() || "";
+  const rawHooks = allSettings.webhook_urls?.trim() || c.env.WEBHOOK_URLS || "";
+  return c.json({
+    runs,
+    current,
+    ignoreDomains: parseIgnoredAuditDomains(rawIgnoreDomains),
+    digestConfig: {
+      enabled: allSettings[AUDIT_DIGEST_ENABLED_KEY] === "true",
+      email: allSettings[AUDIT_DIGEST_EMAIL_KEY] || "",
+      resendConfigured: Boolean(c.env.RESEND_API_KEY?.trim() && resendFrom),
+      webhookConfigured: rawHooks.split(/[\n,]/).some((item) => isSafeOutboundHttpsUrl(item.trim())),
+    },
+  });
+});
+
+app.put("/api/admin/audit/digest", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ enabled?: unknown; email?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const patch: Record<string, string> = {};
+  if (typeof parsed.body.enabled === "boolean") {
+    patch[AUDIT_DIGEST_ENABLED_KEY] = parsed.body.enabled ? "true" : "false";
+  }
+  if (parsed.body.email !== undefined) {
+    const rawEmail = typeof parsed.body.email === "string" ? parsed.body.email.trim() : "";
+    if (!rawEmail) {
+      patch[AUDIT_DIGEST_EMAIL_KEY] = "";
+    } else {
+      const normalized = normalizeSubscriberEmail(rawEmail);
+      if (!normalized) return c.json({ error: "请输入有效的周报接收邮箱" }, 400);
+      patch[AUDIT_DIGEST_EMAIL_KEY] = normalized;
+    }
+  }
+  if (Object.keys(patch).length === 0) {
+    return c.json({ error: "没有可更新的配置项" }, 400);
+  }
+  const db = c.get("db");
+  await db.saveSettings(patch);
+  const allSettings = await db.getSettings();
+  const resendFrom = allSettings.resend_from?.trim() || c.env.RESEND_FROM?.trim() || "";
+  const rawHooks = allSettings.webhook_urls?.trim() || c.env.WEBHOOK_URLS || "";
+  return c.json({
+    digestConfig: {
+      enabled: allSettings[AUDIT_DIGEST_ENABLED_KEY] === "true",
+      email: allSettings[AUDIT_DIGEST_EMAIL_KEY] || "",
+      resendConfigured: Boolean(c.env.RESEND_API_KEY?.trim() && resendFrom),
+      webhookConfigured: rawHooks.split(/[\n,]/).some((item) => isSafeOutboundHttpsUrl(item.trim())),
+    },
+  });
+});
+
+app.post("/api/admin/audit/digest/test", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const [latest, settings] = await Promise.all([
+    db.getAuditRunWithIssues(),
+    db.getSettings(),
+  ]);
+  if (!latest) return c.json({ error: "还没有巡检记录，请先执行一次巡检" }, 400);
+  const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+  const delivery = await sendAuditWeeklyDigest(latest, {
+    settings,
+    env: c.env,
+    siteOrigin,
+    force: true,
+  });
+  return c.json(delivery);
+});
+
+app.post("/api/admin/graph/rebuild", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const allPosts = await db.getAllPosts();
+  let totalEdges = 0;
+  for (const post of allPosts) {
+    const targets = extractWikilinks(post.content || "").map((ref) => ref.slug);
+    await db.syncPostLinks(post.id, targets);
+    totalEdges += targets.length;
+  }
+  return c.json({ indexedPosts: allPosts.length, totalEdges });
+});
+
+app.post("/api/admin/audit/run", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  let staleDays: number | undefined;
+  const contentType = c.req.header("Content-Type") || "";
+  if (contentType.includes("application/json")) {
+    const parsed = await readJson<{ staleDays?: unknown }>(c);
+    if (parsed.ok && parsed.body.staleDays !== undefined) {
+      const candidate = Number(parsed.body.staleDays);
+      if (Number.isFinite(candidate) && candidate >= 1 && candidate <= 3650) {
+        staleDays = Math.floor(candidate);
+      }
+    }
+  }
+
+  const result = await runContentAudit(db, { trigger: "manual", staleDays });
+  const [runs, rawIgnoreDomains] = await Promise.all([
+    db.listAuditRuns(10),
+    db.getSetting(AUDIT_IGNORE_DOMAINS_KEY),
+  ]);
+  return c.json({
+    run: result.run,
+    issues: result.issues,
+    runs,
+    ignoreDomains: parseIgnoredAuditDomains(rawIgnoreDomains),
+  });
+});
+
+app.post("/api/admin/audit/issues/:id/ignore", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const parsed = await readJson<{ ignored?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const ignored = parsed.body.ignored === undefined ? true : Boolean(parsed.body.ignored);
+  const updated = await c.get("db").setAuditIssueIgnored(id, ignored);
+  if (!updated) return c.json({ error: "巡检问题不存在" }, 404);
+  return c.json({ issue: updated });
+});
+
+app.put("/api/admin/audit/ignore-domains", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ domains?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const raw = Array.isArray(parsed.body.domains)
+    ? parsed.body.domains.filter((item): item is string => typeof item === "string").join("\n")
+    : typeof parsed.body.domains === "string"
+      ? parsed.body.domains
+      : "";
+  const normalized = parseIgnoredAuditDomains(raw);
+  await c.get("db").saveSettings({ [AUDIT_IGNORE_DOMAINS_KEY]: normalized.join("\n") });
+  return c.json({ ignoreDomains: normalized });
+});
+
+/* ── 邮件订阅公开与管理 API（P2.4 · 双确认 Resend Newsletter）── */
+
+app.post("/api/newsletter/subscribe", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const settings = await getRequestSettings(c);
+  if (settings[NEWSLETTER_ENABLED_KEY] !== "true") {
+    return c.json({ error: "站点暂未开启邮件订阅" }, 403);
+  }
+
+  const parsed = await readJson<{ email?: unknown; turnstile_token?: unknown; website?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+
+  // 蜜罐命中静默返回，防止探测
+  if (typeof parsed.body.website === "string" && parsed.body.website.trim().length > 0) {
+    return c.json({ success: true, message: NEWSLETTER_GENERIC_SUBSCRIBE_MESSAGE });
+  }
+
+  const ip = getClientIp(c);
+  const rateLimits = await getRateLimitSettings(db);
+  if (isRateLimited(newsletterAttempts, ip, Date.now(), rateLimits.newsletter)) {
+    return c.json({ error: "请求过于频繁，请稍后再试" }, 429);
+  }
+
+  if (settings[NEWSLETTER_TURNSTILE_KEY] === "true" && settings.turnstile_sitekey?.trim()) {
+    if (!c.env.TURNSTILE_SECRET) {
+      return c.json({ error: "已开启订阅人机验证，但服务端未配置 TURNSTILE_SECRET" }, 503);
+    }
+    const token = typeof parsed.body.turnstile_token === "string" ? parsed.body.turnstile_token.trim() : "";
+    if (!token) {
+      return c.json({ error: "请先完成人机验证", code: "turnstile_required" }, 400);
+    }
+    const verified = await verifyTurnstileToken(token, c.env.TURNSTILE_SECRET, ip);
+    if (!verified) {
+      return c.json({ error: "人机验证未通过，请重试", code: "turnstile_invalid" }, 403);
+    }
+  }
+
+  const email = normalizeSubscriberEmail(parsed.body.email);
+  if (!email) {
+    return c.json({ error: "请输入有效的邮箱地址" }, 400);
+  }
+
+  // 防枚举：已确认订阅的邮箱返回完全相同的提示，不改状态也不重发邮件
+  const existing = await db.getSubscriberByEmail(email);
+  if (existing?.status === "active") {
+    return c.json({ success: true, message: NEWSLETTER_GENERIC_SUBSCRIBE_MESSAGE });
+  }
+
+  const rawToken = generateNewsletterToken();
+  const tokenHash = await hashNewsletterToken(rawToken);
+  await db.upsertPendingSubscriber(email, tokenHash);
+
+  const apiKey = c.env.RESEND_API_KEY?.trim() || "";
+  const resendFrom = settings.resend_from?.trim() || c.env.RESEND_FROM?.trim() || "";
+  if (apiKey && resendFrom) {
+    const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+    const confirmUrl = `${siteOrigin}/newsletter?action=confirm&token=${encodeURIComponent(rawToken)}`;
+    const confirmMail = buildConfirmSubscriptionEmail({
+      siteTitle: settings.site_title || "Monolith",
+      confirmUrl,
+    });
+    const sendPromise = sendResendSingleEmail({
+      apiKey,
+      from: resendFrom,
+      to: email,
+      subject: confirmMail.subject,
+      html: confirmMail.html,
+    }).catch((err) => {
+      console.error("Newsletter confirm email failed", err);
+    });
+    let waitUntil: ((p: Promise<unknown>) => void) | undefined;
+    try {
+      waitUntil = c.executionCtx?.waitUntil?.bind(c.executionCtx);
+    } catch {
+      /* app.request() 测试环境可能无 ExecutionContext */
+    }
+    if (waitUntil) waitUntil(sendPromise);
+    else await sendPromise;
+  }
+
+  return c.json({ success: true, message: NEWSLETTER_GENERIC_SUBSCRIBE_MESSAGE });
+});
+
+app.post("/api/newsletter/confirm", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ token?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const rawToken = typeof parsed.body.token === "string" ? parsed.body.token.trim() : "";
+  if (!rawToken || rawToken.length > 256) {
+    return c.json({ error: "确认链接无效或已失效" }, 400);
+  }
+
+  const db = c.get("db");
+  const tokenHash = await hashNewsletterToken(rawToken);
+  const subscriber = await db.getSubscriberByTokenHash(tokenHash);
+  if (!subscriber || subscriber.status !== "pending") {
+    return c.json({ error: "确认链接无效或已失效" }, 400);
+  }
+
+  await db.confirmSubscriber(subscriber.id, new Date().toISOString());
+  return c.json({ success: true, status: "active" });
+});
+
+app.post("/api/newsletter/unsubscribe", async (c) => {
+  setPrivateNoStore(c);
+  let token = (c.req.query("token") || "").trim();
+  if (!token) {
+    const contentType = c.req.header("Content-Type") || "";
+    if (contentType.includes("application/json")) {
+      const parsed = await readJson<{ token?: unknown }>(c);
+      if (parsed.ok && typeof parsed.body.token === "string") {
+        token = parsed.body.token.trim();
+      }
+    } else if (contentType.includes("application/x-www-form-urlencoded")) {
+      const formText = await c.req.text().catch(() => "");
+      token = (new URLSearchParams(formText).get("token") || "").trim();
+    }
+  }
+  if (!token || token.length > 256) {
+    return c.json({ error: "退订链接无效" }, 400);
+  }
+
+  const secret = getNewsletterSecret(c.env);
+  if (!secret) {
+    return c.json({ error: "服务端未配置签名密钥" }, 503);
+  }
+
+  const subscriberId = parseUnsubscribeTokenId(token);
+  if (!subscriberId) {
+    return c.json({ error: "退订链接无效" }, 400);
+  }
+
+  const db = c.get("db");
+  const subscriber = await db.getSubscriberById(subscriberId);
+  if (!subscriber) {
+    return c.json({ error: "退订链接无效" }, 400);
+  }
+
+  const valid = await verifyUnsubscribeToken(secret, token, subscriber);
+  if (!valid) {
+    return c.json({ error: "退订链接无效" }, 400);
+  }
+
+  await db.unsubscribeSubscriber(subscriber.id, new Date().toISOString());
+  return c.json({ success: true, status: "unsubscribed" });
+});
+
+app.get("/api/admin/newsletter", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const rawStatus = (c.req.query("status") || "all").trim();
+  const statusFilter = rawStatus === "active" || rawStatus === "pending" || rawStatus === "unsubscribed"
+    ? rawStatus
+    : undefined;
+  const query = (c.req.query("q") || "").trim().toLowerCase();
+
+  const [allSubscribers, filteredSubscribers, dispatches, allPosts, locks, settings] = await Promise.all([
+    db.listSubscribers({ limit: 500 }),
+    db.listSubscribers({ status: statusFilter, query: query || undefined, limit: 200 }),
+    db.listNewsletterDispatches(50),
+    db.getAllPosts(),
+    db.listContentLocks(),
+    db.getSettings(),
+  ]);
+
+  let active = 0;
+  let pending = 0;
+  let unsubscribed = 0;
+  for (const sub of allSubscribers) {
+    if (sub.status === "active") active += 1;
+    else if (sub.status === "pending") pending += 1;
+    else unsubscribed += 1;
+  }
+
+  const lockedPosts = new Set<string>();
+  const lockedTags = new Set<string>();
+  const lockedCategories = new Set<string>();
+  const lockedSeries = new Set<string>();
+  for (const lock of locks) {
+    if (lock.kind === "post") lockedPosts.add(lock.name);
+    else if (lock.kind === "tag") lockedTags.add(lock.name);
+    else if (lock.kind === "category") lockedCategories.add(lock.name);
+    else if (lock.kind === "series") lockedSeries.add(lock.name);
+  }
+
+  const dispatchByPostId = new Map(dispatches.map((item) => [item.postId, item]));
+  const now = Date.now();
+  const eligiblePosts = allPosts
+    .filter((post) => {
+      if (!post.published || !post.listed) return false;
+      if (post.publishAt) {
+        const publishMs = Date.parse(post.publishAt);
+        if (Number.isFinite(publishMs) && publishMs > now) return false;
+      }
+      if (lockedPosts.has(post.slug)) return false;
+      if (post.category && lockedCategories.has(post.category)) return false;
+      if (post.seriesSlug && lockedSeries.has(post.seriesSlug)) return false;
+      if (post.tags.some((tag) => lockedTags.has(tag))) return false;
+      return true;
+    })
+    .map((post) => {
+      const dispatched = dispatchByPostId.get(post.id);
+      return {
+        id: post.id,
+        slug: post.slug,
+        title: post.title,
+        excerpt: post.excerpt || "",
+        createdAt: post.createdAt,
+        dispatchedAt: dispatched?.sentAt ?? null,
+        sentCount: dispatched?.sentCount ?? 0,
+      };
+    });
+
+  const resendFrom = settings.resend_from?.trim() || c.env.RESEND_FROM?.trim() || "";
+  return c.json({
+    stats: {
+      active,
+      pending,
+      unsubscribed,
+      total: allSubscribers.length,
+      dispatchCount: dispatches.length,
+    },
+    subscribers: filteredSubscribers.map((sub) => ({
+      id: sub.id,
+      email: sub.email,
+      status: sub.status,
+      confirmedAt: sub.confirmedAt,
+      unsubscribedAt: sub.unsubscribedAt,
+      createdAt: sub.createdAt,
+    })),
+    dispatches,
+    eligiblePosts,
+    config: {
+      newsletterEnabled: settings[NEWSLETTER_ENABLED_KEY] === "true",
+      turnstileEnabled: settings[NEWSLETTER_TURNSTILE_KEY] === "true",
+      turnstileSitekeyConfigured: Boolean(settings.turnstile_sitekey?.trim()),
+      resendConfigured: Boolean(c.env.RESEND_API_KEY?.trim() && resendFrom),
+      resendFrom,
+    },
+  });
+});
+
+app.put("/api/admin/newsletter/settings", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ newsletter_enabled?: unknown; newsletter_turnstile_enabled?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const patch: Record<string, string> = {};
+  if (typeof parsed.body.newsletter_enabled === "boolean") {
+    patch[NEWSLETTER_ENABLED_KEY] = parsed.body.newsletter_enabled ? "true" : "false";
+  }
+  if (typeof parsed.body.newsletter_turnstile_enabled === "boolean") {
+    patch[NEWSLETTER_TURNSTILE_KEY] = parsed.body.newsletter_turnstile_enabled ? "true" : "false";
+  }
+  if (Object.keys(patch).length === 0) {
+    return c.json({ error: "没有可更新的配置项" }, 400);
+  }
+  await c.get("db").saveSettings(patch);
+  return c.json({ success: true, ...patch });
+});
+
+app.delete("/api/admin/subscribers/:id", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const ok = await c.get("db").deleteSubscriber(id);
+  if (!ok) return c.json({ error: "订阅记录不存在" }, 404);
+  return c.json({ success: true });
+});
+
+app.post("/api/admin/newsletter/send", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ slug?: unknown; force?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const slug = typeof parsed.body.slug === "string" ? parsed.body.slug.trim() : "";
+  const force = parsed.body.force === true;
+  const db = c.get("db");
+  const settings = await getRequestSettings(c);
+  const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+  const result = await dispatchPostNewsletter(db, c.env, settings, slug, {
+    force,
+    siteOrigin,
+  });
+  if (!result.ok) {
+    return c.json(
+      { error: result.error, ...(result.dispatch ? { dispatch: result.dispatch } : {}) },
+      result.status,
+    );
+  }
+  return c.json(result);
+});
+
+/* ── IndieWeb Webmention 公开与管理 API（P2.5）── */
+
+function scheduleBestEffort(c: AppContext, task: Promise<unknown>): void {
+  const safeTask = task.catch((err) => {
+    console.error("Background task failed:", err);
+  });
+  let waitUntil: ((p: Promise<unknown>) => void) | undefined;
+  try {
+    waitUntil = c.executionCtx?.waitUntil?.bind(c.executionCtx);
+  } catch {
+    /* app.request() 测试环境可能无 ExecutionContext */
+  }
+  if (waitUntil) waitUntil(safeTask);
+}
+
+app.post("/api/webmentions", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const settings = await getRequestSettings(c);
+  if (settings[WEBMENTION_ENABLED_KEY] !== "true") {
+    return c.json({ error: "站点暂未开启 Webmention 接收" }, 403);
+  }
+
+  const ip = getClientIp(c);
+  const rateLimits = await getRateLimitSettings(db);
+  if (isRateLimited(webmentionAttempts, ip, Date.now(), rateLimits.webmention)) {
+    return c.json({ error: "请求过于频繁，请稍后再试" }, 429);
+  }
+
+  let source = "";
+  let target = "";
+  const contentType = c.req.header("Content-Type") || "";
+  if (contentType.includes("application/json")) {
+    const parsed = await readJson<{ source?: unknown; target?: unknown }>(c);
+    if (!parsed.ok) return parsed.response;
+    source = typeof parsed.body.source === "string" ? parsed.body.source : "";
+    target = typeof parsed.body.target === "string" ? parsed.body.target : "";
+  } else {
+    const rawBody = await c.req.text().catch(() => "");
+    if (rawBody.length > 4096) return c.json({ error: "请求体过大" }, 400);
+    const params = new URLSearchParams(rawBody);
+    source = params.get("source") || "";
+    target = params.get("target") || "";
+  }
+
+  const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+  const result = await receiveWebmention(db, { source, target, siteOrigin });
+  if (!result.ok) {
+    return c.json({ error: result.error }, result.status);
+  }
+  return c.json(
+    {
+      accepted: true,
+      id: result.webmention.id,
+      status: result.webmention.status,
+    },
+    202,
+  );
+});
+
+app.get("/api/posts/:slug/webmentions", async (c) => {
+  const slug = c.req.param("slug");
+  const db = c.get("db");
+  const access = await resolvePostAccess(c, slug);
+  if (access.status === "not_found") return c.json({ error: "文章未找到" }, 404);
+  if (access.status === "locked") return lockedPostResponse(c, access.access, access.locks);
+  if (access.unlockRequired) setPrivateNoStore(c);
+
+  const settings = await getRequestSettings(c);
+  if (settings[WEBMENTION_ENABLED_KEY] !== "true") {
+    return c.json([]);
+  }
+
+  const items = await db.getApprovedWebmentions(slug);
+  return c.json(
+    items.map((item) => ({
+      id: item.id,
+      sourceUrl: item.sourceUrl,
+      sourceTitle: item.sourceTitle,
+      authorName: item.authorName,
+      excerpt: item.excerpt,
+      createdAt: item.createdAt,
+    })),
+  );
+});
+
+app.get("/api/admin/webmentions", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const rawStatus = (c.req.query("status") || "all").trim();
+  const statusFilter = rawStatus === "pending" || rawStatus === "approved" || rawStatus === "rejected"
+    ? rawStatus
+    : undefined;
+
+  const [allItems, filteredItems, outbox, allPosts, locks, settings] = await Promise.all([
+    db.listWebmentions({ limit: 300 }),
+    db.listWebmentions({ status: statusFilter, limit: 150 }),
+    db.listWebmentionOutbox(50),
+    db.getAllPosts(),
+    db.listContentLocks(),
+    db.getSettings(),
+  ]);
+
+  let pending = 0;
+  let approved = 0;
+  let rejected = 0;
+  for (const item of allItems) {
+    if (item.status === "approved") approved += 1;
+    else if (item.status === "rejected") rejected += 1;
+    else pending += 1;
+  }
+
+  const lockedPosts = new Set<string>();
+  const lockedTags = new Set<string>();
+  const lockedCategories = new Set<string>();
+  const lockedSeries = new Set<string>();
+  for (const lock of locks) {
+    if (lock.kind === "post") lockedPosts.add(lock.name);
+    else if (lock.kind === "tag") lockedTags.add(lock.name);
+    else if (lock.kind === "category") lockedCategories.add(lock.name);
+    else if (lock.kind === "series") lockedSeries.add(lock.name);
+  }
+
+  const now = Date.now();
+  const eligiblePosts = allPosts
+    .filter((post) => {
+      if (!post.published || !post.listed) return false;
+      if (post.publishAt) {
+        const publishMs = Date.parse(post.publishAt);
+        if (Number.isFinite(publishMs) && publishMs > now) return false;
+      }
+      if (lockedPosts.has(post.slug)) return false;
+      if (post.category && lockedCategories.has(post.category)) return false;
+      if (post.seriesSlug && lockedSeries.has(post.seriesSlug)) return false;
+      if (post.tags.some((tag) => lockedTags.has(tag))) return false;
+      return true;
+    })
+    .map((post) => ({
+      slug: post.slug,
+      title: post.title,
+      createdAt: post.createdAt,
+    }));
+
+  return c.json({
+    stats: {
+      pending,
+      approved,
+      rejected,
+      total: allItems.length,
+      outboxSent: outbox.filter((row) => row.status === "sent").length,
+    },
+    items: filteredItems,
+    outbox,
+    eligiblePosts,
+    config: {
+      webmentionEnabled: settings[WEBMENTION_ENABLED_KEY] === "true",
+      outboundEnabled: settings[WEBMENTION_OUTBOUND_ENABLED_KEY] === "true",
+    },
+  });
+});
+
+app.put("/api/admin/webmentions/settings", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ webmention_enabled?: unknown; webmention_outbound_enabled?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const patch: Record<string, string> = {};
+  if (typeof parsed.body.webmention_enabled === "boolean") {
+    patch[WEBMENTION_ENABLED_KEY] = parsed.body.webmention_enabled ? "true" : "false";
+  }
+  if (typeof parsed.body.webmention_outbound_enabled === "boolean") {
+    patch[WEBMENTION_OUTBOUND_ENABLED_KEY] = parsed.body.webmention_outbound_enabled ? "true" : "false";
+  }
+  if (Object.keys(patch).length === 0) {
+    return c.json({ error: "没有可更新的配置项" }, 400);
+  }
+  await c.get("db").saveSettings(patch);
+  return c.json({ success: true, ...patch });
+});
+
+app.post("/api/admin/webmentions/:id/approve", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const updated = await c.get("db").updateWebmentionStatus(id, "approved");
+  if (!updated) return c.json({ error: "Webmention 记录不存在" }, 404);
+  return c.json({ item: updated });
+});
+
+app.post("/api/admin/webmentions/:id/reject", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const updated = await c.get("db").updateWebmentionStatus(id, "rejected");
+  if (!updated) return c.json({ error: "Webmention 记录不存在" }, 404);
+  return c.json({ item: updated });
+});
+
+app.delete("/api/admin/webmentions/:id", async (c) => {
+  setPrivateNoStore(c);
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: "无效 ID" }, 400);
+  const ok = await c.get("db").deleteWebmention(id);
+  if (!ok) return c.json({ error: "Webmention 记录不存在" }, 404);
+  return c.json({ success: true });
+});
+
+app.post("/api/admin/webmentions/send", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ slug?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const slug = typeof parsed.body.slug === "string" ? parsed.body.slug.trim() : "";
+  const db = c.get("db");
+  const settings = await getRequestSettings(c);
+  const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+  const result = await sendWebmentionsForPost(db, slug, { siteOrigin });
+  if (!result.ok) {
+    return c.json({ error: result.error }, result.status);
+  }
+  return c.json(result);
+});
+
 // 从 markdown 中提取首张图片 URL，作为封面缺省兜底
 function extractFirstImage(markdown: string): string {
   if (!markdown) return "";
@@ -2313,6 +3242,7 @@ app.post("/api/admin/posts", async (c) => {
   }
 
   const newPost = await db.createPost(body);
+  await db.syncPostLinks(newPost.id, extractWikilinks(newPost.content || "").map((ref) => ref.slug)).catch(() => {});
   const newAccess = await db.getPostAccess(newPost.slug);
   const isLocked = (newAccess?.locks.length ?? 0) > 0;
   if (passwordTouched || isLocked) await purgeZoneCacheBestEffort(c);
@@ -2323,6 +3253,11 @@ app.post("/api/admin/posts", async (c) => {
   );
   if (isPostPubliclyVisible(newPost) && !isLocked) {
     await notifyIndexNow(c, [`posts/${newPost.slug}`]);
+    const wmSettings = await getRequestSettings(c);
+    if (wmSettings[WEBMENTION_OUTBOUND_ENABLED_KEY] === "true") {
+      const siteOrigin = pickSiteOrigin(wmSettings, c.env, c.req.url);
+      scheduleBestEffort(c, sendWebmentionsForPost(db, newPost.slug, { siteOrigin }));
+    }
   }
   return c.json(newPost, 201);
 });
@@ -2359,6 +3294,7 @@ app.put("/api/admin/posts/:slug", async (c) => {
 
   const updated = await db.updatePost(slug, body);
   if (!updated) return c.json({ error: "文章未找到" }, 404);
+  await db.syncPostLinks(updated.id, extractWikilinks(updated.content || "").map((ref) => ref.slug)).catch(() => {});
   if (passwordTouched) await purgeZoneCacheBestEffort(c);
   
   if (body.saveVersion) {
@@ -2373,6 +3309,11 @@ app.put("/api/admin/posts/:slug", async (c) => {
   );
   if (isPostPubliclyVisible(updated) && !isLocked) {
     await notifyIndexNow(c, [`posts/${updated.slug}`]);
+    const wmSettings = await getRequestSettings(c);
+    if (wmSettings[WEBMENTION_OUTBOUND_ENABLED_KEY] === "true") {
+      const siteOrigin = pickSiteOrigin(wmSettings, c.env, c.req.url);
+      scheduleBestEffort(c, sendWebmentionsForPost(db, updated.slug, { siteOrigin }));
+    }
   }
   return c.json(updated);
 });
@@ -2398,6 +3339,7 @@ app.post("/api/admin/posts/:slug/versions/:id/restore", async (c) => {
 
   const post = await db.restorePostVersion(slug, versionId);
   if (!post) return c.json({ error: "恢复失败，版本或文章不存在" }, 400);
+  await db.syncPostLinks(post.id, extractWikilinks(post.content || "").map((ref) => ref.slug)).catch(() => {});
   
   return c.json({ success: true, post });
 });
@@ -3029,6 +3971,13 @@ app.post("/api/admin/imgbed/transfer-external", async (c) => {
 });
 
 
+// 探测当前存储是否支持自动上传生成的 OG 封面（仅返回布尔值，不暴露存储服务商）
+app.get("/api/admin/og/status", async (c) => {
+  setPrivateNoStore(c);
+  const storage = c.get("storage");
+  return c.json({ autoUploadSupported: !(storage instanceof ImgbedAdapter) });
+});
+
 // 上传图片
 app.post("/api/admin/upload", async (c) => {
   const formData = await c.req.formData();
@@ -3036,8 +3985,17 @@ app.post("/api/admin/upload", async (c) => {
 
   if (!file) return c.json({ error: "未提供文件" }, 400);
 
-  const ext = file.name.split(".").pop() || "png";
-  const key = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+  const folder = String(formData.get("folder") || "").trim();
+  const rawSlug = String(formData.get("slug") || "").trim();
+  const ext = (file.name.split(".").pop() || "png").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "png";
+  let key: string;
+  if (folder === "og") {
+    const safeSlug = rawSlug.replace(/[^a-zA-Z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 64) || "post";
+    const shortHash = Math.random().toString(36).slice(2, 10);
+    key = `uploads/og/${safeSlug}-${shortHash}.${ext}`;
+  } else {
+    key = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+  }
 
   const storage = c.get("storage");
   const { url: publicUrl } = await storage.put(key, file.stream(), { contentType: file.type });
@@ -3180,6 +4138,15 @@ app.post("/api/admin/friends", async (c) => {
   const url = normalizePublicUrl(body.url);
   if (!name || !url) return c.json({ error: "请填写名称和有效 URL" }, 400);
 
+  let feedUrl = "";
+  if (typeof body.feedUrl === "string" && body.feedUrl.trim()) {
+    const candidate = body.feedUrl.trim();
+    if (!isSafeOutboundHttpsUrl(candidate)) {
+      return c.json({ error: "订阅源仅允许安全的公网 HTTPS 地址" }, 400);
+    }
+    feedUrl = candidate;
+  }
+
   try {
     const link = await c.get("db").createFriendLink({
       name,
@@ -3191,6 +4158,8 @@ app.post("/api/admin/friends", async (c) => {
       status: body.status === "pending" || body.status === "rejected" ? body.status : "approved",
       source: "manual",
       sortOrder: typeof body.sortOrder === "number" ? body.sortOrder : 0,
+      feedUrl,
+      feedEnabled: Boolean(body.feedEnabled) && Boolean(feedUrl),
     });
     return c.json(link, 201);
   } catch {
@@ -3207,6 +4176,18 @@ app.put("/api/admin/friends/:id", async (c) => {
   const url = body.url === undefined ? undefined : normalizePublicUrl(body.url);
   if (body.url !== undefined && !url) return c.json({ error: "URL 无效" }, 400);
 
+  let feedUrl: string | undefined;
+  if (body.feedUrl !== undefined) {
+    const trimmed = typeof body.feedUrl === "string" ? body.feedUrl.trim() : "";
+    if (!trimmed) {
+      feedUrl = "";
+    } else if (!isSafeOutboundHttpsUrl(trimmed)) {
+      return c.json({ error: "订阅源仅允许安全的公网 HTTPS 地址" }, 400);
+    } else {
+      feedUrl = trimmed;
+    }
+  }
+
   const updated = await c.get("db").updateFriendLink(id, {
     ...(body.name !== undefined && { name: normalizeText(body.name, 80) }),
     ...(url !== undefined && { url }),
@@ -3216,9 +4197,26 @@ app.put("/api/admin/friends/:id", async (c) => {
     ...(body.ownerEmail !== undefined && { ownerEmail: normalizeOptionalEmail(body.ownerEmail) }),
     ...(body.status === "pending" || body.status === "approved" || body.status === "rejected" ? { status: body.status } : {}),
     ...(typeof body.sortOrder === "number" && { sortOrder: body.sortOrder }),
+    ...(feedUrl !== undefined && { feedUrl }),
+    ...(typeof body.feedEnabled === "boolean" && { feedEnabled: feedUrl === "" ? false : body.feedEnabled }),
   });
   if (!updated) return c.json({ error: "友链不存在" }, 404);
   return c.json(updated);
+});
+
+app.post("/api/admin/friends/:id/refresh-feed", async (c) => {
+  const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id)) return c.json({ error: "无效 ID" }, 400);
+  const db = c.get("db");
+  const friend = (await db.getAllFriendLinks()).find((item) => item.id === id);
+  if (!friend) return c.json({ error: "友链不存在" }, 404);
+  const result = await syncSingleFriendFeed(db, friend);
+  return c.json(result);
+});
+
+app.post("/api/admin/friends/refresh-feeds", async (c) => {
+  const results = await syncDueFriendFeeds(c.get("db"), 5);
+  return c.json({ results });
 });
 
 app.post("/api/admin/friends/:id/approve", async (c) => {
@@ -3732,6 +4730,38 @@ export default {
   fetch: app.fetch,
   async scheduled(event: any, env: Bindings, ctx: any) {
     const db = await createDatabase(env as unknown as Record<string, unknown>);
+    if (event?.cron === "0 */6 * * *") {
+      const feedSync = syncDueFriendFeeds(db, 5)
+        .then((results) => {
+          console.log(`[Cron] Synced ${results.length} friend feeds.`);
+        })
+        .catch(() => {});
+      if (ctx?.waitUntil) ctx.waitUntil(feedSync);
+      else await feedSync;
+      return;
+    }
+
+    if (event?.cron === "0 4 * * 1") {
+      const auditTask = runContentAudit(db, { trigger: "cron" })
+        .then(async (result) => {
+          console.log(
+            `[Cron] Content audit finished: run=${result.run.id} broken=${result.run.brokenCount} review=${result.run.reviewCount}`,
+          );
+          const settings = await db.getSettings();
+          const siteOrigin = normalizeRssOrigin(settings.site_origin) ?? normalizeRssOrigin(env.SITE_ORIGIN) ?? "https://localhost";
+          const digest = await sendAuditWeeklyDigest(result, { settings, env, siteOrigin });
+          if (digest.emailSent || digest.webhookSent > 0) {
+            console.log(`[Cron] Audit digest sent: email=${digest.emailSent} webhooks=${digest.webhookSent}`);
+          }
+        })
+        .catch((err) => {
+          console.error("[Cron] Content audit failed:", err);
+        });
+      if (ctx?.waitUntil) ctx.waitUntil(auditTask);
+      else await auditTask;
+      return;
+    }
+
     const count = await db.publishScheduledPosts();
     if (count > 0) {
       console.log(`[Cron] Published ${count} scheduled posts.`);

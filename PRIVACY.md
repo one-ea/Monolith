@@ -1,6 +1,6 @@
 # 隐私政策 / Privacy Policy
 
-最后更新 / Last updated: 2026-12-22
+最后更新 / Last updated: 2026-12-28
 
 ---
 
@@ -16,6 +16,7 @@ Monolith 博客在您访问时可能自动收集以下非个人身份信息（�
 | 屏幕尺寸 / 语言 / 设备类型 | 浏览器环境与 `User-Agent` 解析（仅区分 desktop/mobile/bot） | 响应式优化 | 边缘分析引擎 |
 | 匿名访客标识（`monolith_vid`） | 本地生成的 32-bit FNV-1a 哈希 | UV 去重与停留时长统计 | 浏览器 `localStorage`（30 天） |
 | 评论者昵称 | 用户主动填写 | 公开展示 | 边缘数据库 |
+| 订阅者邮箱与确认/退订时间（仅开启邮件订阅时） | 用户主动填写并通过双确认（Double Opt-In） | 新文章摘要推送（经 Resend 投递） | 边缘数据库 |
 
 **我们不收集或公开：**
 - 不持久化访客原始 IP 地址（仅经加盐不可逆哈希用于防刷与表情表态去重）。
@@ -50,6 +51,7 @@ Monolith 博客在您访问时可能自动收集以下非个人身份信息（�
 
 - 所有站点数据存储于 Cloudflare 边缘网络（Workers + D1 / R2）或站点管理员自行配置的自托管数据库/对象存储中。
 - 评论者邮箱仅用于管理员审核通知，不会在评论旁或公开接口中暴露。
+- 邮件订阅采用双确认（Double Opt-In）：确认令牌仅以 SHA-256 哈希存储，每封推送邮件附 RFC 8058 一键退订链接，且经由 Resend API 投递。管理员可在后台按邮箱执行彻底删除（GDPR）。
 - 我们不出售、出租、共享或向数据经纪商传输访客数据。
 
 ## 数据删除请求
@@ -79,6 +81,7 @@ Monolith blog may automatically collect the following non-personally identifiabl
 | Screen size / language / device type | Browser environment & `User-Agent` parsing (desktop/mobile/bot only) | Responsive optimization | Edge analytics |
 | Anonymous visitor ID (`monolith_vid`) | Locally generated 32-bit FNV-1a hash | UV deduplication & dwell time | Browser `localStorage` (30 days) |
 | Commenter nickname | User-provided | Public display | Edge database |
+| Subscriber email & opt-in/opt-out timestamps (when newsletter is enabled) | User-provided with Double Opt-In confirmation | New public post notifications (delivered via Resend) | Edge database |
 
 **What we do not collect or expose:**
 - Raw visitor IP addresses are never stored (only irreversible salted hashes are used for rate limiting and reaction deduplication).
@@ -113,6 +116,7 @@ You may visit the `/privacy` page at any time to view your current status and cl
 
 - Data is stored on the Cloudflare edge network (Workers + D1 / R2) or the self-hosted database/object storage configured by the site operator.
 - Commenter emails are used solely for admin notifications and are never publicly exposed.
+- Newsletter subscriptions use Double Opt-In: confirmation tokens are stored solely as SHA-256 hashes, every dispatch includes an RFC 8058 one-click unsubscribe link delivered via Resend, and operators can permanently delete records by email (GDPR).
 - We do not sell, rent, or transfer user data to third-party brokers.
 
 ## Data Deletion Requests

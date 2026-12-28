@@ -7,12 +7,16 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgFriendLinks, pgPostVersions, pgContentLocks, pgUnlockAttempts } from "../../db/schema-pg";
+import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts, pgAuditRuns, pgAuditIssues, pgSubscribers, pgPostNewsletterDispatches, pgWebmentions, pgWebmentionOutbox, pgPostLinks } from "../../db/schema-pg";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
-  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, FriendLink, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
+  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, FriendFeedItem, UpsertFriendFeedItemInput, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
+  AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
+  Subscriber, SubscriberStatus, NewsletterDispatch, UpsertNewsletterDispatchInput,
+  Webmention, WebmentionStatus, UpsertWebmentionInput, WebmentionOutboxItem, WebmentionOutboxStatus, UpsertWebmentionOutboxInput,
+  PostLinkRow,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 
@@ -184,6 +188,21 @@ export class PostgresAdapter implements IDatabase {
     `;
     await this.client`CREATE INDEX IF NOT EXISTS pg_guestbook_messages_approved_idx ON guestbook_messages(approved, id DESC)`;
     await this.client`
+      CREATE TABLE IF NOT EXISTS notes (
+        id SERIAL PRIMARY KEY,
+        content TEXT NOT NULL,
+        media_urls TEXT NOT NULL DEFAULT '[]',
+        link_url TEXT NOT NULL DEFAULT '',
+        link_title TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '[]',
+        pinned BOOLEAN NOT NULL DEFAULT false,
+        published BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_notes_published_pinned_created_idx ON notes(published, pinned, id DESC)`;
+    await this.client`
       CREATE TABLE IF NOT EXISTS friend_links (
         id SERIAL PRIMARY KEY,
         name TEXT NOT NULL,
@@ -201,6 +220,26 @@ export class PostgresAdapter implements IDatabase {
       )
     `;
     await this.client`CREATE INDEX IF NOT EXISTS pg_friend_links_status_idx ON friend_links(status)`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_url TEXT NOT NULL DEFAULT ''`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_enabled BOOLEAN NOT NULL DEFAULT false`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_last_fetched_at TIMESTAMPTZ`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_last_error TEXT NOT NULL DEFAULT ''`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_etag TEXT NOT NULL DEFAULT ''`;
+    await this.client`ALTER TABLE friend_links ADD COLUMN IF NOT EXISTS feed_last_modified TEXT NOT NULL DEFAULT ''`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS friend_feed_items (
+        id SERIAL PRIMARY KEY,
+        friend_id INTEGER NOT NULL REFERENCES friend_links(id) ON DELETE CASCADE,
+        item_guid TEXT NOT NULL,
+        title TEXT NOT NULL,
+        url TEXT NOT NULL,
+        summary TEXT NOT NULL DEFAULT '',
+        published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_friend_feed_items_guid_idx ON friend_feed_items(friend_id, item_guid)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_friend_feed_items_published_idx ON friend_feed_items(published_at DESC)`;
     await this.client`
       CREATE TABLE IF NOT EXISTS post_versions (
         id SERIAL PRIMARY KEY,
@@ -237,6 +276,103 @@ export class PostgresAdapter implements IDatabase {
       this.client`CREATE INDEX IF NOT EXISTS pg_post_versions_post_created_idx ON post_versions(post_id, created_at)`,
       this.client`CREATE INDEX IF NOT EXISTS pg_visits_created_at_idx ON visits(created_at)`,
     ]);
+    await this.client`
+      CREATE TABLE IF NOT EXISTS audit_runs (
+        id SERIAL PRIMARY KEY,
+        trigger TEXT NOT NULL DEFAULT 'manual',
+        status TEXT NOT NULL DEFAULT 'completed',
+        total_posts INTEGER NOT NULL DEFAULT 0,
+        checked_urls INTEGER NOT NULL DEFAULT 0,
+        broken_count INTEGER NOT NULL DEFAULT 0,
+        review_count INTEGER NOT NULL DEFAULT 0,
+        stale_count INTEGER NOT NULL DEFAULT 0,
+        summary_json TEXT NOT NULL DEFAULT '{}',
+        started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        finished_at TIMESTAMPTZ
+      )
+    `;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_audit_runs_started_idx ON audit_runs(started_at DESC, id DESC)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS audit_issues (
+        id SERIAL PRIMARY KEY,
+        run_id INTEGER NOT NULL REFERENCES audit_runs(id) ON DELETE CASCADE,
+        type TEXT NOT NULL,
+        post_slug TEXT NOT NULL,
+        post_title TEXT NOT NULL DEFAULT '',
+        target TEXT NOT NULL,
+        status_code INTEGER,
+        detail TEXT NOT NULL DEFAULT '',
+        ignored BOOLEAN NOT NULL DEFAULT false,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_audit_issues_run_idx ON audit_issues(run_id, ignored, id)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS subscribers (
+        id SERIAL PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'pending',
+        token_hash TEXT NOT NULL DEFAULT '',
+        confirmed_at TIMESTAMPTZ,
+        unsubscribed_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_subscribers_status_idx ON subscribers(status, id DESC)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_subscribers_token_hash_idx ON subscribers(token_hash)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS post_newsletter_dispatches (
+        id SERIAL PRIMARY KEY,
+        post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+        post_slug TEXT NOT NULL,
+        post_title TEXT NOT NULL DEFAULT '',
+        sent_count INTEGER NOT NULL DEFAULT 0,
+        failed_count INTEGER NOT NULL DEFAULT 0,
+        sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_post_newsletter_dispatches_post_idx ON post_newsletter_dispatches(post_id)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_post_newsletter_dispatches_sent_idx ON post_newsletter_dispatches(sent_at DESC, id DESC)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS webmentions (
+        id SERIAL PRIMARY KEY,
+        post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
+        source_url TEXT NOT NULL,
+        target_url TEXT NOT NULL,
+        source_title TEXT NOT NULL DEFAULT '',
+        author_name TEXT NOT NULL DEFAULT '',
+        excerpt TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        verified_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_webmentions_source_target_idx ON webmentions(source_url, target_url)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_webmentions_post_status_idx ON webmentions(post_slug, status, id DESC)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS webmention_outbox (
+        id SERIAL PRIMARY KEY,
+        post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
+        target_url TEXT NOT NULL,
+        endpoint_url TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'sent',
+        http_status INTEGER,
+        detail TEXT NOT NULL DEFAULT '',
+        sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_webmention_outbox_post_target_idx ON webmention_outbox(post_slug, target_url)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_webmention_outbox_sent_idx ON webmention_outbox(sent_at DESC, id DESC)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS post_links (
+        id SERIAL PRIMARY KEY,
+        source_post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+        target_slug TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_post_links_source_target_idx ON post_links(source_post_id, target_slug)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_post_links_target_slug_idx ON post_links(target_slug)`;
   }
 
   /* ── 内部辅助 ─────────────────── */
@@ -1288,6 +1424,99 @@ export class PostgresAdapter implements IDatabase {
     return result.length > 0;
   }
 
+  /* ── 碎碎念（/notes · /now） ─── */
+
+  private parseStringList(raw: string): string[] {
+    try {
+      const parsed: unknown = JSON.parse(raw || "[]");
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private toNote(row: typeof pgNotes.$inferSelect): Note {
+    return {
+      id: row.id,
+      content: row.content,
+      mediaUrls: this.parseStringList(row.mediaUrls),
+      linkUrl: row.linkUrl,
+      linkTitle: row.linkTitle,
+      tags: this.parseStringList(row.tags),
+      pinned: row.pinned,
+      published: row.published,
+      createdAt: this.ts(row.createdAt),
+      updatedAt: this.ts(row.updatedAt),
+    };
+  }
+
+  async getPublishedNotes(limit = 31, beforeId?: number): Promise<Note[]> {
+    const rows = await this.db
+      .select()
+      .from(pgNotes)
+      .where(and(
+        eq(pgNotes.published, true),
+        beforeId === undefined ? undefined : lt(pgNotes.id, beforeId),
+      ))
+      .orderBy(desc(pgNotes.pinned), desc(pgNotes.id))
+      .limit(limit);
+    return rows.map((row) => this.toNote(row));
+  }
+
+  async getAllNotes(limit = 51, beforeId?: number): Promise<Note[]> {
+    const rows = await this.db
+      .select()
+      .from(pgNotes)
+      .where(beforeId === undefined ? undefined : lt(pgNotes.id, beforeId))
+      .orderBy(desc(pgNotes.pinned), desc(pgNotes.id))
+      .limit(limit);
+    return rows.map((row) => this.toNote(row));
+  }
+
+  async createNote(input: CreateNoteInput): Promise<Note> {
+    const [created] = await this.db
+      .insert(pgNotes)
+      .values({
+        content: input.content,
+        mediaUrls: JSON.stringify(input.mediaUrls ?? []),
+        linkUrl: input.linkUrl ?? "",
+        linkTitle: input.linkTitle ?? "",
+        tags: JSON.stringify(input.tags ?? []),
+        pinned: input.pinned ?? false,
+        published: input.published ?? true,
+      })
+      .returning();
+    return this.toNote(created);
+  }
+
+  async updateNote(id: number, input: UpdateNoteInput): Promise<Note | null> {
+    const patch: Record<string, unknown> = {
+      updatedAt: new Date(),
+    };
+    if (input.content !== undefined) patch.content = input.content;
+    if (input.mediaUrls !== undefined) patch.mediaUrls = JSON.stringify(input.mediaUrls);
+    if (input.linkUrl !== undefined) patch.linkUrl = input.linkUrl;
+    if (input.linkTitle !== undefined) patch.linkTitle = input.linkTitle;
+    if (input.tags !== undefined) patch.tags = JSON.stringify(input.tags);
+    if (input.pinned !== undefined) patch.pinned = input.pinned;
+    if (input.published !== undefined) patch.published = input.published;
+
+    const [updated] = await this.db
+      .update(pgNotes)
+      .set(patch)
+      .where(eq(pgNotes.id, id))
+      .returning();
+    return updated ? this.toNote(updated) : null;
+  }
+
+  async deleteNote(id: number): Promise<boolean> {
+    const result = await this.db
+      .delete(pgNotes)
+      .where(eq(pgNotes.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
   /* ── 友链 ─────────────────── */
 
   private toFriendLink(row: typeof pgFriendLinks.$inferSelect): FriendLink {
@@ -1305,6 +1534,12 @@ export class PostgresAdapter implements IDatabase {
       createdAt: this.ts(row.createdAt),
       updatedAt: this.ts(row.updatedAt),
       reviewedAt: this.nullableTs(row.reviewedAt),
+      feedUrl: row.feedUrl,
+      feedEnabled: row.feedEnabled,
+      feedLastFetchedAt: this.nullableTs(row.feedLastFetchedAt),
+      feedLastError: row.feedLastError,
+      feedEtag: row.feedEtag,
+      feedLastModified: row.feedLastModified,
     };
   }
 
@@ -1341,6 +1576,8 @@ export class PostgresAdapter implements IDatabase {
         status: input.status || "pending",
         source: input.source || "manual",
         sortOrder: input.sortOrder ?? 0,
+        feedUrl: input.feedUrl || "",
+        feedEnabled: input.feedEnabled ?? false,
         reviewedAt: input.status === "approved" || input.status === "rejected" ? new Date() : null,
       })
       .returning();
@@ -1359,6 +1596,14 @@ export class PostgresAdapter implements IDatabase {
       ...(input.status !== undefined && { status: input.status }),
       ...(input.source !== undefined && { source: input.source }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
+      ...(input.feedUrl !== undefined && { feedUrl: input.feedUrl }),
+      ...(input.feedEnabled !== undefined && { feedEnabled: input.feedEnabled }),
+      ...(input.feedLastFetchedAt !== undefined && {
+        feedLastFetchedAt: input.feedLastFetchedAt ? new Date(input.feedLastFetchedAt) : null,
+      }),
+      ...(input.feedLastError !== undefined && { feedLastError: input.feedLastError }),
+      ...(input.feedEtag !== undefined && { feedEtag: input.feedEtag }),
+      ...(input.feedLastModified !== undefined && { feedLastModified: input.feedLastModified }),
       ...(input.status === "approved" || input.status === "rejected" ? { reviewedAt: new Date() } : {}),
       updatedAt: new Date(),
     };
@@ -1378,6 +1623,81 @@ export class PostgresAdapter implements IDatabase {
     await this.ensureCoreTables();
     const result = await this.db.delete(pgFriendLinks).where(eq(pgFriendLinks.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getFriendFeedItems(limit = 60): Promise<FriendFeedItem[]> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select({
+        id: pgFriendFeedItems.id,
+        friendId: pgFriendFeedItems.friendId,
+        friendName: pgFriendLinks.name,
+        friendUrl: sql<string>`${pgFriendLinks.url}`.as("friend_url"),
+        friendAvatarUrl: pgFriendLinks.avatarUrl,
+        guid: pgFriendFeedItems.itemGuid,
+        title: pgFriendFeedItems.title,
+        url: pgFriendFeedItems.url,
+        summary: pgFriendFeedItems.summary,
+        publishedAt: pgFriendFeedItems.publishedAt,
+        fetchedAt: pgFriendFeedItems.fetchedAt,
+      })
+      .from(pgFriendFeedItems)
+      .innerJoin(pgFriendLinks, eq(pgFriendFeedItems.friendId, pgFriendLinks.id))
+      .where(and(eq(pgFriendLinks.status, "approved"), eq(pgFriendLinks.feedEnabled, true)))
+      .orderBy(desc(pgFriendFeedItems.publishedAt), desc(pgFriendFeedItems.id))
+      .limit(limit);
+    return rows.map((row) => ({
+      ...row,
+      publishedAt: this.ts(row.publishedAt),
+      fetchedAt: this.ts(row.fetchedAt),
+    }));
+  }
+
+  async upsertFriendFeedItems(items: UpsertFriendFeedItemInput[]): Promise<number> {
+    if (items.length === 0) return 0;
+    await this.ensureCoreTables();
+    let affected = 0;
+    for (const item of items) {
+      const parsedDate = new Date(item.publishedAt);
+      const publishedAt = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+      await this.db
+        .insert(pgFriendFeedItems)
+        .values({
+          friendId: item.friendId,
+          itemGuid: item.guid,
+          title: item.title,
+          url: item.url,
+          summary: item.summary,
+          publishedAt,
+        })
+        .onConflictDoUpdate({
+          target: [pgFriendFeedItems.friendId, pgFriendFeedItems.itemGuid],
+          set: {
+            title: item.title,
+            url: item.url,
+            summary: item.summary,
+            publishedAt,
+            fetchedAt: new Date(),
+          },
+        });
+      affected += 1;
+    }
+    return affected;
+  }
+
+  async getFeedFetchCandidates(limit = 5): Promise<FriendLink[]> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select()
+      .from(pgFriendLinks)
+      .where(and(
+        eq(pgFriendLinks.status, "approved"),
+        eq(pgFriendLinks.feedEnabled, true),
+        sql`length(trim(${pgFriendLinks.feedUrl})) > 0`,
+      ))
+      .orderBy(sql`${pgFriendLinks.feedLastFetchedAt} IS NOT NULL`, pgFriendLinks.feedLastFetchedAt)
+      .limit(limit);
+    return rows.map((row) => this.toFriendLink(row));
   }
 
   async importFriendLinks(input: CreateFriendLinkInput[]): Promise<number> {
@@ -1644,5 +1964,504 @@ export class PostgresAdapter implements IDatabase {
       deviceBreakdown: byDevice.map(r => ({ device: r.device as string, count: r.count as number })),
       topPages: byPage.map(r => ({ path: r.path as string, count: r.count as number })),
     };
+  }
+
+  /* ── 内容风化巡检（P3.1）───────── */
+
+  private toAuditRun(row: typeof pgAuditRuns.$inferSelect): AuditRun {
+    return {
+      id: row.id,
+      trigger: (row.trigger === "cron" ? "cron" : "manual") as AuditTrigger,
+      status: (row.status === "failed" ? "failed" : "completed") as AuditRunStatus,
+      totalPosts: row.totalPosts,
+      checkedUrls: row.checkedUrls,
+      brokenCount: row.brokenCount,
+      reviewCount: row.reviewCount,
+      staleCount: row.staleCount,
+      summaryJson: row.summaryJson,
+      startedAt: this.ts(row.startedAt),
+      finishedAt: this.nullableTs(row.finishedAt),
+    };
+  }
+
+  private toAuditIssue(row: typeof pgAuditIssues.$inferSelect): AuditIssue {
+    return {
+      id: row.id,
+      runId: row.runId,
+      type: row.type as AuditIssueType,
+      postSlug: row.postSlug,
+      postTitle: row.postTitle,
+      target: row.target,
+      statusCode: row.statusCode ?? null,
+      detail: row.detail,
+      ignored: Boolean(row.ignored),
+      createdAt: this.ts(row.createdAt),
+    };
+  }
+
+  async createAuditRun(input: CreateAuditRunInput): Promise<AuditRun> {
+    await this.ensureCoreTables();
+    const nowDate = new Date();
+    const startedAt = input.startedAt ? new Date(input.startedAt) : nowDate;
+    const finishedAt = input.finishedAt === undefined
+      ? nowDate
+      : (input.finishedAt ? new Date(input.finishedAt) : null);
+
+    const [created] = await this.db
+      .insert(pgAuditRuns)
+      .values({
+        trigger: input.trigger,
+        status: input.status ?? "completed",
+        totalPosts: input.totalPosts,
+        checkedUrls: input.checkedUrls,
+        brokenCount: input.brokenCount,
+        reviewCount: input.reviewCount,
+        staleCount: input.staleCount,
+        summaryJson: input.summaryJson ?? "{}",
+        startedAt: Number.isNaN(startedAt.getTime()) ? nowDate : startedAt,
+        finishedAt: finishedAt && Number.isNaN(finishedAt.getTime()) ? nowDate : finishedAt,
+      })
+      .returning();
+
+    const issues = input.issues ?? [];
+    for (let i = 0; i < issues.length; i += 25) {
+      const chunk = issues.slice(i, i + 25);
+      await this.db.insert(pgAuditIssues).values(
+        chunk.map((item) => ({
+          runId: created.id,
+          type: item.type,
+          postSlug: item.postSlug,
+          postTitle: item.postTitle,
+          target: item.target,
+          statusCode: item.statusCode ?? null,
+          detail: item.detail ?? "",
+          ignored: false,
+        })),
+      );
+    }
+
+    const keepLatest = input.keepLatest ?? 10;
+    if (keepLatest > 0) {
+      const allRunRows = await this.db
+        .select({ id: pgAuditRuns.id })
+        .from(pgAuditRuns)
+        .orderBy(desc(pgAuditRuns.startedAt), desc(pgAuditRuns.id));
+      const staleIds = allRunRows.slice(keepLatest).map((row) => row.id);
+      if (staleIds.length > 0) {
+        await this.db.delete(pgAuditIssues).where(inArray(pgAuditIssues.runId, staleIds));
+        await this.db.delete(pgAuditRuns).where(inArray(pgAuditRuns.id, staleIds));
+      }
+    }
+
+    return this.toAuditRun(created);
+  }
+
+  async listAuditRuns(limit = 10): Promise<AuditRun[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(50, limit));
+    const rows = await this.db
+      .select()
+      .from(pgAuditRuns)
+      .orderBy(desc(pgAuditRuns.startedAt), desc(pgAuditRuns.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toAuditRun(row));
+  }
+
+  async getAuditRunWithIssues(runId?: number): Promise<AuditRunWithIssues | null> {
+    await this.ensureCoreTables();
+    const runRows = runId !== undefined
+      ? await this.db.select().from(pgAuditRuns).where(eq(pgAuditRuns.id, runId)).limit(1)
+      : await this.db.select().from(pgAuditRuns).orderBy(desc(pgAuditRuns.startedAt), desc(pgAuditRuns.id)).limit(1);
+    const runRow = runRows[0];
+    if (!runRow) return null;
+
+    const issueRows = await this.db
+      .select()
+      .from(pgAuditIssues)
+      .where(eq(pgAuditIssues.runId, runRow.id))
+      .orderBy(pgAuditIssues.ignored, pgAuditIssues.id);
+    return {
+      run: this.toAuditRun(runRow),
+      issues: issueRows.map((row) => this.toAuditIssue(row)),
+    };
+  }
+
+  async setAuditIssueIgnored(id: number, ignored: boolean): Promise<AuditIssue | null> {
+    await this.ensureCoreTables();
+    const [updated] = await this.db
+      .update(pgAuditIssues)
+      .set({ ignored })
+      .where(eq(pgAuditIssues.id, id))
+      .returning();
+    return updated ? this.toAuditIssue(updated) : null;
+  }
+
+  /* ── 邮件订阅与推送（P2.4）─────── */
+
+  private toSubscriber(row: typeof pgSubscribers.$inferSelect): Subscriber {
+    const status: SubscriberStatus = row.status === "active" || row.status === "unsubscribed"
+      ? row.status
+      : "pending";
+    return {
+      id: row.id,
+      email: row.email,
+      status,
+      tokenHash: row.tokenHash,
+      confirmedAt: this.nullableTs(row.confirmedAt),
+      unsubscribedAt: this.nullableTs(row.unsubscribedAt),
+      createdAt: this.ts(row.createdAt),
+    };
+  }
+
+  private toNewsletterDispatch(row: typeof pgPostNewsletterDispatches.$inferSelect): NewsletterDispatch {
+    return {
+      id: row.id,
+      postId: row.postId,
+      postSlug: row.postSlug,
+      postTitle: row.postTitle,
+      sentCount: row.sentCount,
+      failedCount: row.failedCount,
+      sentAt: this.ts(row.sentAt),
+    };
+  }
+
+  async getSubscriberByEmail(email: string): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    const rows = await this.db.select().from(pgSubscribers).where(eq(pgSubscribers.email, email)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async getSubscriberById(id: number): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    const rows = await this.db.select().from(pgSubscribers).where(eq(pgSubscribers.id, id)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async getSubscriberByTokenHash(tokenHash: string): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    if (!tokenHash) return null;
+    const rows = await this.db.select().from(pgSubscribers).where(eq(pgSubscribers.tokenHash, tokenHash)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async upsertPendingSubscriber(email: string, tokenHash: string): Promise<Subscriber> {
+    await this.ensureCoreTables();
+    const existing = await this.getSubscriberByEmail(email);
+    if (!existing) {
+      const [created] = await this.db
+        .insert(pgSubscribers)
+        .values({
+          email,
+          status: "pending",
+          tokenHash,
+          confirmedAt: null,
+          unsubscribedAt: null,
+        })
+        .returning();
+      return this.toSubscriber(created);
+    }
+    if (existing.status === "active") return existing;
+    const [updated] = await this.db
+      .update(pgSubscribers)
+      .set({
+        status: "pending",
+        tokenHash,
+        confirmedAt: null,
+        unsubscribedAt: null,
+      })
+      .where(eq(pgSubscribers.id, existing.id))
+      .returning();
+    return this.toSubscriber(updated);
+  }
+
+  async confirmSubscriber(id: number, confirmedAt: string): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    const parsed = new Date(confirmedAt);
+    const [updated] = await this.db
+      .update(pgSubscribers)
+      .set({
+        status: "active",
+        confirmedAt: Number.isNaN(parsed.getTime()) ? new Date() : parsed,
+        unsubscribedAt: null,
+        tokenHash: "",
+      })
+      .where(eq(pgSubscribers.id, id))
+      .returning();
+    return updated ? this.toSubscriber(updated) : null;
+  }
+
+  async unsubscribeSubscriber(id: number, unsubscribedAt: string): Promise<Subscriber | null> {
+    await this.ensureCoreTables();
+    const parsed = new Date(unsubscribedAt);
+    const [updated] = await this.db
+      .update(pgSubscribers)
+      .set({
+        status: "unsubscribed",
+        unsubscribedAt: Number.isNaN(parsed.getTime()) ? new Date() : parsed,
+        tokenHash: "",
+      })
+      .where(eq(pgSubscribers.id, id))
+      .returning();
+    return updated ? this.toSubscriber(updated) : null;
+  }
+
+  async listSubscribers(options: { status?: SubscriberStatus; query?: string; limit?: number } = {}): Promise<Subscriber[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(500, options.limit ?? 200));
+    const conditions = [];
+    if (options.status) {
+      conditions.push(eq(pgSubscribers.status, options.status));
+    }
+    const query = options.query?.trim().toLowerCase() || "";
+    if (query) {
+      const escaped = query.replace(/[\\%_]/g, "\\$&");
+      const pattern = `%${escaped}%`;
+      conditions.push(sql`lower(${pgSubscribers.email}) LIKE ${pattern} ESCAPE '\\'`);
+    }
+    const rows = conditions.length > 0
+      ? await this.db.select().from(pgSubscribers).where(and(...conditions)).orderBy(desc(pgSubscribers.id)).limit(safeLimit)
+      : await this.db.select().from(pgSubscribers).orderBy(desc(pgSubscribers.id)).limit(safeLimit);
+    return rows.map((row) => this.toSubscriber(row));
+  }
+
+  async listActiveSubscribers(): Promise<Subscriber[]> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select()
+      .from(pgSubscribers)
+      .where(eq(pgSubscribers.status, "active"))
+      .orderBy(pgSubscribers.id);
+    return rows.map((row) => this.toSubscriber(row));
+  }
+
+  async deleteSubscriber(id: number): Promise<boolean> {
+    await this.ensureCoreTables();
+    const deleted = await this.db.delete(pgSubscribers).where(eq(pgSubscribers.id, id)).returning({ id: pgSubscribers.id });
+    return deleted.length > 0;
+  }
+
+  async getNewsletterDispatchByPostId(postId: number): Promise<NewsletterDispatch | null> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select()
+      .from(pgPostNewsletterDispatches)
+      .where(eq(pgPostNewsletterDispatches.postId, postId))
+      .limit(1);
+    return rows[0] ? this.toNewsletterDispatch(rows[0]) : null;
+  }
+
+  async upsertNewsletterDispatch(input: UpsertNewsletterDispatchInput): Promise<NewsletterDispatch> {
+    await this.ensureCoreTables();
+    const parsed = input.sentAt ? new Date(input.sentAt) : new Date();
+    const sentAt = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    const [row] = await this.db
+      .insert(pgPostNewsletterDispatches)
+      .values({
+        postId: input.postId,
+        postSlug: input.postSlug,
+        postTitle: input.postTitle,
+        sentCount: input.sentCount,
+        failedCount: input.failedCount,
+        sentAt,
+      })
+      .onConflictDoUpdate({
+        target: pgPostNewsletterDispatches.postId,
+        set: {
+          postSlug: input.postSlug,
+          postTitle: input.postTitle,
+          sentCount: input.sentCount,
+          failedCount: input.failedCount,
+          sentAt,
+        },
+      })
+      .returning();
+    return this.toNewsletterDispatch(row);
+  }
+
+  async listNewsletterDispatches(limit = 30): Promise<NewsletterDispatch[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    const rows = await this.db
+      .select()
+      .from(pgPostNewsletterDispatches)
+      .orderBy(desc(pgPostNewsletterDispatches.sentAt), desc(pgPostNewsletterDispatches.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toNewsletterDispatch(row));
+  }
+
+  /* ── IndieWeb Webmention（P2.5）── */
+
+  private toWebmention(row: typeof pgWebmentions.$inferSelect): Webmention {
+    const status: WebmentionStatus = row.status === "approved" || row.status === "rejected"
+      ? row.status
+      : "pending";
+    return {
+      id: row.id,
+      postSlug: row.postSlug,
+      sourceUrl: row.sourceUrl,
+      targetUrl: row.targetUrl,
+      sourceTitle: row.sourceTitle,
+      authorName: row.authorName,
+      excerpt: row.excerpt,
+      status,
+      verifiedAt: this.nullableTs(row.verifiedAt),
+      createdAt: this.ts(row.createdAt),
+    };
+  }
+
+  private toWebmentionOutbox(row: typeof pgWebmentionOutbox.$inferSelect): WebmentionOutboxItem {
+    const status: WebmentionOutboxStatus = row.status === "no_endpoint" || row.status === "failed"
+      ? row.status
+      : "sent";
+    return {
+      id: row.id,
+      postSlug: row.postSlug,
+      targetUrl: row.targetUrl,
+      endpointUrl: row.endpointUrl,
+      status,
+      httpStatus: row.httpStatus ?? null,
+      detail: row.detail,
+      sentAt: this.ts(row.sentAt),
+    };
+  }
+
+  async upsertWebmention(input: UpsertWebmentionInput): Promise<Webmention> {
+    await this.ensureCoreTables();
+    const parsedVerified = input.verifiedAt ? new Date(input.verifiedAt) : (input.verifiedAt === null ? null : new Date());
+    const verifiedAt = parsedVerified && Number.isNaN(parsedVerified.getTime()) ? new Date() : parsedVerified;
+    const existingRows = await this.db
+      .select()
+      .from(pgWebmentions)
+      .where(and(eq(pgWebmentions.sourceUrl, input.sourceUrl), eq(pgWebmentions.targetUrl, input.targetUrl)))
+      .limit(1);
+    const existing = existingRows[0];
+    if (!existing) {
+      const [created] = await this.db
+        .insert(pgWebmentions)
+        .values({
+          postSlug: input.postSlug,
+          sourceUrl: input.sourceUrl,
+          targetUrl: input.targetUrl,
+          sourceTitle: input.sourceTitle,
+          authorName: input.authorName,
+          excerpt: input.excerpt,
+          status: "pending",
+          verifiedAt,
+        })
+        .returning();
+      return this.toWebmention(created);
+    }
+    const [updated] = await this.db
+      .update(pgWebmentions)
+      .set({
+        postSlug: input.postSlug,
+        sourceTitle: input.sourceTitle,
+        authorName: input.authorName,
+        excerpt: input.excerpt,
+        verifiedAt,
+      })
+      .where(eq(pgWebmentions.id, existing.id))
+      .returning();
+    return this.toWebmention(updated);
+  }
+
+  async getApprovedWebmentions(postSlug: string): Promise<Webmention[]> {
+    await this.ensureCoreTables();
+    const rows = await this.db
+      .select()
+      .from(pgWebmentions)
+      .where(and(eq(pgWebmentions.postSlug, postSlug), eq(pgWebmentions.status, "approved")))
+      .orderBy(desc(pgWebmentions.id));
+    return rows.map((row) => this.toWebmention(row));
+  }
+
+  async listWebmentions(options: { status?: WebmentionStatus; limit?: number } = {}): Promise<Webmention[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(300, options.limit ?? 150));
+    const rows = options.status
+      ? await this.db.select().from(pgWebmentions).where(eq(pgWebmentions.status, options.status)).orderBy(desc(pgWebmentions.id)).limit(safeLimit)
+      : await this.db.select().from(pgWebmentions).orderBy(desc(pgWebmentions.id)).limit(safeLimit);
+    return rows.map((row) => this.toWebmention(row));
+  }
+
+  async updateWebmentionStatus(id: number, status: WebmentionStatus): Promise<Webmention | null> {
+    await this.ensureCoreTables();
+    const [updated] = await this.db
+      .update(pgWebmentions)
+      .set({ status })
+      .where(eq(pgWebmentions.id, id))
+      .returning();
+    return updated ? this.toWebmention(updated) : null;
+  }
+
+  async deleteWebmention(id: number): Promise<boolean> {
+    await this.ensureCoreTables();
+    const deleted = await this.db.delete(pgWebmentions).where(eq(pgWebmentions.id, id)).returning({ id: pgWebmentions.id });
+    return deleted.length > 0;
+  }
+
+  async upsertWebmentionOutbox(input: UpsertWebmentionOutboxInput): Promise<WebmentionOutboxItem> {
+    await this.ensureCoreTables();
+    const parsedSent = input.sentAt ? new Date(input.sentAt) : new Date();
+    const sentAt = Number.isNaN(parsedSent.getTime()) ? new Date() : parsedSent;
+    const [row] = await this.db
+      .insert(pgWebmentionOutbox)
+      .values({
+        postSlug: input.postSlug,
+        targetUrl: input.targetUrl,
+        endpointUrl: input.endpointUrl,
+        status: input.status,
+        httpStatus: input.httpStatus ?? null,
+        detail: input.detail ?? "",
+        sentAt,
+      })
+      .onConflictDoUpdate({
+        target: [pgWebmentionOutbox.postSlug, pgWebmentionOutbox.targetUrl],
+        set: {
+          endpointUrl: input.endpointUrl,
+          status: input.status,
+          httpStatus: input.httpStatus ?? null,
+          detail: input.detail ?? "",
+          sentAt,
+        },
+      })
+      .returning();
+    return this.toWebmentionOutbox(row);
+  }
+
+  async listWebmentionOutbox(limit = 50): Promise<WebmentionOutboxItem[]> {
+    await this.ensureCoreTables();
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const rows = await this.db
+      .select()
+      .from(pgWebmentionOutbox)
+      .orderBy(desc(pgWebmentionOutbox.sentAt), desc(pgWebmentionOutbox.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toWebmentionOutbox(row));
+  }
+
+  /* ── 双向链接索引（P2.2）───────── */
+
+  async syncPostLinks(postId: number, targetSlugs: string[]): Promise<void> {
+    await this.ensureCoreTables();
+    const unique = Array.from(
+      new Set(targetSlugs.map((slug) => slug.trim()).filter((slug) => slug.length > 0 && slug.length <= 160)),
+    );
+    await this.db.delete(pgPostLinks).where(eq(pgPostLinks.sourcePostId, postId));
+    if (unique.length === 0) return;
+    await this.db
+      .insert(pgPostLinks)
+      .values(unique.map((targetSlug) => ({ sourcePostId: postId, targetSlug })))
+      .onConflictDoNothing();
+  }
+
+  async getAllPostLinks(): Promise<PostLinkRow[]> {
+    await this.ensureCoreTables();
+    return this.db
+      .select({
+        sourcePostId: pgPostLinks.sourcePostId,
+        targetSlug: pgPostLinks.targetSlug,
+      })
+      .from(pgPostLinks);
   }
 }

@@ -5,12 +5,16 @@
 
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, desc, inArray, lt, sql, type SQLWrapper } from "drizzle-orm";
-import { posts, tags, postTags, pages, comments, guestbookMessages, friendLinks, reactions, visits, postVersions, contentLocks, unlockAttempts } from "../../db/schema";
+import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts, auditRuns, auditIssues, subscribers, postNewsletterDispatches, webmentions, webmentionOutbox, postLinks } from "../../db/schema";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
-  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, FriendLink, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
+  BackupData, ImportResult, ViewStats, Comment, CreateCommentInput, GuestbookMessage, CreateGuestbookMessageInput, Note, CreateNoteInput, UpdateNoteInput, FriendLink, FriendFeedItem, UpsertFriendFeedItemInput, CreateFriendLinkInput, UpdateFriendLinkInput, PostVersion,
   ContentLock, ContentLockKind, PostAccess, PostLock,
+  AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
+  Subscriber, SubscriberStatus, NewsletterDispatch, UpsertNewsletterDispatchInput,
+  Webmention, WebmentionStatus, UpsertWebmentionInput, WebmentionOutboxItem, WebmentionOutboxStatus, UpsertWebmentionOutboxInput,
+  PostLinkRow,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 import { buildSearchSnippet, escapeLikePattern } from "./search-snippet";
@@ -41,6 +45,7 @@ export class D1Adapter implements IDatabase {
         await this.ensureCommentsTable();
         await this.ensurePostVersionsTable();
         await this.ensureGuestbookMessagesTable();
+        await this.ensureNotesTable();
         await this.ensureFriendLinksTable();
         await this.ensureSeriesColumns();
         await this.ensureReactionsTable();
@@ -49,6 +54,10 @@ export class D1Adapter implements IDatabase {
         await this.ensureCoverImageColumn();
         await this.ensureCardLayoutColumns();
         await this.ensureAccessTables();
+        await this.ensureAuditTables();
+        await this.ensureNewsletterTables();
+        await this.ensureWebmentionTables();
+        await this.ensurePostLinksTable();
       })();
     }
     await this.schemaReady;
@@ -81,12 +90,41 @@ export class D1Adapter implements IDatabase {
       pages: ["id", "slug", "title", "content", "sort_order", "published", "show_in_nav", "created_at", "updated_at"],
       comments: ["id", "post_id", "author_name", "author_email", "content", "approved", "parent_id", "is_admin", "created_at"],
       guestbook_messages: ["id", "author_name", "author_email", "content", "approved", "created_at"],
-      friend_links: ["id", "name", "url", "description", "avatar_url", "owner_name", "owner_email", "status", "source", "sort_order", "created_at", "updated_at", "reviewed_at"],
+      notes: ["id", "content", "media_urls", "link_url", "link_title", "tags", "pinned", "published", "created_at", "updated_at"],
+      friend_links: [
+        "id", "name", "url", "description", "avatar_url", "owner_name", "owner_email",
+        "status", "source", "sort_order", "created_at", "updated_at", "reviewed_at",
+        "feed_url", "feed_enabled", "feed_last_fetched_at", "feed_last_error", "feed_etag", "feed_last_modified",
+      ],
+      friend_feed_items: ["id", "friend_id", "item_guid", "title", "url", "summary", "published_at", "fetched_at"],
       post_versions: ["id", "post_id", "title", "content", "excerpt", "created_at"],
       reactions: ["id", "post_slug", "type", "ip_hash", "created_at"],
       visits: ["id", "path", "country", "referer_domain", "device_type", "created_at"],
       content_locks: ["kind", "name", "password_hash", "created_at", "updated_at"],
       unlock_attempts: ["key", "window_start", "count", "updated_at"],
+      audit_runs: [
+        "id", "trigger", "status", "total_posts", "checked_urls",
+        "broken_count", "review_count", "stale_count", "summary_json", "started_at", "finished_at",
+      ],
+      audit_issues: [
+        "id", "run_id", "type", "post_slug", "post_title",
+        "target", "status_code", "detail", "ignored", "created_at",
+      ],
+      subscribers: [
+        "id", "email", "status", "token_hash", "confirmed_at", "unsubscribed_at", "created_at",
+      ],
+      post_newsletter_dispatches: [
+        "id", "post_id", "post_slug", "post_title", "sent_count", "failed_count", "sent_at",
+      ],
+      webmentions: [
+        "id", "post_slug", "source_url", "target_url", "source_title",
+        "author_name", "excerpt", "status", "verified_at", "created_at",
+      ],
+      webmention_outbox: [
+        "id", "post_slug", "target_url", "endpoint_url", "status",
+        "http_status", "detail", "sent_at",
+      ],
+      post_links: ["id", "source_post_id", "target_slug", "created_at"],
     };
     const missingTables: string[] = [];
     const missingColumns: string[] = [];
@@ -340,6 +378,22 @@ export class D1Adapter implements IDatabase {
     await this.db.run(sql`CREATE INDEX IF NOT EXISTS guestbook_messages_approved_idx ON guestbook_messages(approved, id DESC)`);
   }
 
+  private async ensureNotesTable(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      content TEXT NOT NULL,
+      media_urls TEXT NOT NULL DEFAULT '[]',
+      link_url TEXT NOT NULL DEFAULT '',
+      link_title TEXT NOT NULL DEFAULT '',
+      tags TEXT NOT NULL DEFAULT '[]',
+      pinned INTEGER NOT NULL DEFAULT 0,
+      published INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS notes_published_pinned_created_idx ON notes(published, pinned, id DESC)`);
+  }
+
   private async ensureFriendLinksTable(): Promise<void> {
     await this.db.run(sql`CREATE TABLE IF NOT EXISTS friend_links (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -354,9 +408,34 @@ export class D1Adapter implements IDatabase {
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      reviewed_at TEXT
+      reviewed_at TEXT,
+      feed_url TEXT NOT NULL DEFAULT '',
+      feed_enabled INTEGER NOT NULL DEFAULT 0,
+      feed_last_fetched_at TEXT,
+      feed_last_error TEXT NOT NULL DEFAULT '',
+      feed_etag TEXT NOT NULL DEFAULT '',
+      feed_last_modified TEXT NOT NULL DEFAULT ''
     )`);
     await this.db.run(sql`CREATE INDEX IF NOT EXISTS friend_links_status_idx ON friend_links(status)`);
+    const columns = await this.getTableColumnSet("friend_links");
+    if (!columns.has("feed_url")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_url TEXT NOT NULL DEFAULT ''`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_enabled")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_enabled INTEGER NOT NULL DEFAULT 0`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_last_fetched_at")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_last_fetched_at TEXT`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_last_error")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_last_error TEXT NOT NULL DEFAULT ''`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_etag")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_etag TEXT NOT NULL DEFAULT ''`); } catch { /* 并发补列竞态忽略 */ } }
+    if (!columns.has("feed_last_modified")) { try { await this.db.run(sql`ALTER TABLE friend_links ADD COLUMN feed_last_modified TEXT NOT NULL DEFAULT ''`); } catch { /* 并发补列竞态忽略 */ } }
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS friend_feed_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      friend_id INTEGER NOT NULL REFERENCES friend_links(id) ON DELETE CASCADE,
+      item_guid TEXT NOT NULL,
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      published_at TEXT NOT NULL DEFAULT (datetime('now')),
+      fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS friend_feed_items_guid_idx ON friend_feed_items(friend_id, item_guid)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS friend_feed_items_published_idx ON friend_feed_items(published_at DESC)`);
   }
 
   /* ── 文章 ─────────────────────── */
@@ -1372,6 +1451,104 @@ export class D1Adapter implements IDatabase {
     return result.length > 0;
   }
 
+  /* ── 碎碎念（/notes · /now） ─── */
+
+  private parseStringList(raw: string): string[] {
+    try {
+      const parsed: unknown = JSON.parse(raw || "[]");
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private toNote(row: typeof notes.$inferSelect): Note {
+    return {
+      id: row.id,
+      content: row.content,
+      mediaUrls: this.parseStringList(row.mediaUrls),
+      linkUrl: row.linkUrl,
+      linkTitle: row.linkTitle,
+      tags: this.parseStringList(row.tags),
+      pinned: row.pinned,
+      published: row.published,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  async getPublishedNotes(limit = 31, beforeId?: number): Promise<Note[]> {
+    if (this.autoSchemaMigration) await this.ensureNotesTable();
+    const rows = await this.db
+      .select()
+      .from(notes)
+      .where(and(
+        eq(notes.published, true),
+        beforeId === undefined ? undefined : lt(notes.id, beforeId),
+      ))
+      .orderBy(desc(notes.pinned), desc(notes.id))
+      .limit(limit);
+    return rows.map((row) => this.toNote(row));
+  }
+
+  async getAllNotes(limit = 51, beforeId?: number): Promise<Note[]> {
+    if (this.autoSchemaMigration) await this.ensureNotesTable();
+    const rows = await this.db
+      .select()
+      .from(notes)
+      .where(beforeId === undefined ? undefined : lt(notes.id, beforeId))
+      .orderBy(desc(notes.pinned), desc(notes.id))
+      .limit(limit);
+    return rows.map((row) => this.toNote(row));
+  }
+
+  async createNote(input: CreateNoteInput): Promise<Note> {
+    if (this.autoSchemaMigration) await this.ensureNotesTable();
+    const [created] = await this.db
+      .insert(notes)
+      .values({
+        content: input.content,
+        mediaUrls: JSON.stringify(input.mediaUrls ?? []),
+        linkUrl: input.linkUrl ?? "",
+        linkTitle: input.linkTitle ?? "",
+        tags: JSON.stringify(input.tags ?? []),
+        pinned: input.pinned ?? false,
+        published: input.published ?? true,
+      })
+      .returning();
+    return this.toNote(created);
+  }
+
+  async updateNote(id: number, input: UpdateNoteInput): Promise<Note | null> {
+    if (this.autoSchemaMigration) await this.ensureNotesTable();
+    const patch: Record<string, unknown> = {
+      updatedAt: sql`(datetime('now'))`,
+    };
+    if (input.content !== undefined) patch.content = input.content;
+    if (input.mediaUrls !== undefined) patch.mediaUrls = JSON.stringify(input.mediaUrls);
+    if (input.linkUrl !== undefined) patch.linkUrl = input.linkUrl;
+    if (input.linkTitle !== undefined) patch.linkTitle = input.linkTitle;
+    if (input.tags !== undefined) patch.tags = JSON.stringify(input.tags);
+    if (input.pinned !== undefined) patch.pinned = input.pinned;
+    if (input.published !== undefined) patch.published = input.published;
+
+    const [updated] = await this.db
+      .update(notes)
+      .set(patch)
+      .where(eq(notes.id, id))
+      .returning();
+    return updated ? this.toNote(updated) : null;
+  }
+
+  async deleteNote(id: number): Promise<boolean> {
+    if (this.autoSchemaMigration) await this.ensureNotesTable();
+    const result = await this.db
+      .delete(notes)
+      .where(eq(notes.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
   /* ── 友链 ─────────────────── */
 
   private toFriendLink(row: typeof friendLinks.$inferSelect): FriendLink {
@@ -1389,6 +1566,12 @@ export class D1Adapter implements IDatabase {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       reviewedAt: row.reviewedAt,
+      feedUrl: row.feedUrl,
+      feedEnabled: row.feedEnabled,
+      feedLastFetchedAt: row.feedLastFetchedAt,
+      feedLastError: row.feedLastError,
+      feedEtag: row.feedEtag,
+      feedLastModified: row.feedLastModified,
     };
   }
 
@@ -1425,6 +1608,8 @@ export class D1Adapter implements IDatabase {
         status: input.status || "pending",
         source: input.source || "manual",
         sortOrder: input.sortOrder ?? 0,
+        feedUrl: input.feedUrl || "",
+        feedEnabled: input.feedEnabled ?? false,
         reviewedAt: input.status === "approved" || input.status === "rejected" ? sql`datetime('now')` as never : null,
       })
       .returning();
@@ -1443,6 +1628,12 @@ export class D1Adapter implements IDatabase {
       ...(input.status !== undefined && { status: input.status }),
       ...(input.source !== undefined && { source: input.source }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
+      ...(input.feedUrl !== undefined && { feedUrl: input.feedUrl }),
+      ...(input.feedEnabled !== undefined && { feedEnabled: input.feedEnabled }),
+      ...(input.feedLastFetchedAt !== undefined && { feedLastFetchedAt: input.feedLastFetchedAt }),
+      ...(input.feedLastError !== undefined && { feedLastError: input.feedLastError }),
+      ...(input.feedEtag !== undefined && { feedEtag: input.feedEtag }),
+      ...(input.feedLastModified !== undefined && { feedLastModified: input.feedLastModified }),
       ...(input.status === "approved" || input.status === "rejected" ? { reviewedAt: sql`datetime('now')` as never } : {}),
       updatedAt: sql`datetime('now')` as never,
     };
@@ -1462,6 +1653,75 @@ export class D1Adapter implements IDatabase {
     if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
     const result = await this.db.delete(friendLinks).where(eq(friendLinks.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getFriendFeedItems(limit = 60): Promise<FriendFeedItem[]> {
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
+    const rows = await this.db
+      .select({
+        id: friendFeedItems.id,
+        friendId: friendFeedItems.friendId,
+        friendName: friendLinks.name,
+        friendUrl: sql<string>`${friendLinks.url}`.as("friend_url"),
+        friendAvatarUrl: friendLinks.avatarUrl,
+        guid: friendFeedItems.itemGuid,
+        title: friendFeedItems.title,
+        url: friendFeedItems.url,
+        summary: friendFeedItems.summary,
+        publishedAt: friendFeedItems.publishedAt,
+        fetchedAt: friendFeedItems.fetchedAt,
+      })
+      .from(friendFeedItems)
+      .innerJoin(friendLinks, eq(friendFeedItems.friendId, friendLinks.id))
+      .where(and(eq(friendLinks.status, "approved"), eq(friendLinks.feedEnabled, true)))
+      .orderBy(desc(friendFeedItems.publishedAt), desc(friendFeedItems.id))
+      .limit(limit);
+    return rows;
+  }
+
+  async upsertFriendFeedItems(items: UpsertFriendFeedItemInput[]): Promise<number> {
+    if (items.length === 0) return 0;
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
+    let affected = 0;
+    for (const item of items) {
+      await this.db
+        .insert(friendFeedItems)
+        .values({
+          friendId: item.friendId,
+          itemGuid: item.guid,
+          title: item.title,
+          url: item.url,
+          summary: item.summary,
+          publishedAt: item.publishedAt,
+        })
+        .onConflictDoUpdate({
+          target: [friendFeedItems.friendId, friendFeedItems.itemGuid],
+          set: {
+            title: item.title,
+            url: item.url,
+            summary: item.summary,
+            publishedAt: item.publishedAt,
+            fetchedAt: sql`(datetime('now'))`,
+          },
+        });
+      affected += 1;
+    }
+    return affected;
+  }
+
+  async getFeedFetchCandidates(limit = 5): Promise<FriendLink[]> {
+    if (this.autoSchemaMigration) await this.ensureFriendLinksTable();
+    const rows = await this.db
+      .select()
+      .from(friendLinks)
+      .where(and(
+        eq(friendLinks.status, "approved"),
+        eq(friendLinks.feedEnabled, true),
+        sql`length(trim(${friendLinks.feedUrl})) > 0`,
+      ))
+      .orderBy(sql`${friendLinks.feedLastFetchedAt} IS NOT NULL`, friendLinks.feedLastFetchedAt)
+      .limit(limit);
+    return rows.map((row) => this.toFriendLink(row));
   }
 
   async importFriendLinks(input: CreateFriendLinkInput[]): Promise<number> {
@@ -1731,5 +1991,589 @@ export class D1Adapter implements IDatabase {
       deviceBreakdown: (byDevice.results as Row[] || []).map(r => ({ device: r.device as string, count: r.count as number })),
       topPages: (byPage.results as Row[] || []).map(r => ({ path: r.path as string, count: r.count as number })),
     };
+  }
+
+  /* ── 内容风化巡检（P3.1）───────── */
+
+  private async ensureAuditTables(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS audit_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trigger TEXT NOT NULL DEFAULT 'manual',
+      status TEXT NOT NULL DEFAULT 'completed',
+      total_posts INTEGER NOT NULL DEFAULT 0,
+      checked_urls INTEGER NOT NULL DEFAULT 0,
+      broken_count INTEGER NOT NULL DEFAULT 0,
+      review_count INTEGER NOT NULL DEFAULT 0,
+      stale_count INTEGER NOT NULL DEFAULT 0,
+      summary_json TEXT NOT NULL DEFAULT '{}',
+      started_at TEXT NOT NULL DEFAULT (datetime('now')),
+      finished_at TEXT
+    )`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS audit_runs_started_idx ON audit_runs(started_at DESC, id DESC)`);
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS audit_issues (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id INTEGER NOT NULL REFERENCES audit_runs(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      post_slug TEXT NOT NULL,
+      post_title TEXT NOT NULL DEFAULT '',
+      target TEXT NOT NULL,
+      status_code INTEGER,
+      detail TEXT NOT NULL DEFAULT '',
+      ignored INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS audit_issues_run_idx ON audit_issues(run_id, ignored, id)`);
+  }
+
+  private toAuditRun(row: typeof auditRuns.$inferSelect): AuditRun {
+    return {
+      id: row.id,
+      trigger: (row.trigger === "cron" ? "cron" : "manual") as AuditTrigger,
+      status: (row.status === "failed" ? "failed" : "completed") as AuditRunStatus,
+      totalPosts: row.totalPosts,
+      checkedUrls: row.checkedUrls,
+      brokenCount: row.brokenCount,
+      reviewCount: row.reviewCount,
+      staleCount: row.staleCount,
+      summaryJson: row.summaryJson,
+      startedAt: row.startedAt,
+      finishedAt: row.finishedAt ?? null,
+    };
+  }
+
+  private toAuditIssue(row: typeof auditIssues.$inferSelect): AuditIssue {
+    return {
+      id: row.id,
+      runId: row.runId,
+      type: row.type as AuditIssueType,
+      postSlug: row.postSlug,
+      postTitle: row.postTitle,
+      target: row.target,
+      statusCode: row.statusCode ?? null,
+      detail: row.detail,
+      ignored: Boolean(row.ignored),
+      createdAt: row.createdAt,
+    };
+  }
+
+  async createAuditRun(input: CreateAuditRunInput): Promise<AuditRun> {
+    if (this.autoSchemaMigration) await this.ensureAuditTables();
+    const nowIso = new Date().toISOString();
+    const [created] = await this.db
+      .insert(auditRuns)
+      .values({
+        trigger: input.trigger,
+        status: input.status ?? "completed",
+        totalPosts: input.totalPosts,
+        checkedUrls: input.checkedUrls,
+        brokenCount: input.brokenCount,
+        reviewCount: input.reviewCount,
+        staleCount: input.staleCount,
+        summaryJson: input.summaryJson ?? "{}",
+        startedAt: input.startedAt ?? nowIso,
+        finishedAt: input.finishedAt === undefined ? nowIso : input.finishedAt,
+      })
+      .returning();
+
+    const issues = input.issues ?? [];
+    // D1 单条语句最多 100 个绑定参数；8 列 × 10 行 = 80 参数，留足余量
+    for (let i = 0; i < issues.length; i += 10) {
+      const chunk = issues.slice(i, i + 10);
+      await this.db.insert(auditIssues).values(
+        chunk.map((item) => ({
+          runId: created.id,
+          type: item.type,
+          postSlug: item.postSlug,
+          postTitle: item.postTitle,
+          target: item.target,
+          statusCode: item.statusCode ?? null,
+          detail: item.detail ?? "",
+          ignored: false,
+        })),
+      );
+    }
+
+    const keepLatest = input.keepLatest ?? 10;
+    if (keepLatest > 0) {
+      const allRunRows = await this.db
+        .select({ id: auditRuns.id })
+        .from(auditRuns)
+        .orderBy(desc(auditRuns.startedAt), desc(auditRuns.id));
+      const staleIds = allRunRows.slice(keepLatest).map((row) => row.id);
+      if (staleIds.length > 0) {
+        await this.db.delete(auditIssues).where(inArray(auditIssues.runId, staleIds));
+        await this.db.delete(auditRuns).where(inArray(auditRuns.id, staleIds));
+      }
+    }
+
+    return this.toAuditRun(created);
+  }
+
+  async listAuditRuns(limit = 10): Promise<AuditRun[]> {
+    if (this.autoSchemaMigration) await this.ensureAuditTables();
+    const safeLimit = Math.max(1, Math.min(50, limit));
+    const rows = await this.db
+      .select()
+      .from(auditRuns)
+      .orderBy(desc(auditRuns.startedAt), desc(auditRuns.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toAuditRun(row));
+  }
+
+  async getAuditRunWithIssues(runId?: number): Promise<AuditRunWithIssues | null> {
+    if (this.autoSchemaMigration) await this.ensureAuditTables();
+    const runRows = runId !== undefined
+      ? await this.db.select().from(auditRuns).where(eq(auditRuns.id, runId)).limit(1)
+      : await this.db.select().from(auditRuns).orderBy(desc(auditRuns.startedAt), desc(auditRuns.id)).limit(1);
+    const runRow = runRows[0];
+    if (!runRow) return null;
+
+    const issueRows = await this.db
+      .select()
+      .from(auditIssues)
+      .where(eq(auditIssues.runId, runRow.id))
+      .orderBy(auditIssues.ignored, auditIssues.id);
+    return {
+      run: this.toAuditRun(runRow),
+      issues: issueRows.map((row) => this.toAuditIssue(row)),
+    };
+  }
+
+  async setAuditIssueIgnored(id: number, ignored: boolean): Promise<AuditIssue | null> {
+    if (this.autoSchemaMigration) await this.ensureAuditTables();
+    const [updated] = await this.db
+      .update(auditIssues)
+      .set({ ignored })
+      .where(eq(auditIssues.id, id))
+      .returning();
+    return updated ? this.toAuditIssue(updated) : null;
+  }
+
+  /* ── 邮件订阅与推送（P2.4）─────── */
+
+  private async ensureNewsletterTables(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS subscribers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'pending',
+      token_hash TEXT NOT NULL DEFAULT '',
+      confirmed_at TEXT,
+      unsubscribed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS subscribers_status_idx ON subscribers(status, id DESC)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS subscribers_token_hash_idx ON subscribers(token_hash)`);
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS post_newsletter_dispatches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      post_slug TEXT NOT NULL,
+      post_title TEXT NOT NULL DEFAULT '',
+      sent_count INTEGER NOT NULL DEFAULT 0,
+      failed_count INTEGER NOT NULL DEFAULT 0,
+      sent_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS post_newsletter_dispatches_post_idx ON post_newsletter_dispatches(post_id)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS post_newsletter_dispatches_sent_idx ON post_newsletter_dispatches(sent_at DESC, id DESC)`);
+  }
+
+  private toSubscriber(row: typeof subscribers.$inferSelect): Subscriber {
+    const status: SubscriberStatus = row.status === "active" || row.status === "unsubscribed"
+      ? row.status
+      : "pending";
+    return {
+      id: row.id,
+      email: row.email,
+      status,
+      tokenHash: row.tokenHash,
+      confirmedAt: row.confirmedAt ?? null,
+      unsubscribedAt: row.unsubscribedAt ?? null,
+      createdAt: row.createdAt,
+    };
+  }
+
+  private toNewsletterDispatch(row: typeof postNewsletterDispatches.$inferSelect): NewsletterDispatch {
+    return {
+      id: row.id,
+      postId: row.postId,
+      postSlug: row.postSlug,
+      postTitle: row.postTitle,
+      sentCount: row.sentCount,
+      failedCount: row.failedCount,
+      sentAt: row.sentAt,
+    };
+  }
+
+  async getSubscriberByEmail(email: string): Promise<Subscriber | null> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const rows = await this.db.select().from(subscribers).where(eq(subscribers.email, email)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async getSubscriberById(id: number): Promise<Subscriber | null> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const rows = await this.db.select().from(subscribers).where(eq(subscribers.id, id)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async getSubscriberByTokenHash(tokenHash: string): Promise<Subscriber | null> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    if (!tokenHash) return null;
+    const rows = await this.db.select().from(subscribers).where(eq(subscribers.tokenHash, tokenHash)).limit(1);
+    return rows[0] ? this.toSubscriber(rows[0]) : null;
+  }
+
+  async upsertPendingSubscriber(email: string, tokenHash: string): Promise<Subscriber> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const existing = await this.getSubscriberByEmail(email);
+    if (!existing) {
+      const [created] = await this.db
+        .insert(subscribers)
+        .values({
+          email,
+          status: "pending",
+          tokenHash,
+          confirmedAt: null,
+          unsubscribedAt: null,
+        })
+        .returning();
+      return this.toSubscriber(created);
+    }
+    if (existing.status === "active") return existing;
+    const [updated] = await this.db
+      .update(subscribers)
+      .set({
+        status: "pending",
+        tokenHash,
+        confirmedAt: null,
+        unsubscribedAt: null,
+      })
+      .where(eq(subscribers.id, existing.id))
+      .returning();
+    return this.toSubscriber(updated);
+  }
+
+  async confirmSubscriber(id: number, confirmedAt: string): Promise<Subscriber | null> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const [updated] = await this.db
+      .update(subscribers)
+      .set({
+        status: "active",
+        confirmedAt,
+        unsubscribedAt: null,
+        tokenHash: "",
+      })
+      .where(eq(subscribers.id, id))
+      .returning();
+    return updated ? this.toSubscriber(updated) : null;
+  }
+
+  async unsubscribeSubscriber(id: number, unsubscribedAt: string): Promise<Subscriber | null> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const [updated] = await this.db
+      .update(subscribers)
+      .set({
+        status: "unsubscribed",
+        unsubscribedAt,
+        tokenHash: "",
+      })
+      .where(eq(subscribers.id, id))
+      .returning();
+    return updated ? this.toSubscriber(updated) : null;
+  }
+
+  async listSubscribers(options: { status?: SubscriberStatus; query?: string; limit?: number } = {}): Promise<Subscriber[]> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const safeLimit = Math.max(1, Math.min(500, options.limit ?? 200));
+    const conditions: SQLWrapper[] = [];
+    if (options.status) {
+      conditions.push(eq(subscribers.status, options.status));
+    }
+    const query = options.query?.trim().toLowerCase() || "";
+    if (query) {
+      const pattern = `%${escapeLikePattern(query)}%`;
+      conditions.push(sql`lower(${subscribers.email}) LIKE ${pattern} ESCAPE '\\'`);
+    }
+    const rows = conditions.length > 0
+      ? await this.db.select().from(subscribers).where(and(...conditions)).orderBy(desc(subscribers.id)).limit(safeLimit)
+      : await this.db.select().from(subscribers).orderBy(desc(subscribers.id)).limit(safeLimit);
+    return rows.map((row) => this.toSubscriber(row));
+  }
+
+  async listActiveSubscribers(): Promise<Subscriber[]> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const rows = await this.db
+      .select()
+      .from(subscribers)
+      .where(eq(subscribers.status, "active"))
+      .orderBy(subscribers.id);
+    return rows.map((row) => this.toSubscriber(row));
+  }
+
+  async deleteSubscriber(id: number): Promise<boolean> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const deleted = await this.db.delete(subscribers).where(eq(subscribers.id, id)).returning({ id: subscribers.id });
+    return deleted.length > 0;
+  }
+
+  async getNewsletterDispatchByPostId(postId: number): Promise<NewsletterDispatch | null> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const rows = await this.db
+      .select()
+      .from(postNewsletterDispatches)
+      .where(eq(postNewsletterDispatches.postId, postId))
+      .limit(1);
+    return rows[0] ? this.toNewsletterDispatch(rows[0]) : null;
+  }
+
+  async upsertNewsletterDispatch(input: UpsertNewsletterDispatchInput): Promise<NewsletterDispatch> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const sentAt = input.sentAt ?? new Date().toISOString();
+    const [row] = await this.db
+      .insert(postNewsletterDispatches)
+      .values({
+        postId: input.postId,
+        postSlug: input.postSlug,
+        postTitle: input.postTitle,
+        sentCount: input.sentCount,
+        failedCount: input.failedCount,
+        sentAt,
+      })
+      .onConflictDoUpdate({
+        target: postNewsletterDispatches.postId,
+        set: {
+          postSlug: input.postSlug,
+          postTitle: input.postTitle,
+          sentCount: input.sentCount,
+          failedCount: input.failedCount,
+          sentAt,
+        },
+      })
+      .returning();
+    return this.toNewsletterDispatch(row);
+  }
+
+  async listNewsletterDispatches(limit = 30): Promise<NewsletterDispatch[]> {
+    if (this.autoSchemaMigration) await this.ensureNewsletterTables();
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    const rows = await this.db
+      .select()
+      .from(postNewsletterDispatches)
+      .orderBy(desc(postNewsletterDispatches.sentAt), desc(postNewsletterDispatches.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toNewsletterDispatch(row));
+  }
+
+  /* ── IndieWeb Webmention（P2.5）── */
+
+  private async ensureWebmentionTables(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS webmentions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
+      source_url TEXT NOT NULL,
+      target_url TEXT NOT NULL,
+      source_title TEXT NOT NULL DEFAULT '',
+      author_name TEXT NOT NULL DEFAULT '',
+      excerpt TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      verified_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS webmentions_source_target_idx ON webmentions(source_url, target_url)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS webmentions_post_status_idx ON webmentions(post_slug, status, id DESC)`);
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS webmention_outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
+      target_url TEXT NOT NULL,
+      endpoint_url TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'sent',
+      http_status INTEGER,
+      detail TEXT NOT NULL DEFAULT '',
+      sent_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS webmention_outbox_post_target_idx ON webmention_outbox(post_slug, target_url)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS webmention_outbox_sent_idx ON webmention_outbox(sent_at DESC, id DESC)`);
+  }
+
+  private toWebmention(row: typeof webmentions.$inferSelect): Webmention {
+    const status: WebmentionStatus = row.status === "approved" || row.status === "rejected"
+      ? row.status
+      : "pending";
+    return {
+      id: row.id,
+      postSlug: row.postSlug,
+      sourceUrl: row.sourceUrl,
+      targetUrl: row.targetUrl,
+      sourceTitle: row.sourceTitle,
+      authorName: row.authorName,
+      excerpt: row.excerpt,
+      status,
+      verifiedAt: row.verifiedAt ?? null,
+      createdAt: row.createdAt,
+    };
+  }
+
+  private toWebmentionOutbox(row: typeof webmentionOutbox.$inferSelect): WebmentionOutboxItem {
+    const status: WebmentionOutboxStatus = row.status === "no_endpoint" || row.status === "failed"
+      ? row.status
+      : "sent";
+    return {
+      id: row.id,
+      postSlug: row.postSlug,
+      targetUrl: row.targetUrl,
+      endpointUrl: row.endpointUrl,
+      status,
+      httpStatus: row.httpStatus ?? null,
+      detail: row.detail,
+      sentAt: row.sentAt,
+    };
+  }
+
+  async upsertWebmention(input: UpsertWebmentionInput): Promise<Webmention> {
+    if (this.autoSchemaMigration) await this.ensureWebmentionTables();
+    const verifiedAt = input.verifiedAt === undefined ? new Date().toISOString() : input.verifiedAt;
+    const existingRows = await this.db
+      .select()
+      .from(webmentions)
+      .where(and(eq(webmentions.sourceUrl, input.sourceUrl), eq(webmentions.targetUrl, input.targetUrl)))
+      .limit(1);
+    const existing = existingRows[0];
+    if (!existing) {
+      const [created] = await this.db
+        .insert(webmentions)
+        .values({
+          postSlug: input.postSlug,
+          sourceUrl: input.sourceUrl,
+          targetUrl: input.targetUrl,
+          sourceTitle: input.sourceTitle,
+          authorName: input.authorName,
+          excerpt: input.excerpt,
+          status: "pending",
+          verifiedAt,
+        })
+        .returning();
+      return this.toWebmention(created);
+    }
+    const [updated] = await this.db
+      .update(webmentions)
+      .set({
+        postSlug: input.postSlug,
+        sourceTitle: input.sourceTitle,
+        authorName: input.authorName,
+        excerpt: input.excerpt,
+        verifiedAt,
+      })
+      .where(eq(webmentions.id, existing.id))
+      .returning();
+    return this.toWebmention(updated);
+  }
+
+  async getApprovedWebmentions(postSlug: string): Promise<Webmention[]> {
+    if (this.autoSchemaMigration) await this.ensureWebmentionTables();
+    const rows = await this.db
+      .select()
+      .from(webmentions)
+      .where(and(eq(webmentions.postSlug, postSlug), eq(webmentions.status, "approved")))
+      .orderBy(desc(webmentions.id));
+    return rows.map((row) => this.toWebmention(row));
+  }
+
+  async listWebmentions(options: { status?: WebmentionStatus; limit?: number } = {}): Promise<Webmention[]> {
+    if (this.autoSchemaMigration) await this.ensureWebmentionTables();
+    const safeLimit = Math.max(1, Math.min(300, options.limit ?? 150));
+    const rows = options.status
+      ? await this.db.select().from(webmentions).where(eq(webmentions.status, options.status)).orderBy(desc(webmentions.id)).limit(safeLimit)
+      : await this.db.select().from(webmentions).orderBy(desc(webmentions.id)).limit(safeLimit);
+    return rows.map((row) => this.toWebmention(row));
+  }
+
+  async updateWebmentionStatus(id: number, status: WebmentionStatus): Promise<Webmention | null> {
+    if (this.autoSchemaMigration) await this.ensureWebmentionTables();
+    const [updated] = await this.db
+      .update(webmentions)
+      .set({ status })
+      .where(eq(webmentions.id, id))
+      .returning();
+    return updated ? this.toWebmention(updated) : null;
+  }
+
+  async deleteWebmention(id: number): Promise<boolean> {
+    if (this.autoSchemaMigration) await this.ensureWebmentionTables();
+    const deleted = await this.db.delete(webmentions).where(eq(webmentions.id, id)).returning({ id: webmentions.id });
+    return deleted.length > 0;
+  }
+
+  async upsertWebmentionOutbox(input: UpsertWebmentionOutboxInput): Promise<WebmentionOutboxItem> {
+    if (this.autoSchemaMigration) await this.ensureWebmentionTables();
+    const sentAt = input.sentAt ?? new Date().toISOString();
+    const [row] = await this.db
+      .insert(webmentionOutbox)
+      .values({
+        postSlug: input.postSlug,
+        targetUrl: input.targetUrl,
+        endpointUrl: input.endpointUrl,
+        status: input.status,
+        httpStatus: input.httpStatus ?? null,
+        detail: input.detail ?? "",
+        sentAt,
+      })
+      .onConflictDoUpdate({
+        target: [webmentionOutbox.postSlug, webmentionOutbox.targetUrl],
+        set: {
+          endpointUrl: input.endpointUrl,
+          status: input.status,
+          httpStatus: input.httpStatus ?? null,
+          detail: input.detail ?? "",
+          sentAt,
+        },
+      })
+      .returning();
+    return this.toWebmentionOutbox(row);
+  }
+
+  async listWebmentionOutbox(limit = 50): Promise<WebmentionOutboxItem[]> {
+    if (this.autoSchemaMigration) await this.ensureWebmentionTables();
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const rows = await this.db
+      .select()
+      .from(webmentionOutbox)
+      .orderBy(desc(webmentionOutbox.sentAt), desc(webmentionOutbox.id))
+      .limit(safeLimit);
+    return rows.map((row) => this.toWebmentionOutbox(row));
+  }
+
+  /* ── 双向链接索引（P2.2）───────── */
+
+  private async ensurePostLinksTable(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS post_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source_post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      target_slug TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS post_links_source_target_idx ON post_links(source_post_id, target_slug)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS post_links_target_slug_idx ON post_links(target_slug)`);
+  }
+
+  async syncPostLinks(postId: number, targetSlugs: string[]): Promise<void> {
+    if (this.autoSchemaMigration) await this.ensurePostLinksTable();
+    const unique = Array.from(
+      new Set(targetSlugs.map((slug) => slug.trim()).filter((slug) => slug.length > 0 && slug.length <= 160)),
+    );
+    await this.db.delete(postLinks).where(eq(postLinks.sourcePostId, postId));
+    if (unique.length === 0) return;
+    await this.db
+      .insert(postLinks)
+      .values(unique.map((targetSlug) => ({ sourcePostId: postId, targetSlug })))
+      .onConflictDoNothing();
+  }
+
+  async getAllPostLinks(): Promise<PostLinkRow[]> {
+    if (this.autoSchemaMigration) await this.ensurePostLinksTable();
+    return this.db
+      .select({
+        sourcePostId: postLinks.sourcePostId,
+        targetSlug: postLinks.targetSlug,
+      })
+      .from(postLinks);
   }
 }

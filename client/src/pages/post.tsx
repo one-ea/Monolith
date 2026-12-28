@@ -3,16 +3,22 @@ import { useParams } from "wouter";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { fetchPost, LockedPostError, ApiError, type Post, type LockInfo } from "@/lib/api";
+import { fetchLinkGraph, fetchPost, LockedPostError, ApiError, type Post, type LockInfo } from "@/lib/api";
 import { UnlockGate } from "@/components/unlock-gate";
 import { renderMarkdown, renderMarkdownAsync, extractHeadings, hasMathFormula, isKatexLoaded } from "@/lib/markdown";
 import { handleCopyCodeClick } from "@/lib/copy-code";
+import { useMermaidRenderer } from "@/hooks/use-mermaid";
 import { Icon } from "@/components/ui/icon";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
+import { QuoteCardDialog, SelectionQuoteToolbar, type SelectedQuoteState } from "@/components/quote-card-dialog";
 import { ReadingControls, useReadingPreferences } from "@/components/reading-controls";
 import { TableOfContents, ReadingProgressBar } from "@/components/toc";
 import { SeoHead } from "@/components/seo-head";
 import { CommentsSection } from "@/components/comments";
+import { PostWebmentions } from "@/components/post-webmentions";
+import { NewsletterBox } from "@/components/newsletter-box";
 import { RelatedPosts } from "@/components/related-posts";
+import { PostBacklinks } from "@/components/post-backlinks";
 import { SeriesNav } from "@/components/series-nav";
 import { PostReactions } from "@/components/post-reactions";
 import { PostRevisions } from "@/components/post-revisions";
@@ -21,6 +27,7 @@ import { useSiteSettings } from "@/lib/site-settings";
 import { formatSiteDate } from "@/lib/date-format";
 import { tagHueClass } from "@/lib/tag-color";
 import { estimateReadingMinutes, shouldIgnoreReadingShortcut } from "@/lib/reading-mode";
+import { resolveLightboxClick, type LightboxImageItem } from "@/lib/prose-images";
 
 const renderedPostCache = new Map<string, {
   htmlContent: string;
@@ -40,6 +47,10 @@ export function PostPage() {
   const [lockedLocks, setLockedLocks] = useState<LockInfo[]>([]);
   const [readingMode, setReadingMode] = useState(false);
   const [readingProgress, setReadingProgress] = useState(0);
+  const [lightboxImages, setLightboxImages] = useState<LightboxImageItem[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [activeQuote, setActiveQuote] = useState<SelectedQuoteState | null>(null);
+  const [quoteDialogOpen, setQuoteDialogOpen] = useState(false);
   const { preferences, updatePreference, resetPreferences } = useReadingPreferences();
   const requestIdRef = useRef(0);
 
@@ -127,6 +138,20 @@ export function PostPage() {
   // 提取标题列表（用于 TOC）和 Markdown 渲染
   const [headings, setHeadings] = useState<{ id: string; text: string; level: number }[]>([]);
   const [htmlContent, setHtmlContent] = useState("");
+  const [wikilinkTitleMap, setWikilinkTitleMap] = useState<ReadonlyMap<string, string> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchLinkGraph()
+      .then((graph) => {
+        if (cancelled) return;
+        setWikilinkTitleMap(new Map(graph.nodes.map((node) => [node.slug, node.title])));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!post) {
@@ -135,7 +160,7 @@ export function PostPage() {
       return;
     }
 
-    const cacheKey = getRenderedPostCacheKey(post);
+    const cacheKey = `${getRenderedPostCacheKey(post)}:${wikilinkTitleMap ? wikilinkTitleMap.size : 0}`;
     const cached = renderedPostCache.get(cacheKey);
     if (cached) {
       setHeadings(cached.headings);
@@ -143,12 +168,13 @@ export function PostPage() {
       return;
     }
 
+    const renderOptions = wikilinkTitleMap ? { wikilinkTitleMap } : undefined;
     const nextHeadings = extractHeadings(post.content);
-    const nextHtmlContent = renderMarkdown(post.content);
+    const nextHtmlContent = renderMarkdown(post.content, renderOptions);
     setHeadings(nextHeadings);
     setHtmlContent(nextHtmlContent);
 
-    if (!hasMathFormula(post.content) || isKatexLoaded()) {
+    if (wikilinkTitleMap && (!hasMathFormula(post.content) || isKatexLoaded())) {
       renderedPostCache.set(cacheKey, {
         headings: nextHeadings,
         htmlContent: nextHtmlContent,
@@ -156,14 +182,20 @@ export function PostPage() {
       return;
     }
 
+    if (!hasMathFormula(post.content) || isKatexLoaded()) {
+      return;
+    }
+
     let cancelled = false;
-    void renderMarkdownAsync(post.content)
+    void renderMarkdownAsync(post.content, renderOptions)
       .then((mathHtml) => {
         if (cancelled) return;
-        renderedPostCache.set(cacheKey, {
-          headings: nextHeadings,
-          htmlContent: mathHtml,
-        });
+        if (wikilinkTitleMap) {
+          renderedPostCache.set(cacheKey, {
+            headings: nextHeadings,
+            htmlContent: mathHtml,
+          });
+        }
         // innerHTML 替换会生成新的标题节点；headings 必须换成新数组引用，
         // TableOfContents 的 [headings] effect 才会重新绑定观察器
         setHeadings([...nextHeadings]);
@@ -174,10 +206,11 @@ export function PostPage() {
     return () => {
       cancelled = true;
     };
-  }, [post]);
+  }, [post, wikilinkTitleMap]);
 
   // 图片渐进淡入（Intersection Observer）
   const contentRef = useRef<HTMLDivElement>(null);
+  useMermaidRenderer(contentRef, htmlContent);
 
   // 石碑阅读模式下跟踪实时阅读进度（%），并在正文加载 / 排版 / KaTeX 重排导致文档高度变化时同步重算
   useEffect(() => {
@@ -343,6 +376,20 @@ export function PostPage() {
 
   const readingMinutes = estimateReadingMinutes(post.content);
   const rssEnabled = settings.rss_enabled !== "false";
+  const pageUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/posts/${post.slug}`
+      : `/posts/${post.slug}`;
+
+  const handleProseClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    handleCopyCodeClick(event);
+    const resolved = resolveLightboxClick(contentRef.current, event.target);
+    if (resolved) {
+      event.preventDefault();
+      setLightboxImages(resolved.images);
+      setLightboxIndex(resolved.index);
+    }
+  };
 
   return (
     <>
@@ -378,7 +425,7 @@ export function PostPage() {
         {/* 主内容区 */}
         <article className="post-content py-[28px] lg:py-[48px]">
           {readingMode && (
-            <div className="reading-stele-bar mb-[20px] flex flex-wrap items-center justify-between gap-[10px] pb-[14px]">
+            <div className="reading-stele-bar mb-[20px] flex flex-wrap items-center justify-between gap-[10px] pb-[14px] print:hidden">
               <div className="flex min-w-0 items-center gap-[8px]">
                 <span className="shrink-0 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.08em]">石碑阅读</span>
                 <span aria-hidden="true">·</span>
@@ -401,7 +448,7 @@ export function PostPage() {
             </div>
           )}
 
-          <div className="mb-[32px] flex items-center justify-between gap-[12px] animate-fade-in">
+          <div className="mb-[32px] flex items-center justify-between gap-[12px] animate-fade-in print:hidden">
             <Link href="/" className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-x-[2px] hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <Icon name="arrow-left" className="h-[14px] w-[14px]" />返回首页
             </Link>
@@ -447,23 +494,27 @@ export function PostPage() {
 
           {/* 移动端 TOC（显示在正文上方） */}
           {headings.length >= 2 && (
-            <div className="mb-[24px] xl:hidden">
+            <div className="mb-[24px] xl:hidden print:hidden">
               <TableOfContents headings={headings} />
             </div>
           )}
 
+          <p className="print-only hidden mb-[16px] font-mono text-[11px] text-foreground">
+            原文地址：{pageUrl} · 更新于 {formatSiteDate(post.updatedAt, dateSettings)}
+          </p>
+
           <Separator className="mb-[32px] bg-border/30" />
 
-          {/* 文章正文，同时处理代码块复制逻辑 */}
+          {/* 文章正文，同时处理代码块复制与图片灯箱 */}
           <div 
             ref={contentRef}
             className="prose-monolith animate-fade-in delay-3" 
             dangerouslySetInnerHTML={{ __html: htmlContent }} 
-            onClick={handleCopyCodeClick}
+            onClick={handleProseClick}
           />
 
-          <Separator className="mt-[48px] bg-border/30" />
-          <div className="mt-[24px] flex items-center justify-between flex-wrap gap-[16px] animate-fade-in delay-4">
+          <Separator className="mt-[48px] bg-border/30 print:hidden" />
+          <div className="mt-[24px] flex items-center justify-between flex-wrap gap-[16px] animate-fade-in delay-4 print:hidden">
             <div className="flex flex-wrap items-center gap-[14px]">
               <Link href="/" className="inline-flex min-h-[44px] items-center gap-[6px] rounded-md text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-x-[2px] hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 <Icon name="arrow-left" className="h-[14px] w-[14px]" />返回首页
@@ -486,40 +537,83 @@ export function PostPage() {
           </div>
 
           {/* 表情反应 */}
-          <PostReactions slug={post.slug} />
+          <div className="print:hidden">
+            <PostReactions slug={post.slug} />
 
-          {/* 修订历史：有存档快照时才渲染 */}
-          <PostRevisions slug={post.slug} />
+            {/* 修订历史：有存档快照时才渲染 */}
+            <PostRevisions slug={post.slug} />
 
-          {/* 系列导航 */}
-          {post.seriesSlug && (
-            <SeriesNav seriesSlug={post.seriesSlug} currentSlug={post.slug} />
-          )}
+            {/* 系列导航 */}
+            {post.seriesSlug && (
+              <SeriesNav seriesSlug={post.seriesSlug} currentSlug={post.slug} />
+            )}
 
-          {/* 相关推荐 */}
-          <RelatedPosts currentSlug={post.slug} currentTags={post.tags} />
+            {/* 双向链接与反向引用 */}
+            <PostBacklinks currentSlug={post.slug} />
 
-          {/* 评论区 */}
-          <CommentsSection slug={post.slug} />
+            {/* 外部提及与引用（IndieWeb Webmention） */}
+            <div className="print:hidden">
+              <PostWebmentions slug={post.slug} />
+            </div>
+
+            {/* 相关推荐 */}
+            <RelatedPosts currentSlug={post.slug} currentTags={post.tags} />
+
+            {/* 邮件订阅 */}
+            <div className="print:hidden">
+              <NewsletterBox variant="card" />
+            </div>
+
+            {/* 评论区 */}
+            <CommentsSection slug={post.slug} />
+          </div>
         </article>
 
         {/* 桌面端 TOC 侧边栏 */}
         {headings.length >= 2 && (
-          <div className="hidden xl:block">
+          <div className="hidden xl:block print:hidden">
             <TableOfContents headings={headings} />
           </div>
         )}
       </div>
-      {/* 阅读模式控制面板 */}
-      <ReadingControls
-        isActive={readingMode}
-        onClose={() => setReadingMode(false)}
-        preferences={preferences}
-        updatePreference={updatePreference}
-        onReset={resetPreferences}
-        progress={readingProgress}
-        readingMinutes={readingMinutes}
+      {/* 划词引用工具栏与海报弹窗 */}
+      <SelectionQuoteToolbar
+        containerRef={contentRef}
+        title={post.title}
+        pageUrl={pageUrl}
+        onOpenCard={(quote) => {
+          setActiveQuote(quote);
+          setQuoteDialogOpen(true);
+        }}
       />
+      <QuoteCardDialog
+        open={quoteDialogOpen}
+        onOpenChange={setQuoteDialogOpen}
+        quote={activeQuote}
+        siteTitle={settings.site_title || "Monolith"}
+        postTitle={post.title}
+        postSlug={post.slug}
+        dateLabel={formatSiteDate(post.updatedAt || post.createdAt, dateSettings)}
+        pageUrl={pageUrl}
+      />
+      {/* 正文图片全屏灯箱 */}
+      <ImageLightbox
+        images={lightboxImages}
+        index={lightboxIndex}
+        onIndexChange={setLightboxIndex}
+      />
+      {/* 阅读模式控制面板 */}
+      <div className="print:hidden">
+        <ReadingControls
+          isActive={readingMode}
+          onClose={() => setReadingMode(false)}
+          preferences={preferences}
+          updatePreference={updatePreference}
+          onReset={resetPreferences}
+          progress={readingProgress}
+          readingMinutes={readingMinutes}
+        />
+      </div>
     </>
   );
 }

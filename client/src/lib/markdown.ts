@@ -1,6 +1,7 @@
 import { marked } from "marked";
 import hljs from "highlight.js/lib/core";
 import DOMPurify from "dompurify";
+import { expandWikilinksToMarkdown } from "@monolith/seo-core";
 import { hasMathFormula, replaceMathFormulas } from "./markdown-math";
 
 export { hasMathFormula };
@@ -122,6 +123,22 @@ renderer.code = ({ text, lang }: { text: string; lang?: string }) => {
     }
   }
 
+  const copyIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
+  const copyBtn = `<button class="copy-code-btn" aria-label="复制代码">${copyIcon}</button>`;
+
+  // Mermaid 围栏块：保留转义源码作为加载前 / 失败 / 非 JS 环境的优雅降级，客户端按需异步替换为 SVG
+  if (displayLanguage.toLowerCase() === "mermaid") {
+    const headerLabel = title || "mermaid";
+    const header = title
+      ? `<div class="code-title-bar"><span class="code-title-dots"><span></span><span></span><span></span></span><span class="code-title-text">${escapeHtml(headerLabel)}</span>${copyBtn}</div>`
+      : `<div class="code-header"><span class="code-lang">mermaid</span>${copyBtn}</div>`;
+    return `<div class="code-block-wrapper has-header mermaid-block" data-mermaid-block>
+      ${header}
+      <div class="mermaid-diagram" data-mermaid-diagram hidden></div>
+      <pre class="hljs mermaid-source"><code class="language-mermaid">${escapeHtml(text)}</code></pre>
+    </div>`;
+  }
+
   // 检测是否为 diff 语言（特殊高亮 +/- 行）
   const isDiff = language === "diff";
 
@@ -158,10 +175,6 @@ renderer.code = ({ text, lang }: { text: string; lang?: string }) => {
 
 
   const langLabel = `<span class="code-lang">${escapeHtml(language || displayLanguage)}</span>`;
-
-  const copyIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
-
-  const copyBtn = `<button class="copy-code-btn" aria-label="复制代码">${copyIcon}</button>`;
 
   const hasTitle = title ? " has-title" : "";
   const hasLineNums = showLineNumbers ? " has-line-numbers" : "";
@@ -361,15 +374,33 @@ function renderMathWithLoadedKatex(md: string, katex: KatexRenderer): string {
   });
 }
 
+export function hasMermaidBlock(md: string): boolean {
+  if (!md) return false;
+  const lines = md.replace(/\r\n?/g, "\n").split("\n");
+  for (const line of lines) {
+    const trimmed = line.trimStart();
+    if (/^(`{3,}|~{3,})\s*mermaid(?:\s|$|\{)/i.test(trimmed)) return true;
+  }
+  return false;
+}
+
+export interface RenderMarkdownOptions {
+  /** 可选公开文章标题映射；若传入，则仅展开映射内存在的 [[slug]]（避免泄漏受锁/不存在文章） */
+  wikilinkTitleMap?: ReadonlyMap<string, string>;
+}
+
 /**
  * 渲染 Markdown 为 HTML（已通过 DOMPurify 净化，防 XSS）
  * 若 KaTeX 尚未按需加载，则同步跳过公式渲染以保证首屏零阻塞；
  * 含数学公式的页面可调用 renderMarkdownAsync 完成懒加载后二次渲染。
  */
-export function renderMarkdown(md: string): string {
-  const mathProcessed = katexModule && hasMathFormula(md)
-    ? renderMathWithLoadedKatex(md, katexModule)
+export function renderMarkdown(md: string, options?: RenderMarkdownOptions): string {
+  const withWikilinks = options?.wikilinkTitleMap
+    ? expandWikilinksToMarkdown(md, (slug) => options.wikilinkTitleMap!.get(slug) ?? null)
     : md;
+  const mathProcessed = katexModule && hasMathFormula(withWikilinks)
+    ? renderMathWithLoadedKatex(withWikilinks, katexModule)
+    : withWikilinks;
   const raw = marked.parse(mathProcessed, { async: false }) as string;
   // 净化 HTML，允许 iframe（B站/YouTube 嵌入）和代码块复制按钮所需的 data 属性
   return DOMPurify.sanitize(raw, {
@@ -383,6 +414,7 @@ export function renderMarkdown(md: string): string {
       "allow", "allowfullscreen", "frameborder", "scrolling",
       "playsinline", "preload", "controls",
       "loading", "decoding", "data-lazy-img",
+      "data-mermaid-block", "data-mermaid-diagram", "hidden",
       "target", "rel", "download",
       "xmlns", "encoding", "mathvariant", "stretchy", "fence",
       "separator", "accent", "accentunder", "lspace", "rspace",
@@ -395,11 +427,11 @@ export function renderMarkdown(md: string): string {
   });
 }
 
-export async function renderMarkdownAsync(md: string): Promise<string> {
+export async function renderMarkdownAsync(md: string, options?: RenderMarkdownOptions): Promise<string> {
   if (hasMathFormula(md) && !katexModule) {
     await ensureKatexLoaded();
   }
-  return renderMarkdown(md);
+  return renderMarkdown(md, options);
 }
 
 

@@ -20,6 +20,7 @@ const NAV_GROUPS: {
       { href: "/admin/comments", icon: "message", label: "互动审核" },
       { href: "/admin/friends", icon: "link2", label: "友链管理" },
       { href: "/admin/guestbook", icon: "message", label: "留言板" },
+      { href: "/admin/notes", icon: "note", label: "碎碎念" },
     ],
   },
   {
@@ -28,6 +29,9 @@ const NAV_GROUPS: {
       { href: "/admin/media", icon: "image", label: "媒体资产" },
       { href: "/admin/analytics", icon: "chart", label: "运营洞察" },
       { href: "/admin/seo", icon: "sparkles", label: "搜索优化" },
+      { href: "/admin/audit", icon: "hourglass", label: "风化报告" },
+      { href: "/admin/newsletter", icon: "mail", label: "邮件订阅" },
+      { href: "/admin/webmentions", icon: "globe", label: "Webmention" },
       { href: "/admin/access", icon: "shield-check", label: "访问控制" },
       { href: "/admin/backup", icon: "harddrive", label: "备份恢复" },
     ],

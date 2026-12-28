@@ -38,7 +38,7 @@ export function PrivacyPage() {
       />
       <h1 className="text-[28px] font-semibold tracking-[-0.02em]">隐私政策</h1>
       <p className="text-[13px] text-muted-foreground mt-[4px] mb-[24px]">
-        最后更新：2026-12-22 · Last updated: 2026-12-22
+        最后更新：2026-12-28 · Last updated: 2026-12-28
       </p>
       <div className="prose-monolith space-y-[24px]">
         <section>
@@ -74,10 +74,15 @@ export function PrivacyPage() {
                   <td className="py-[8px] pr-[12px]">User-Agent</td>
                   <td className="py-[8px]">响应式优化</td>
                 </tr>
-                <tr>
+                <tr className="border-b border-border/10">
                   <td className="py-[8px] pr-[12px]">评论者昵称</td>
                   <td className="py-[8px] pr-[12px]">用户主动填写</td>
                   <td className="py-[8px]">公开展示</td>
+                </tr>
+                <tr>
+                  <td className="py-[8px] pr-[12px]">订阅邮箱与确认/退订时间（仅开启订阅时）</td>
+                  <td className="py-[8px] pr-[12px]">用户主动填写并双确认</td>
+                  <td className="py-[8px]">公开新文章推送（Resend）</td>
                 </tr>
               </tbody>
             </table>
@@ -180,6 +185,7 @@ export function PrivacyPage() {
           <ul>
             <li>所有数据存储在 Cloudflare 边缘网络（Workers + D1/R2），位于就近的数据中心</li>
             <li>评论者邮箱仅用于管理员审核通知，不会在评论旁公开显示；评论头像在本地渲染，不请求第三方头像服务</li>
+            <li>邮件订阅采用双确认（Double Opt-In），确认令牌仅存 SHA-256 哈希，经由 Resend 投递并附一键退订链接；可联系站点管理员按邮箱彻底删除数据（GDPR）</li>
             <li>我们不出售、共享或传输用户数据给第三方</li>
           </ul>
         </section>
