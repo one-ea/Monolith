@@ -67,6 +67,12 @@
           : mode;
         document.documentElement.setAttribute('data-mode', d);
         document.documentElement.setAttribute('data-theme', design);
+        // 站点强调色（0-359 色相）：由 Pages Function 随首屏注入，避免首帧用默认主色再跳变
+        var accent = site && /^\d{1,3}$/.test(String(site.accent)) ? Number(site.accent) : -1;
+        if (accent >= 0 && accent <= 360) {
+          document.documentElement.setAttribute('data-accent', '');
+          document.documentElement.style.setProperty('--accent-hue', String(accent % 360));
+        }
         // 清理历史遗留的 <html class="dark">：dark: 变体现在只认 data-mode，旧类会让它在亮色下误触发
         document.documentElement.classList.remove('dark');
         // 移除历史风格轴（液态玻璃已下线，玻璃风格由 Apple Theme 承担）

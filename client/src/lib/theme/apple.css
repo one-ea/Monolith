@@ -69,6 +69,7 @@
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Work Sans", "Inter", "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Work Sans", "Inter", "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", sans-serif;
   --font-code: ui-monospace, "SF Mono", "SFMono-Regular", "Cascadia Code", "Fira Code", Consolas, monospace;
+  --font-mono: "SF Mono", "SFMono-Regular", ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
 
   /* 排版角色：紧凑精致层级，避免过度粗体 */
   --type-display-weight: 680;

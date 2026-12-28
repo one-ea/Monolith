@@ -403,11 +403,22 @@ function normalizeSiteTimezone(value: unknown): string {
   }
 }
 
+/** 全局强调色：0–359 的整数色相；空串 = 各主题默认主色 */
+function normalizeThemeAccent(value: unknown): string {
+  const text = typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
+  if (!/^\d{1,3}$/.test(text)) return "";
+  const hue = Number(text);
+  return hue <= 360 ? String(hue % 360) : "";
+}
+
 function normalizeSettings(settings: unknown): Record<string, string> | undefined {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return undefined;
   const normalized = { ...(settings as Record<string, string>) };
   if (Object.prototype.hasOwnProperty.call(normalized, "site_timezone")) {
     normalized.site_timezone = normalizeSiteTimezone(normalized.site_timezone);
+  }
+  if (Object.prototype.hasOwnProperty.call(normalized, "site_theme_accent")) {
+    normalized.site_theme_accent = normalizeThemeAccent(normalized.site_theme_accent);
   }
   if (Object.prototype.hasOwnProperty.call(normalized, "indexnow_key")) {
     normalized.indexnow_key = typeof normalized.indexnow_key === "string" ? normalized.indexnow_key.trim().slice(0, 128) : "";
@@ -1569,6 +1580,7 @@ app.get("/api/settings/public", async (c) => {
     webmention_enabled: all.webmention_enabled === "true" ? "true" : "false",
     site_theme_mode: all.site_theme_mode === "light" || all.site_theme_mode === "dark" ? all.site_theme_mode : "system",
     site_theme_design: all.site_theme_design === "apple" || all.site_theme_design === "pixel" ? all.site_theme_design : "classic",
+    site_theme_accent: normalizeThemeAccent(all.site_theme_accent),
     custom_theme_json: (() => {
       const raw = all.custom_theme_json || "";
       if (!raw.trim()) return "";

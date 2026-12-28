@@ -17,9 +17,13 @@ async function loadSiteTheme(env: ApiEnv, url: URL): Promise<string> {
       site_theme_mode: mode,
       site_theme_design: design,
       custom_theme_json: customThemeJson,
+      site_theme_accent: accentRaw,
     } = await response.json() as Record<string, unknown>;
     if (mode !== "light" && mode !== "dark" && mode !== "system") return "";
     if (design !== "classic" && design !== "apple" && design !== "pixel") return "";
+    const accent = typeof accentRaw === "string" && /^\d{1,3}$/.test(accentRaw) && Number(accentRaw) <= 360
+      ? Number(accentRaw) % 360
+      : undefined;
     let styleTag = "";
     if (typeof customThemeJson === "string" && customThemeJson.trim()) {
       const validated = validateCustomThemeJson(customThemeJson);
@@ -28,7 +32,7 @@ async function loadSiteTheme(env: ApiEnv, url: URL): Promise<string> {
         if (css) styleTag = `<style id="monolith-custom-theme">${css}</style>`;
       }
     }
-    const script = `<script>window.__MONOLITH_SITE_THEME__=${JSON.stringify({ mode, design })};</script>${styleTag}`;
+    const script = `<script>window.__MONOLITH_SITE_THEME__=${JSON.stringify({ mode, design, accent })};</script>${styleTag}`;
     cachedTheme = { origin: url.origin, script, expires: Date.now() + 15_000 };
     return script;
   } catch {

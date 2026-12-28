@@ -59,7 +59,7 @@ export function ArticleCard({ post, priority = false }: { post: PostMeta; priori
   const meta = (
     <div className="mb-[10px] flex flex-wrap items-center gap-[8px]">
       {post.pinned && (
-        <Badge variant="outline" className="h-[24px] rounded-[4px] border-amber-500/30 bg-amber-500/10 px-[8px] text-[12px] font-normal tracking-normal text-amber-500/90">
+        <Badge variant="outline" className="h-[24px] rounded-[4px] border-amber-600/35 bg-amber-500/12 px-[8px] text-[12px] font-normal tracking-normal text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/12 dark:text-amber-300">
           <Icon name="pin" className="h-[12px] w-[12px]" />
           置顶
         </Badge>

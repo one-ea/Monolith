@@ -8,6 +8,7 @@
 @import "./lib/theme/apple.css";
 @import "./lib/theme/pixel.css";
 @import "./lib/theme/motion.css";
+@import "./lib/theme/signature.css";
 
 /* 暗色变体只认主题引擎写入的 data-mode。不要再加 `.dark *` 分支：
    <html> 历史上带过写死的 class="dark"，那个分支会在亮色模式下恒命中。 */
@@ -261,6 +262,10 @@
   --code-title-bg: oklch(0.18 0.006 220);
   --code-title-border: oklch(1 0 0 / 6%);
   --code-title-text: oklch(0.55 0 0);
+  --page-grid-x: color-mix(in oklch, var(--foreground) 4.5%, transparent);
+  --page-grid-y: color-mix(in oklch, var(--foreground) 3.8%, transparent);
+  --hero-grid-x: color-mix(in oklch, var(--foreground) 10%, transparent);
+  --hero-grid-y: color-mix(in oklch, var(--foreground) 8%, transparent);
   --code-line-text: oklch(0.35 0 0);
   --code-line-num-bg: var(--code-bg);
   --code-copy-bg: oklch(1 0 0 / 4%);
@@ -502,6 +507,10 @@
   --code-title-bg: oklch(0.93 0.002 250);
   --code-title-border: oklch(0 0 0 / 8%);
   --code-title-text: oklch(0.45 0 0);
+  --page-grid-x: color-mix(in oklch, var(--foreground) 7%, transparent);
+  --page-grid-y: color-mix(in oklch, var(--foreground) 6%, transparent);
+  --hero-grid-x: color-mix(in oklch, var(--foreground) 13%, transparent);
+  --hero-grid-y: color-mix(in oklch, var(--foreground) 11%, transparent);
   --code-line-text: oklch(0.65 0 0);
   --code-line-num-bg: var(--code-bg);
   --code-copy-bg: oklch(0.93 0 0);
@@ -652,8 +661,8 @@
     -webkit-overflow-scrolling: touch;
     -webkit-tap-highlight-color: transparent;
     background-image:
-      linear-gradient(to right, color-mix(in oklch, var(--border) 12%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklch, var(--border) 10%, transparent) 1px, transparent 1px);
+      linear-gradient(to right, var(--page-grid-x) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--page-grid-y) 1px, transparent 1px);
     background-size: 96px 96px;
     background-position: center top;
   }
@@ -695,8 +704,8 @@
   }
   .hero-grid {
     background-image:
-      linear-gradient(to right, color-mix(in oklch, var(--border) 34%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklch, var(--border) 28%, transparent) 1px, transparent 1px);
+      linear-gradient(to right, var(--hero-grid-x) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--hero-grid-y) 1px, transparent 1px);
     background-size: 56px 56px;
     mask-image: linear-gradient(to bottom, black 0%, transparent 72%);
   }
@@ -926,7 +935,7 @@
   padding: 2px 7px;
   margin: 0 2px;
   font-size: 13px;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
   background: var(--prose-code-bg);
   border: 1px solid var(--prose-code-border);
   border-radius: 5px;
@@ -976,7 +985,7 @@
   font-size: 13px;
   line-height: 1.85;
   letter-spacing: 0;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 @media (max-width: 768px) {
@@ -1039,7 +1048,7 @@
   font-size: 13px;
   line-height: 1.85;
   letter-spacing: 0;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 .prose-monolith pre code {
@@ -1160,7 +1169,7 @@
   color: var(--code-lang-text);
   pointer-events: none;
   user-select: none;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1225,7 +1234,7 @@
   border-radius: 8px 8px 0 0;
   font-size: 12px;
   color: var(--code-title-text);
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-family: var(--font-mono);
   overflow: hidden;
   position: sticky;
   left: 0;
