@@ -9,7 +9,7 @@ describe("parseFriendFeedXml", () => {
           <guid>post-1</guid>
           <title><![CDATA[边缘计算 &amp; 设计]]></title>
           <link>https://friend.example.com/posts/1</link>
-          <description><![CDATA[<p>你好 <b>世界</b></p><script>alert(1)</script>]]></description>
+          <description><![CDATA[<p>你好 <b>世界</b></p><script>alert(1)</script ><style>body{color:red}</style foo="x"><script>dropped]]></description>
           <pubDate>Sun, 27 Dec 2026 08:00:00 GMT</pubDate>
         </item>
         <item>

@@ -9,7 +9,7 @@ import {
 describe("content-audit helpers", () => {
   it("extracts links and images linearly while skipping code fences, inline code, data URIs, and relative links", () => {
     const markdown = [
-      "Intro [Docs](https://example.com/docs \"title\") and [Home](/posts/local) and [Mail](mailto:a@b.com).",
+      "Intro [Docs](https://example.com/docs \"title\") and [Home](/posts/local) and [Mail](mailto:a@b.com) and [Legacy](vbscript:msgbox(1)).",
       "Inline code `[skip](https://code.example.com)` and `![skip](https://code.example.com/a.png)`.",
       "```md",
       "[fence](https://fence.example.com)",

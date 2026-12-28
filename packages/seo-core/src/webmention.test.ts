@@ -53,13 +53,13 @@ describe("webmention helpers", () => {
   it("extracts plain-text metadata and strips HTML tags", () => {
     const html = `
       <html><head>
-        <title><b>Hello</b> &amp; World</title>
+        <title><b>Hello</b> &amp; World &amp;lt;safe&amp;gt;</title>
         <meta name="author" content="Alice &lt;Dev&gt;">
         <meta property="og:description" content="Great &quot;edge&quot; article">
       </head></html>
     `;
     expect(extractWebmentionMetadata(html, "https://alice.example.com/post-1")).toEqual({
-      sourceTitle: "Hello & World",
+      sourceTitle: "Hello & World &lt;safe&gt;",
       authorName: "Alice",
       excerpt: 'Great "edge" article',
     });

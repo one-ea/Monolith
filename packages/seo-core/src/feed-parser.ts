@@ -18,36 +18,109 @@ const DEFAULT_MAX_ITEMS = 10;
 const MAX_TITLE_LENGTH = 160;
 const MAX_SUMMARY_LENGTH = 240;
 
+const XML_NAMED_ENTITIES = new Map<string, string>([
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+  ["amp", "&"],
+]);
+
 function decodeXmlEntities(raw: string): string {
+  // 单遍解码，避免 &amp;lt; 被二次反转义成 <
   return raw
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&#(\d+);/g, (_, dec: string) => {
-      const code = Number.parseInt(dec, 10);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
-    })
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
-      const code = Number.parseInt(hex, 16);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
-    })
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
+    .replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|quot|apos|amp);/g, (match, entity: string) => {
+      if (entity.startsWith("#x")) {
+        const code = Number.parseInt(entity.slice(2), 16);
+        return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+      }
+      if (entity.startsWith("#")) {
+        const code = Number.parseInt(entity.slice(1), 10);
+        return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+      }
+      return XML_NAMED_ENTITIES.get(entity) ?? match;
+    });
+}
+
+function isTagNameBoundary(ch: string | undefined): boolean {
+  return ch === undefined || ch === ">" || ch === "/" || ch === " " || ch === "\t" || ch === "\r" || ch === "\n";
+}
+
+function stripElementWithContent(input: string, tagName: string): string {
+  // 线性扫描移除 <tag>...</tag>（兼容 </script > 等带空白或属性闭合标签及未闭合标签）
+  const openToken = `<${tagName}`;
+  const closeToken = `</${tagName}`;
+  const lower = input.toLowerCase();
+  let out = "";
+  let cursor = 0;
+
+  while (cursor < input.length) {
+    const start = lower.indexOf(openToken, cursor);
+    if (start === -1) {
+      out += input.slice(cursor);
+      break;
+    }
+    if (!isTagNameBoundary(lower[start + openToken.length])) {
+      out += input.slice(cursor, start + openToken.length);
+      cursor = start + openToken.length;
+      continue;
+    }
+    out += `${input.slice(cursor, start)} `;
+    const openEnd = input.indexOf(">", start + openToken.length);
+    if (openEnd === -1) break;
+    if (input[openEnd - 1] === "/") {
+      cursor = openEnd + 1;
+      continue;
+    }
+
+    let searchFrom = openEnd + 1;
+    let closeEnd = -1;
+    while (searchFrom < input.length) {
+      const closeStart = lower.indexOf(closeToken, searchFrom);
+      if (closeStart === -1) break;
+      if (!isTagNameBoundary(lower[closeStart + closeToken.length])) {
+        searchFrom = closeStart + closeToken.length;
+        continue;
+      }
+      const tagEnd = input.indexOf(">", closeStart + closeToken.length);
+      if (tagEnd !== -1) closeEnd = tagEnd;
+      break;
+    }
+    if (closeEnd === -1) break;
+    cursor = closeEnd + 1;
+  }
+
+  return out;
+}
+
+function stripRemainingTags(input: string): string {
+  let out = "";
+  let inTag = false;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (ch === "<") {
+      inTag = true;
+      continue;
+    }
+    if (ch === ">") {
+      if (inTag) {
+        inTag = false;
+        out += " ";
+      }
+      continue;
+    }
+    if (!inTag) out += ch;
+  }
+  return out;
 }
 
 function stripTagsToPlainText(raw: string, maxLen: number): string {
-  // 去掉 script/style 内容与全部标签，避免任何危险片段残留
+  // 线性移除 script/style 内容与全部标签，避免正则过滤绕过或残留
   const decoded = decodeXmlEntities(raw);
-  let cleaned = decoded
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ");
-  let prev = "";
-  while (prev !== cleaned) {
-    prev = cleaned;
-    cleaned = cleaned.replace(/<[^>]*>/g, " ");
-  }
-  const normalized = cleaned.replace(/\s+/g, " ").trim();
+  const withoutScripts = stripElementWithContent(decoded, "script");
+  const withoutStyles = stripElementWithContent(withoutScripts, "style");
+  const normalized = stripRemainingTags(withoutStyles).replace(/\s+/g, " ").trim();
   const chars = Array.from(normalized);
   if (chars.length <= maxLen) return normalized;
   return `${chars.slice(0, maxLen).join("").trimEnd()}…`;

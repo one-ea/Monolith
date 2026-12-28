@@ -435,7 +435,7 @@ export function QuoteCardDialog({
   }, []);
 
   const anchorUrl = quote ? buildQuoteAnchorUrl(pageUrl, quote.text, quote.headingId) : pageUrl;
-  let hostPath = `/posts/${postSlug}`;
+  let hostPath: string;
   try {
     const parsed = new URL(pageUrl);
     hostPath = `${parsed.host}${parsed.pathname}`;

@@ -144,6 +144,7 @@ function shouldSkipLinkScheme(url: string): boolean {
     || lower.startsWith("mailto:")
     || lower.startsWith("tel:")
     || lower.startsWith("javascript:")
+    || lower.startsWith("vbscript:")
   ) {
     return true;
   }
