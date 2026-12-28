@@ -7,8 +7,9 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { AdminGate } from "@/components/admin-gate";
 import { SearchTrigger } from "@/components/search";
 import { ThemeModeToggle } from "@/components/theme-mode-toggle";
-import { fetchNavPages, type NavPage } from "@/lib/api";
+import { checkAuth, fetchNavPages, type NavPage } from "@/lib/api";
 import { useSiteSettings } from "@/lib/site-settings";
+import { HOME_LAYOUT_EDIT_EVENT, HOME_LAYOUT_STATE_EVENT } from "@/lib/home-layout";
 
 function BrandMark({ className = "h-[28px] w-[28px]", src = "/monolith-logo.svg" }: { className?: string; src?: string }) {
   return (
@@ -38,11 +39,40 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [navPages, setNavPages] = useState<NavPage[]>([]);
+  const [diyEditing, setDiyEditing] = useState(false);
+  const [isAdminAuthed, setIsAdminAuthed] = useState(false);
   const { settings } = useSiteSettings();
+  const isHome = location === "/";
 
   useEffect(() => {
     fetchNavPages().then(setNavPages);
   }, []);
+
+  useEffect(() => {
+    if (!isHome) {
+      setDiyEditing(false);
+      return;
+    }
+    let cancelled = false;
+    checkAuth()
+      .then((authed) => {
+        if (!cancelled) setIsAdminAuthed(authed);
+      })
+      .catch(() => {});
+    const onState = (event: Event) => {
+      const detail = (event as CustomEvent<{ editing?: boolean }>).detail;
+      if (detail && typeof detail.editing === "boolean") {
+        setDiyEditing(detail.editing);
+      }
+    };
+    window.addEventListener(HOME_LAYOUT_STATE_EVENT, onState);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(HOME_LAYOUT_STATE_EVENT, onState);
+    };
+  }, [isHome]);
+
+  const showLayoutButton = isHome && (isAdminAuthed || settings.home_layout_visitor_diy !== "false");
 
   const navLinks = useMemo(
     () => [
@@ -74,8 +104,8 @@ export function Navbar() {
 
   return (
     <>
-      <header className="app-header sticky top-0 z-50 w-full border-b border-border/30 bg-background/82 backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex h-[56px] max-w-[1440px] items-center justify-between px-[20px] lg:px-[40px]">
+      <header className="app-header sticky top-0 z-50 w-full border-b border-border/30 bg-background/82 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150">
+        <div className="mx-auto flex h-[56px] max-w-[1440px] items-center justify-between pl-[max(20px,env(safe-area-inset-left))] pr-[max(20px,env(safe-area-inset-right))] lg:pl-[max(40px,env(safe-area-inset-left))] lg:pr-[max(40px,env(safe-area-inset-right))]">
           <Link
             href="/"
             aria-label={`${settings.site_title || "Monolith"} 首页`}
@@ -112,6 +142,23 @@ export function Navbar() {
           <div className="flex items-center gap-[4px]">
             <ThemeModeToggle />
             <SearchTrigger />
+            {showLayoutButton && (
+              <button
+                type="button"
+                aria-pressed={diyEditing}
+                aria-label={diyEditing ? "退出首页布局编辑" : "自定义首页布局"}
+                title="DIY 首页布局"
+                onClick={() => window.dispatchEvent(new CustomEvent(HOME_LAYOUT_EDIT_EVENT))}
+                className={`inline-flex h-[44px] items-center gap-[5px] rounded-md border px-[9px] text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[34px] ${
+                  diyEditing
+                    ? "border-ring/65 bg-ring/12 font-medium text-foreground"
+                    : "border-border/55 bg-transparent text-muted-foreground hover:border-border hover:bg-accent/45 hover:text-foreground"
+                }`}
+              >
+                <Icon name="grid" className="h-[13px] w-[13px]" />
+                <span className="hidden sm:inline">布局</span>
+              </button>
+            )}
 
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger

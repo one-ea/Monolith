@@ -411,6 +411,129 @@ function normalizeThemeAccent(value: unknown): string {
   return hue <= 360 ? String(hue % 360) : "";
 }
 
+const HOME_LAYOUT_MAX_BYTES = 16_384;
+const HOME_LAYOUT_MAX_ARTICLE_OVERRIDES = 60;
+const HOME_LAYOUT_PRESET_SET = new Set(["classic", "bento", "editorial", "minimal"]);
+const HOME_LAYOUT_SURFACE_SET = new Set(["classic", "soft", "bordered"]);
+const HOME_LAYOUT_BLOCK_IDS = [
+  "hero", "threads", "kpi", "cadence", "latest", "posts", "author", "tags", "categories", "traffic", "stack",
+] as const;
+const HOME_LAYOUT_BLOCK_SET = new Set<string>(HOME_LAYOUT_BLOCK_IDS);
+const FORBIDDEN_LAYOUT_SLUGS = new Set(["__proto__", "constructor", "prototype"]);
+
+function isSafeHomeLayoutSlug(slug: string): boolean {
+  if (!slug || slug.length > 128) return false;
+  if (FORBIDDEN_LAYOUT_SLUGS.has(slug)) return false;
+  if (slug.trim() !== slug || slug === "." || slug === ".." || slug.includes("..")) return false;
+  for (let i = 0; i < slug.length; i += 1) {
+    const code = slug.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return false;
+    const ch = slug[i];
+    if (ch === "/" || ch === "\\" || ch === "#" || ch === "?") return false;
+  }
+  return true;
+}
+
+function clampLayoutInt(value: unknown, min: number, max: number, fallback: number): number {
+  const num = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(num)));
+}
+
+/** 严格校验首页 DIY 布局 JSON（区分显式空串重置与非法/超限输入，避免静默清空数据库） */
+function validateHomeLayoutJsonServer(value: unknown): { ok: true; value: string } | { ok: false; error: string } {
+  if (value === undefined || value === null) return { ok: true, value: "" };
+  if (typeof value !== "string") return { ok: false, error: "home_layout_json 必须是字符串" };
+  const raw = value.trim();
+  if (!raw) return { ok: true, value: "" };
+  if (new TextEncoder().encode(raw).length > HOME_LAYOUT_MAX_BYTES) {
+    return { ok: false, error: `首页布局配置超出 ${HOME_LAYOUT_MAX_BYTES} 字节上限，请减少单卡覆盖数量` };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: "首页布局配置不是合法 JSON" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "首页布局配置根节点必须是 JSON 对象" };
+  }
+  const record = parsed as Record<string, unknown>;
+  if (record.version !== 1 || !Array.isArray(record.blocks)) {
+    return { ok: false, error: "首页布局配置仅支持 Schema v1 且 blocks 必须为数组" };
+  }
+  const preset = typeof record.preset === "string" && HOME_LAYOUT_PRESET_SET.has(record.preset)
+    ? record.preset
+    : "bento";
+  const surfaceStyle = typeof record.surfaceStyle === "string" && HOME_LAYOUT_SURFACE_SET.has(record.surfaceStyle)
+    ? record.surfaceStyle
+    : (preset === "classic" ? "classic" : "soft");
+
+  const seen = new Set<string>();
+  const blocks: { id: string; visible: boolean; colSpan: number; rowSpan: number }[] = [];
+  for (const item of record.blocks) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const entry = item as Record<string, unknown>;
+    const id = typeof entry.id === "string" ? entry.id : "";
+    if (!HOME_LAYOUT_BLOCK_SET.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    const minCol = id === "posts" ? 6 : id === "hero" || id === "cadence" || id === "latest" ? 4 : 3;
+    blocks.push({
+      id,
+      visible: typeof entry.visible === "boolean" ? entry.visible : true,
+      colSpan: clampLayoutInt(entry.colSpan, minCol, 12, minCol),
+      rowSpan: clampLayoutInt(entry.rowSpan, 1, 6, 1),
+    });
+  }
+  for (const id of HOME_LAYOUT_BLOCK_IDS) {
+    if (!seen.has(id)) {
+      blocks.push({ id, visible: true, colSpan: id === "posts" ? 8 : 4, rowSpan: id === "posts" ? 4 : 1 });
+    }
+  }
+
+  const articleOverrides: Record<string, { colSpan?: number; height?: number; order?: number }> = {};
+  if (record.articleOverrides !== undefined) {
+    if (!record.articleOverrides || typeof record.articleOverrides !== "object" || Array.isArray(record.articleOverrides)) {
+      return { ok: false, error: "articleOverrides 必须是对象映射" };
+    }
+    const entries = Object.entries(record.articleOverrides as Record<string, unknown>);
+    if (entries.length > HOME_LAYOUT_MAX_ARTICLE_OVERRIDES) {
+      return { ok: false, error: `文章覆盖数量超出 ${HOME_LAYOUT_MAX_ARTICLE_OVERRIDES} 条上限` };
+    }
+    for (const [slug, ovRaw] of entries) {
+      if (!isSafeHomeLayoutSlug(slug)) {
+        return { ok: false, error: `首页布局包含非法文章 slug：${slug}` };
+      }
+      if (!ovRaw || typeof ovRaw !== "object" || Array.isArray(ovRaw)) continue;
+      const ov = ovRaw as Record<string, unknown>;
+      const next: { colSpan?: number; height?: number; order?: number } = {};
+      if (ov.colSpan !== undefined) next.colSpan = clampLayoutInt(ov.colSpan, 4, 12, 6);
+      if (ov.height !== undefined) next.height = clampLayoutInt(ov.height, 156, 420, 220);
+      if (ov.order !== undefined) next.order = clampLayoutInt(ov.order, 0, 999, 0);
+      if (Object.keys(next).length > 0) {
+        articleOverrides[slug] = next;
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    value: JSON.stringify({
+      version: 1,
+      preset,
+      surfaceStyle,
+      blocks,
+      articleOverrides,
+    }),
+  };
+}
+
+/** 公开读取容错版：仅用于 /api/settings/public，损坏历史值时回退为空串 */
+function normalizeHomeLayoutJson(value: unknown): string {
+  const checked = validateHomeLayoutJsonServer(value);
+  return checked.ok ? checked.value : "";
+}
+
 function normalizeSettings(settings: unknown): Record<string, string> | undefined {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return undefined;
   const normalized = { ...(settings as Record<string, string>) };
@@ -419,6 +542,17 @@ function normalizeSettings(settings: unknown): Record<string, string> | undefine
   }
   if (Object.prototype.hasOwnProperty.call(normalized, "site_theme_accent")) {
     normalized.site_theme_accent = normalizeThemeAccent(normalized.site_theme_accent);
+  }
+  if (Object.prototype.hasOwnProperty.call(normalized, "home_layout_json")) {
+    const checked = validateHomeLayoutJsonServer(normalized.home_layout_json);
+    if (checked.ok) {
+      normalized.home_layout_json = checked.value;
+    } else {
+      delete normalized.home_layout_json;
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(normalized, "home_layout_visitor_diy")) {
+    normalized.home_layout_visitor_diy = normalized.home_layout_visitor_diy === "false" ? "false" : "true";
   }
   if (Object.prototype.hasOwnProperty.call(normalized, "indexnow_key")) {
     normalized.indexnow_key = typeof normalized.indexnow_key === "string" ? normalized.indexnow_key.trim().slice(0, 128) : "";
@@ -1579,7 +1713,7 @@ app.get("/api/settings/public", async (c) => {
     newsletter_turnstile_enabled: all.newsletter_turnstile_enabled === "true" ? "true" : "false",
     webmention_enabled: all.webmention_enabled === "true" ? "true" : "false",
     site_theme_mode: all.site_theme_mode === "light" || all.site_theme_mode === "dark" ? all.site_theme_mode : "system",
-    site_theme_design: all.site_theme_design === "apple" || all.site_theme_design === "pixel" ? all.site_theme_design : "classic",
+    site_theme_design: all.site_theme_design === "apple" || all.site_theme_design === "pixel" || all.site_theme_design === "voxel" ? all.site_theme_design : "classic",
     site_theme_accent: normalizeThemeAccent(all.site_theme_accent),
     custom_theme_json: (() => {
       const raw = all.custom_theme_json || "";
@@ -1587,6 +1721,8 @@ app.get("/api/settings/public", async (c) => {
       const checked = validateCustomThemeJson(raw);
       return checked.ok ? JSON.stringify(checked.theme) : "";
     })(),
+    home_layout_json: normalizeHomeLayoutJson(all.home_layout_json),
+    home_layout_visitor_diy: all.home_layout_visitor_diy === "false" ? "false" : "true",
     custom_snippets: all.custom_snippets || "",
   });
 });
@@ -4070,6 +4206,12 @@ app.put("/api/admin/settings", async (c) => {
   const db = c.get("db");
   const parsed = await readJson<Record<string, string>>(c);
   if (!parsed.ok) return parsed.response;
+  if (parsed.body && typeof parsed.body === "object" && Object.prototype.hasOwnProperty.call(parsed.body, "home_layout_json")) {
+    const checked = validateHomeLayoutJsonServer(parsed.body.home_layout_json);
+    if (!checked.ok) {
+      return c.json({ error: checked.error }, 400);
+    }
+  }
   await db.saveSettings(normalizeSettings(parsed.body) || {});
   return c.json({ success: true });
 });

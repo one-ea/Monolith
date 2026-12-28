@@ -33,7 +33,7 @@ export default defineConfig({
         background_color: "#0d1117",
         icons: [
           {
-            src: "icon-192.png", // 这里假定我们会有这样的图标或者暂时只依赖浏览器回退
+            src: "icon-192.png",
             sizes: "192x192",
             type: "image/png",
             purpose: "any"

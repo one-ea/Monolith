@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode, readInitialSiteTheme, resolveSiteThemeMode } from "@/lib/theme/theme";
 import { applyAccentHue } from "@/lib/theme/accent";
 import { applyCustomThemeJson } from "@/lib/theme/custom-theme";
@@ -40,6 +40,8 @@ export type PublicSiteSettings = {
   site_theme_design: string;
   site_theme_accent: string;
   custom_theme_json: string;
+  home_layout_json: string;
+  home_layout_visitor_diy: string;
   turnstile_enabled: string;
   turnstile_sitekey: string;
   newsletter_enabled: string;
@@ -77,6 +79,8 @@ const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   site_theme_design: "classic",
   site_theme_accent: "",
   custom_theme_json: "",
+  home_layout_json: "",
+  home_layout_visitor_diy: "true",
   turnstile_enabled: "false",
   turnstile_sitekey: "",
   newsletter_enabled: "false",
@@ -132,6 +136,7 @@ type SiteSettingsContextValue = {
   ready: boolean;
   /** 仅当 /api/settings/public 实际请求成功时为 true；请求失败或超时时保持 false */
   loaded: boolean;
+  patchSettings: (partial: Partial<PublicSiteSettings>) => void;
 };
 
 const SiteSettingsContext = createContext<SiteSettingsContextValue | null>(null);
@@ -149,6 +154,12 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   });
   const [ready, setReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const settingsRef = useRef(settings);
+  const patchedKeysRef = useRef<Set<keyof PublicSiteSettings>>(new Set());
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   useEffect(() => {
     let cancelled = false;
@@ -163,12 +174,17 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       .then((data) => {
         if (cancelled) return;
         const merged: PublicSiteSettings = { ...DEFAULT_SITE_SETTINGS, ...data };
+        // 保留初始请求期间已被本地保存补丁更新的字段，避免旧响应回写覆盖新布局
+        for (const key of patchedKeysRef.current) {
+          merged[key] = settingsRef.current[key];
+        }
         try {
           window.localStorage.setItem(
             SITE_SETTINGS_CACHE_KEY,
             JSON.stringify(pickCacheableSiteSettings(merged)),
           );
         } catch { /* ignore storage quota errors */ }
+        settingsRef.current = merged;
         setSettings(merged);
         setLoaded(true);
       })
@@ -185,6 +201,22 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const patchSettings = useCallback((partial: Partial<PublicSiteSettings>) => {
+    const keys = Object.keys(partial) as (keyof PublicSiteSettings)[];
+    for (const key of keys) {
+      patchedKeysRef.current.add(key);
+    }
+    const merged: PublicSiteSettings = { ...settingsRef.current, ...partial };
+    settingsRef.current = merged;
+    try {
+      window.localStorage.setItem(
+        SITE_SETTINGS_CACHE_KEY,
+        JSON.stringify(pickCacheableSiteSettings(merged)),
+      );
+    } catch { /* ignore storage quota errors */ }
+    setSettings(merged);
+  }, []);
+
   const value = useMemo<SiteSettingsContextValue>(() => ({
     settings,
     dateSettings: {
@@ -193,7 +225,8 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     },
     ready,
     loaded,
-  }), [ready, loaded, settings]);
+    patchSettings,
+  }), [ready, loaded, settings, patchSettings]);
 
   // 公共设置就绪后应用全站主题（控制台「主题外观」的站点级设置：明暗 × 设计语言）。
   // 明暗取值优先级：读者本机偏好 > 站点设置；设计语言始终跟随站点。

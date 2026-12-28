@@ -3,6 +3,14 @@ import { getToken } from "@/lib/api";
 import { applySiteTheme, normalizeTheme, normalizeSiteThemeMode, type SiteThemeMode, type Theme } from "@/lib/site-theme";
 import { ThemeSdkPanel } from "@/components/admin/theme-sdk-panel";
 import { applyAccentHue, normalizeAccentHue } from "@/lib/theme/accent";
+import {
+  getPresetHomeLayout,
+  HOME_LAYOUT_PRESET_IDS,
+  HOME_LAYOUT_PRESET_META,
+  resolveSiteHomeLayout,
+  serializeHomeLayout,
+  type HomeLayoutPresetId,
+} from "@/lib/home-layout";
 
 import {
   parseCustomSnippets,
@@ -64,6 +72,8 @@ type Settings = {
   site_theme_design: string;
   site_theme_accent: string;
   custom_theme_json: string;
+  home_layout_json: string;
+  home_layout_visitor_diy: string;
   custom_snippets: string;
   site_origin: string;
   webhook_urls: string;
@@ -121,6 +131,8 @@ const defaultSettings: Settings = {
   site_theme_design: "classic",
   site_theme_accent: "",
   custom_theme_json: "",
+  home_layout_json: "",
+  home_layout_visitor_diy: "true",
   custom_snippets: "",
   site_origin: "",
   webhook_urls: "",
@@ -190,8 +202,9 @@ const THEME_DESIGN_OPTIONS: {
   icon: IconName;
 }[] = [
   { id: "classic", name: "Classic Primer", desc: "GitHub Primer 基线 · 站点默认观感", icon: "shapes" },
-  { id: "apple", name: "Apple Theme", desc: "HIG · Liquid Glass 玻璃材质（接替原液态玻璃）", icon: "apple" },
-  { id: "pixel", name: "Pixel Theme", desc: "Material 3 Expressive · Container 层级 · 弹簧动效", icon: "smartphone" },
+  { id: "apple", name: "Apple Theme", desc: "Konsta iOS 26 · 玻璃棱边 · 分组细线列表", icon: "apple" },
+  { id: "pixel", name: "Mochi Theme", desc: "同心连续圆角 · 弹簧物理 · 液态柔光分组卡", icon: "smartphone" },
+  { id: "voxel", name: "体素像素 Voxel", desc: "经典物品栏凹凸边框 · 石板灰 / 黑曜石 · 附魔青", icon: "grid" },
 ];
 
 function createSocialLink(link: Partial<SocialLinkConfig> = {}): SocialLinkConfig {
@@ -773,7 +786,7 @@ export function AdminSettings() {
                     onChange={(event) => previewAccent(event.target.value)}
                     aria-label="强调色色相"
                     className="h-[10px] w-full cursor-pointer appearance-none rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                    style={{ background: ACCENT_HUE_TRACK }}
+                    style={{ background: ACCENT_HUE_TRACK, accentColor: accentHue === null ? undefined : "var(--ring)" }}
                   />
                   <div className="flex flex-wrap items-center gap-[8px]">
                     {ACCENT_PRESETS.map((preset) => (
@@ -794,14 +807,45 @@ export function AdminSettings() {
                       恢复默认
                     </Button>
                   </div>
+                  <div
+                    aria-label="强调色实时预览"
+                    className="flex flex-wrap items-center gap-[12px] rounded-md border border-border/60 bg-background/60 p-[12px]"
+                  >
+                    <span className="inline-flex min-h-[28px] items-center rounded-md bg-primary px-[10px] text-[12px] font-medium text-primary-foreground">
+                      主色按钮
+                    </span>
+                    <span className="inline-flex min-h-[28px] items-center rounded-md bg-primary-container px-[10px] text-[12px] font-medium text-primary-container-foreground">
+                      容器徽章
+                    </span>
+                    <span
+                      className="text-[12px] underline decoration-[1.5px] underline-offset-[3px]"
+                      style={{ color: "var(--prose-link)", textDecorationColor: "var(--prose-link-underline)" }}
+                    >
+                      正文链接示例
+                    </span>
+                    <span
+                      className="border-l-[3px] pl-[8px] text-[12px] text-foreground/85"
+                      style={{ borderLeftColor: "var(--prose-quote-border)" }}
+                    >
+                      引用左条
+                    </span>
+                    <span
+                      className="inline-flex min-h-[28px] items-center rounded-md border border-transparent bg-card px-[10px] text-[12px] text-foreground"
+                      style={{ boxShadow: "0 0 0 2px var(--ring)" }}
+                    >
+                      焦点环
+                    </span>
+                  </div>
                   <p className="text-[11px] leading-[1.55] text-muted-foreground">
-                    色相覆盖经全色域（0°–359°）按各设计语言亮暗明度校准，确保正文链接、容器文字与主按钮前景色均满足 WCAG AA（≥ 4.5:1）；点击即时预览，保存后全站生效，首屏无闪烁。
+                    色相覆盖经全色域（0°–359°）按各设计语言亮暗明度校准，确保正文链接、容器文字与主按钮前景色均满足 WCAG AA（≥ 4.5:1）；点击即时预览，保存后全站生效，首屏无闪烁。{themeDesign === "classic" ? "Classic 模式下主色按钮保持中性黑白，强调色作用于导航指示条、节奏带、侧栏高亮、链接、引用左条与焦点环。" : ""}
                   </p>
                 </Card>
                 <div className="mt-[16px]">
                   <ThemeSdkPanel
                     value={settings.custom_theme_json}
                     siteTitle={settings.site_title || "Monolith"}
+                    currentThemeDesign={themeDesign}
+                    onSwitchBaseTheme={(design) => previewSiteTheme(themeMode, design)}
                     onChange={(nextJson) => updateSetting("custom_theme_json", nextJson)}
                   />
                 </div>
@@ -821,6 +865,60 @@ export function AdminSettings() {
                     <SettingField label="首屏副标题" value={settings.hero_subtitle} onChange={(v) => updateSetting("hero_subtitle", v)} placeholder="技术写作、系统设计与边缘实践的索引页" />
                   </div>
                   <SettingField label="首屏说明" value={settings.hero_description} onChange={(v) => updateSetting("hero_description", v)} placeholder="用一段话说明这个站点值得读者停留的原因" multiline hint="为空时回退到站点描述。" />
+                </Card>
+
+                <Card className="mt-[16px] bg-card/20 p-[16px] sm:p-[20px] space-y-[14px] shadow-none">
+                  <div className="flex flex-wrap items-start justify-between gap-[12px]">
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-foreground">首页 DIY 自适应布局</h3>
+                      <p className="mt-[2px] text-[12px] text-muted-foreground">
+                        默认保持「经典原版」确保老站点零冲击；也可切换「去框感 Bento」，或在首页点右上角「布局」直接拖拽排布与拉角缩放。
+                      </p>
+                    </div>
+                    <a
+                      href="/"
+                      className="inline-flex min-h-[34px] items-center gap-[5px] rounded-md border border-border/70 px-[10px] text-[12px] text-foreground transition-colors hover:bg-accent/50"
+                    >
+                      <Icon name="grid" className="h-[13px] w-[13px]" />
+                      前往首页编排
+                    </a>
+                  </div>
+                  <div className="grid grid-cols-1 gap-[8px] sm:grid-cols-2 lg:grid-cols-4">
+                    {HOME_LAYOUT_PRESET_IDS.map((presetId: HomeLayoutPresetId) => {
+                      const activePreset = resolveSiteHomeLayout(settings.home_layout_json).preset;
+                      const isActive = activePreset === presetId;
+                      const meta = HOME_LAYOUT_PRESET_META[presetId];
+                      return (
+                        <button
+                          key={presetId}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => updateSetting("home_layout_json", serializeHomeLayout(getPresetHomeLayout(presetId)))}
+                          className={cn(
+                            "rounded-md border p-[10px] text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
+                            isActive
+                              ? "border-ring bg-ring/10 text-foreground"
+                              : "border-border/60 bg-background/40 text-muted-foreground hover:border-border hover:text-foreground",
+                          )}
+                        >
+                          <p className="text-[13px] font-medium text-foreground">{meta.label}</p>
+                          <p className="mt-[4px] text-[11px] leading-[1.5] text-muted-foreground">{meta.description}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="flex cursor-pointer items-center justify-between gap-[12px] rounded-md border border-border/55 bg-background/40 px-[12px] py-[10px]">
+                    <div>
+                      <p className="text-[13px] font-medium text-foreground">允许访客本地 DIY 排版</p>
+                      <p className="text-[11px] text-muted-foreground">关闭后，仅登录的管理员可在首页看到「布局」编辑入口；开启后访客调整只存浏览器 localStorage。</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={settings.home_layout_visitor_diy !== "false"}
+                      onChange={(event) => updateSetting("home_layout_visitor_diy", event.target.checked ? "true" : "false")}
+                      className="h-[16px] w-[16px] shrink-0 accent-[var(--ring)]"
+                    />
+                  </label>
                 </Card>
               </div>
 

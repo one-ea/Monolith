@@ -20,7 +20,7 @@ async function loadSiteTheme(env: ApiEnv, url: URL): Promise<string> {
       site_theme_accent: accentRaw,
     } = await response.json() as Record<string, unknown>;
     if (mode !== "light" && mode !== "dark" && mode !== "system") return "";
-    if (design !== "classic" && design !== "apple" && design !== "pixel") return "";
+    if (design !== "classic" && design !== "apple" && design !== "pixel" && design !== "voxel") return "";
     const accent = typeof accentRaw === "string" && /^\d{1,3}$/.test(accentRaw) && Number(accentRaw) <= 360
       ? Number(accentRaw) % 360
       : undefined;

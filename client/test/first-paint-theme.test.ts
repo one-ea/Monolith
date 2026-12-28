@@ -77,6 +77,8 @@ describe("首屏主题解析链", () => {
   it("站点为 system 且无读者偏好时跟随系统", () => {
     expect(runFirstPaint({ site: { mode: "system", design: "pixel" }, systemDark: true })).toMatchObject({ "data-mode": "dark", "data-theme": "pixel" });
     expect(runFirstPaint({ site: { mode: "system", design: "pixel" }, systemDark: false })["data-mode"]).toBe("light");
+    expect(runFirstPaint({ site: { mode: "light", design: "voxel" } })).toMatchObject({ "data-mode": "light", "data-theme": "voxel", themeColor: "#c6c6c6" });
+    expect(runFirstPaint({ site: { mode: "dark", design: "voxel" } })).toMatchObject({ "data-mode": "dark", "data-theme": "voxel", themeColor: "#16181f" });
   });
 
   it("无内联时回退 cookie（含旧格式）", () => {

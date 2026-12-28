@@ -25,6 +25,7 @@ export const ALLOWED_ROOT_FILES = new Set([
   "PRIVACY.md",
   "README.md",
   "SECURITY.md",
+  "THEME_SDK.md",
   "package-lock.json",
   "package.json",
   "release-please-config.json",

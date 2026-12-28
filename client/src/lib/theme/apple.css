@@ -1,251 +1,394 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Monolith Apple Theme（Phase 5）
-   设计方向：Apple HIG · 现代 Apple UI / Liquid Glass（克制材质）
-   基调：近黑分层灰阶（暗）/ systemGray6 白卡（亮）· iOS 蓝 primary ·
-   系统字体栈 · 连续平滑动效 · 玻璃只用于 header / sheet / overlay 层。
-   本主题于 2026-09-28 接替已下线的 data-style="fluid" 液态玻璃风格轴，
-   承担站点的玻璃质感角色。
+   Monolith Apple Theme（基于 Konsta UI iOS 26 设计语言重构）
+   设计参考：konstaui/konsta（MIT，纯 CSS / Token 重构，零额外依赖）
+   核心特征：
+     - 纯黑 OLED 画布 #000 + #1c1c1d 卡片（暗）/ #efeff4 分组画布 + 纯白卡（亮）
+     - 经典 iOS 蓝主色（经 AA 校准）+ DPR 感知发丝分隔线
+     - Konsta iOS 26 多层内倒角 Liquid Glass（仅用于 Header / 浮层 / Glass 胶囊）
+     - 饱满 rounded-3xl（24px）卡片 / rounded-4xl（32px）弹窗 / 胶囊按钮与分段控件
+     - 利落 100ms 按压反馈 + 200ms 分段滑块 + Popover 轻微回弹
    特异性说明：块内使用 [data-mode] 成对选择器（0,3,0），压过 globals.css
    中 Primer 明暗块（0,2,0）。
    ═══════════════════════════════════════════════════════════════════ */
 
-/* ── Apple · Dark（默认）────────────────────────────────────────── */
+/* DPR 感知变量（Konsta hairlines.css 思路：高分屏真发丝线） */
+:root[data-theme="apple"] {
+  --ios-dpr: 1;
+}
+@media (min-resolution: 1.5dppx) {
+  :root[data-theme="apple"] { --ios-dpr: 1.5; }
+}
+@media (min-resolution: 2dppx) {
+  :root[data-theme="apple"] { --ios-dpr: 2; }
+}
+@media (min-resolution: 3dppx) {
+  :root[data-theme="apple"] { --ios-dpr: 3; }
+}
+
+/* ── Apple · Dark（Konsta OLED #000 画布 + #1c1c1d 分组卡）──────── */
 :root[data-theme="apple"],
 :root[data-theme="apple"][data-mode="dark"] {
-  /* 基底/表面层级：background → surface → elevated → floating */
-  --background: oklch(0.16 0.004 285);
-  --background-secondary: oklch(0.19 0.004 285);
-  --surface: oklch(0.22 0.005 285);
-  --surface-secondary: oklch(0.19 0.005 285);
-  --surface-elevated: oklch(0.26 0.005 285);
-  --surface-container-lowest: oklch(0.14 0.004 285);
-  --surface-container-low: oklch(0.195 0.005 285);
-  --surface-container: oklch(0.22 0.005 285);
-  --surface-container-high: oklch(0.25 0.005 285);
-  --surface-container-highest: oklch(0.285 0.005 285);
+  /* Konsta iOS Dark Surfaces */
+  --background: oklch(0 0 0);
+  --background-secondary: oklch(0.182 0 0);
+  --surface: oklch(0.226 0.002 286);
+  --surface-secondary: oklch(0.182 0 0);
+  --surface-elevated: oklch(0.295 0.004 286);
+  --surface-container-lowest: oklch(0 0 0);
+  --surface-container-low: oklch(0.182 0 0);
+  --surface-container: oklch(0.226 0.002 286);
+  --surface-container-high: oklch(0.258 0.003 286);
+  --surface-container-highest: oklch(0.305 0.004 286);
 
   /* 前景 */
-  --foreground: oklch(0.97 0.003 285);
-  --foreground-secondary: oklch(0.74 0.008 285);
-  --foreground-tertiary: oklch(0.58 0.008 285);
-  --foreground-disabled: oklch(0.42 0.006 285);
+  --foreground: oklch(0.99 0 0);
+  --foreground-secondary: oklch(0.75 0.005 286);
+  --foreground-tertiary: oklch(0.60 0.005 286);
+  --foreground-disabled: oklch(0.42 0.004 286);
 
-  /* 品牌 */
-  --primary: oklch(0.69 0.15 255);
-  --primary-foreground: oklch(0.14 0.02 255);
-  --primary-container: oklch(0.69 0.15 255 / 16%);
-  --primary-container-foreground: oklch(0.80 0.12 255);
-  --secondary: oklch(0.30 0.008 285);
-  --secondary-foreground: oklch(0.96 0.003 285);
-  --secondary-container: oklch(0.28 0.008 285);
-  --secondary-container-foreground: oklch(0.94 0.003 285);
-  --accent: oklch(0.31 0.008 285);
-  --accent-foreground: oklch(0.96 0.003 285);
-  --tertiary: oklch(0.80 0.11 300);
-  --tertiary-container: oklch(0.80 0.11 300 / 14%);
-  --tertiary-container-foreground: oklch(0.84 0.09 300);
+  /* 品牌：iOS 蓝（暗色 6.07:1 on #1c1c1d，7.47:1 on #000） */
+  --primary: oklch(0.69 0.17 256);
+  --primary-foreground: oklch(0.14 0.02 256);
+  --primary-container: oklch(0.69 0.17 256 / 18%);
+  --primary-container-foreground: oklch(0.82 0.12 256);
+  --secondary: oklch(0.305 0.004 286);
+  --secondary-foreground: oklch(0.98 0 0);
+  --secondary-container: oklch(0.275 0.005 286);
+  --secondary-container-foreground: oklch(0.96 0 0);
+  --accent: oklch(0.305 0.004 286);
+  --accent-foreground: oklch(0.99 0 0);
+  --tertiary: oklch(0.78 0.11 210);
+  --tertiary-container: oklch(0.78 0.11 210 / 16%);
+  --tertiary-container-foreground: oklch(0.86 0.08 210);
 
-  /* 状态语义 */
-  --success: oklch(0.74 0.16 150);
-  --success-foreground: oklch(0.16 0.03 150);
-  --success-container: oklch(0.74 0.16 150 / 14%);
-  --warning: oklch(0.82 0.14 85);
-  --warning-foreground: oklch(0.2 0.04 85);
-  --warning-container: oklch(0.82 0.14 85 / 14%);
-  --error: oklch(0.67 0.19 25);
-  --error-foreground: oklch(0.99 0.005 25);
-  --error-container: oklch(0.67 0.19 25 / 14%);
-  --info: oklch(0.70 0.14 250);
-  --info-foreground: oklch(0.16 0.03 250);
-  --info-container: oklch(0.70 0.14 250 / 14%);
+  /* 状态语义（iOS System Colors） */
+  --success: oklch(0.74 0.17 150);
+  --success-foreground: oklch(0.15 0.03 150);
+  --success-container: oklch(0.74 0.17 150 / 16%);
+  --warning: oklch(0.82 0.15 80);
+  --warning-foreground: oklch(0.19 0.04 80);
+  --warning-container: oklch(0.82 0.15 80 / 16%);
+  --error: oklch(0.67 0.21 25);
+  --error-foreground: oklch(0.99 0.004 25);
+  --error-container: oklch(0.67 0.21 25 / 16%);
+  --info: oklch(0.70 0.15 245);
+  --info-foreground: oklch(0.15 0.03 245);
+  --info-container: oklch(0.70 0.15 245 / 16%);
 
-  /* 边框/焦点 */
-  --border: oklch(1 0 0 / 13%);
-  --border-subtle: oklch(1 0 0 / 7%);
-  --border-strong: oklch(1 0 0 / 26%);
+  /* Konsta Hairline 边框 */
+  --border: oklch(1 0 0 / 16%);
+  --border-subtle: oklch(1 0 0 / 10%);
+  --border-strong: oklch(1 0 0 / 28%);
   --focus-ring: var(--primary);
+  --glass-border: oklch(1 0 0 / 18%);
 
-  /* 字体：Apple 优先系统栈（SF Pro / 苹方），不新增运行时字体下载 */
-  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Work Sans", "Inter", "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Work Sans", "Inter", "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", sans-serif;
+  /* Konsta iOS 26 多层内倒角 Liquid Glass */
+  --material-blur: 22px;
+  --material-saturate: 1.8;
+  --material-tint: rgba(42, 42, 44, 0.72);
+  --material-tint-strong: rgba(34, 34, 36, 0.84);
+  --ios-glass-bg: rgba(50, 50, 52, 0.58);
+  --ios-glass-shadow:
+    inset -2px -2px 0.5px -2.5px rgba(255, 255, 255, 0.40),
+    inset 3px 3px 0.5px -3.5px rgba(255, 255, 255, 0.40),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.15),
+    inset 0 0 12px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 24px 0 rgba(255, 255, 255, 0.04),
+    0 14px 34px -10px rgba(0, 0, 0, 0.58);
+  --ios-glass-pill-shadow:
+    inset 1px 1px 0px -0.5px rgba(255, 255, 255, 0.34),
+    inset -1px -1px 0px -0.5px rgba(255, 255, 255, 0.18),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    0 2px 10px -2px rgba(0, 0, 0, 0.42);
+  --ios-thumb-shadow:
+    0 0.5px 4px rgba(0, 0, 0, 0.34),
+    0 6px 13px rgba(0, 0, 0, 0.32);
+
+  /* Konsta 圆角刻度 */
+  --ios-r-card: 24px;
+  --ios-r-dialog: 32px;
+  --ios-r-popover: 28px;
+  --ios-r-sheet: 28px;
+  --ios-r-code: 20px;
+
+  /* 字体：Konsta --font-ios 系统栈 */
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF UI Text", system-ui, "Helvetica Neue", Helvetica, Arial, "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF UI Display", system-ui, "Helvetica Neue", Helvetica, Arial, "Noto Sans SC", "PingFang SC", sans-serif;
   --font-code: ui-monospace, "SF Mono", "SFMono-Regular", "Cascadia Code", "Fira Code", Consolas, monospace;
   --font-mono: "SF Mono", "SFMono-Regular", ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
 
-  /* 排版角色：紧凑精致层级，避免过度粗体 */
-  --type-display-weight: 680;
+  /* 排版角色 */
+  --type-display-weight: 700;
   --type-headline-weight: 680;
   --type-title-lg-weight: 620;
 
-  /* 动效：平滑连续、无 bounce */
-  --motion-normal: 300ms;
-  --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-decelerate: cubic-bezier(0.33, 1, 0.68, 1);
+  /* 动效：Konsta iOS 节奏（100ms 点击 / 200ms 滑块 / Popover 轻弹） */
+  --motion-fast: 120ms;
+  --motion-normal: 280ms;
+  --motion-slow: 400ms;
+  --ease-standard: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-decelerate: cubic-bezier(0, 0.95, 0.25, 1);
   --ease-accelerate: cubic-bezier(0.32, 0, 0.67, 0);
-  --spring-soft: cubic-bezier(0.25, 1, 0.5, 1);
-  --spring-medium: cubic-bezier(0.22, 1, 0.36, 1);
-  --spring-bouncy: cubic-bezier(0.34, 1.12, 0.64, 1);
+  --spring-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring-medium: cubic-bezier(0, 1, 0.2, 1.05);
+  --spring-bouncy: cubic-bezier(0, 1, 0.2, 1.08);
+  --ios-ease-pop: cubic-bezier(0, 1, 0.2, 1.05);
 
-  /* 状态层：克制反馈 */
+  /* 状态层 */
   --state-hover: 0.05;
-  --state-pressed: 0.09;
+  --state-pressed: 0.10;
 
   /* 结构 */
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --focus-ring-width: 2px;
-  --chart-1: oklch(0.69 0.15 255);
-  --chart-2: oklch(0.75 0.17 145);
-  --chart-3: oklch(0.72 0.12 300);
-  --chart-4: oklch(0.80 0.14 70);
-  --chart-5: oklch(0.74 0.13 350);
+  --chart-1: oklch(0.69 0.17 256);
+  --chart-2: oklch(0.74 0.17 150);
+  --chart-3: oklch(0.78 0.11 210);
+  --chart-4: oklch(0.82 0.15 80);
+  --chart-5: oklch(0.74 0.14 350);
 
-  /* ── shadcn 存量变量桥接（全部现有组件/页面零改动换肤）── */
+  /* ── shadcn 存量变量桥接 ── */
   --card: var(--surface);
   --card-foreground: var(--foreground);
   --popover: var(--surface-elevated);
   --popover-foreground: var(--foreground);
-  --muted: var(--surface-container);
+  --muted: var(--surface-container-high);
   --muted-foreground: var(--foreground-secondary);
   --destructive: var(--error);
   --input: var(--border-strong);
   --ring: var(--focus-ring);
-  --sidebar: var(--background-secondary);
+  --sidebar: var(--surface-container-low);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--surface-container);
-  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-accent: var(--primary-container);
+  --sidebar-accent-foreground: var(--primary-container-foreground);
   --sidebar-border: var(--border-subtle);
   --sidebar-ring: var(--focus-ring);
-  --glass-border: oklch(1 0 0 / 16%);
 
-  /* ── 领域色彩主题化（iOS 中性灰 + 蓝）── */
+  /* ── 领域色彩主题化 ── */
   --prose-link: var(--primary);
-  --prose-link-hover: oklch(0.78 0.13 255);
-  --prose-link-underline: oklch(0.69 0.15 255 / 36%);
-  --prose-link-underline-hover: oklch(0.78 0.13 255 / 60%);
-  --prose-quote-border: oklch(0.69 0.15 255 / 45%);
-  --code-bg: oklch(0.18 0.004 285);
-  --code-header-bg: oklch(0.16 0.004 285);
-  --code-title-bg: oklch(0.165 0.004 285);
+  --prose-link-hover: oklch(0.79 0.14 256);
+  --prose-link-underline: oklch(0.69 0.17 256 / 38%);
+  --prose-link-underline-hover: oklch(0.79 0.14 256 / 65%);
+  --prose-quote-border: oklch(0.69 0.17 256 / 52%);
+  --code-bg: oklch(0.182 0 0);
+  --code-header-bg: oklch(0.14 0 0);
+  --code-title-bg: oklch(0.158 0 0);
   --toc-active-border: var(--primary);
-  --toc-active-text: oklch(0.86 0.05 255);
-  --series-title: oklch(0.80 0.10 255);
-  --series-current-text: oklch(0.80 0.10 255);
-  --series-current-border: oklch(0.69 0.15 255);
-  --reaction-active-text: oklch(0.80 0.10 255);
+  --toc-active-text: var(--primary);
+  --series-title: oklch(0.82 0.11 256);
+  --series-current-text: oklch(0.82 0.11 256);
+  --series-current-border: var(--primary);
+  --reaction-active-text: oklch(0.82 0.11 256);
 
   color-scheme: dark;
 }
 
-/* ── Apple · Light ───────────────────────────────────────────────── */
+/* ── Apple · Light（Konsta #efeff4 分组画布 + 纯白分组卡）──────── */
 :root[data-theme="apple"][data-mode="light"] {
-  --background: oklch(0.972 0.003 285);
-  --background-secondary: oklch(0.95 0.003 285);
+  --background: oklch(0.953 0.006 286);
+  --background-secondary: oklch(0.928 0.007 286);
   --surface: oklch(1 0 0);
-  --surface-secondary: oklch(0.962 0.003 285);
+  --surface-secondary: oklch(0.976 0.002 286);
   --surface-elevated: oklch(1 0 0);
-  --surface-container-lowest: oklch(0.995 0.002 285);
-  --surface-container-low: oklch(0.985 0.002 285);
-  --surface-container: oklch(0.965 0.003 285);
-  --surface-container-high: oklch(0.945 0.003 285);
-  --surface-container-highest: oklch(0.918 0.004 285);
+  --surface-container-lowest: oklch(1 0 0);
+  --surface-container-low: oklch(0.976 0.002 286);
+  --surface-container: oklch(1 0 0);
+  --surface-container-high: oklch(0.928 0.006 286);
+  --surface-container-highest: oklch(0.892 0.007 286);
 
-  --foreground: oklch(0.23 0.01 285);
-  --foreground-secondary: oklch(0.52 0.012 285);
-  --foreground-tertiary: oklch(0.63 0.01 285);
-  --foreground-disabled: oklch(0.74 0.008 285);
+  --foreground: oklch(0.16 0.004 286);
+  --foreground-secondary: oklch(0.46 0.008 286);
+  --foreground-tertiary: oklch(0.58 0.007 286);
+  --foreground-disabled: oklch(0.72 0.005 286);
 
-  --primary: oklch(0.54 0.18 255);
-  --primary-foreground: oklch(0.99 0.002 285);
-  --primary-container: oklch(0.58 0.176 255 / 12%);
-  --primary-container-foreground: oklch(0.48 0.16 255);
-  --secondary: oklch(0.94 0.004 285);
-  --secondary-foreground: oklch(0.23 0.01 285);
-  --secondary-container: oklch(0.93 0.004 285);
-  --secondary-container-foreground: oklch(0.30 0.01 285);
-  --accent: oklch(0.93 0.004 285);
-  --accent-foreground: oklch(0.23 0.01 285);
-  --tertiary: oklch(0.52 0.14 300);
-  --tertiary-container: oklch(0.52 0.14 300 / 10%);
-  --tertiary-container-foreground: oklch(0.44 0.13 300);
+  /* iOS 蓝（经 AA 校准：5.37:1 on #efeff4，6.16:1 on #fff） */
+  --primary: oklch(0.50 0.20 258);
+  --primary-foreground: oklch(0.99 0.002 258);
+  --primary-container: oklch(0.50 0.20 258 / 12%);
+  --primary-container-foreground: oklch(0.43 0.18 258);
+  --secondary: oklch(0.93 0.005 286);
+  --secondary-foreground: oklch(0.16 0.004 286);
+  --secondary-container: oklch(0.925 0.005 286);
+  --secondary-container-foreground: oklch(0.24 0.006 286);
+  --accent: oklch(0.925 0.005 286);
+  --accent-foreground: oklch(0.16 0.004 286);
+  --tertiary: oklch(0.48 0.13 210);
+  --tertiary-container: oklch(0.48 0.13 210 / 12%);
+  --tertiary-container-foreground: oklch(0.38 0.12 210);
 
-  --success: oklch(0.55 0.16 150);
-  --success-foreground: oklch(0.99 0.005 150);
-  --success-container: oklch(0.55 0.16 150 / 12%);
-  --warning: oklch(0.72 0.15 75);
-  --warning-foreground: oklch(0.2 0.04 75);
-  --warning-container: oklch(0.72 0.15 75 / 12%);
-  --error: oklch(0.58 0.21 25);
-  --error-foreground: oklch(0.99 0.005 25);
-  --error-container: oklch(0.58 0.21 25 / 12%);
-  --info: oklch(0.55 0.15 250);
-  --info-foreground: oklch(0.99 0.005 250);
-  --info-container: oklch(0.55 0.15 250 / 12%);
+  --success: oklch(0.52 0.16 150);
+  --success-foreground: oklch(0.99 0.004 150);
+  --success-container: oklch(0.52 0.16 150 / 12%);
+  --warning: oklch(0.68 0.15 75);
+  --warning-foreground: oklch(0.19 0.04 75);
+  --warning-container: oklch(0.68 0.15 75 / 14%);
+  --error: oklch(0.56 0.21 25);
+  --error-foreground: oklch(0.99 0.004 25);
+  --error-container: oklch(0.56 0.21 25 / 12%);
+  --info: oklch(0.50 0.18 250);
+  --info-foreground: oklch(0.99 0.004 250);
+  --info-container: oklch(0.50 0.18 250 / 12%);
 
-  --border: oklch(0 0 0 / 12%);
-  --border-subtle: oklch(0 0 0 / 7%);
+  --border: oklch(0 0 0 / 15%);
+  --border-subtle: oklch(0 0 0 / 9%);
   --border-strong: oklch(0 0 0 / 26%);
   --focus-ring: var(--primary);
+  --glass-border: oklch(1 0 0 / 85%);
 
-  --chart-1: oklch(0.62 0.17 255);
-  --chart-2: oklch(0.58 0.15 150);
-  --chart-3: oklch(0.52 0.14 300);
-  --chart-4: oklch(0.70 0.14 70);
-  --chart-5: oklch(0.62 0.15 350);
+  --material-tint: rgba(255, 255, 255, 0.78);
+  --material-tint-strong: rgba(255, 255, 255, 0.88);
+  --ios-glass-bg: rgba(255, 255, 255, 0.76);
+  --ios-glass-shadow:
+    inset -1px -1px 0px -0.5px rgba(255, 255, 255, 1),
+    inset 1px 1px 0px -0.5px rgba(255, 255, 255, 1),
+    inset 3px 3px 10px -4px rgba(0, 0, 0, 0.06),
+    inset -3px -3px 10px -4px rgba(0, 0, 0, 0.06),
+    inset 0 0 6px 1px rgba(255, 255, 255, 0.9),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.18),
+    0 14px 32px -12px rgba(0, 0, 0, 0.18);
+  --ios-glass-pill-shadow:
+    inset 1px 1px 0px -0.5px rgba(255, 255, 255, 1),
+    inset -1px -1px 0px -0.5px rgba(255, 255, 255, 0.9),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.13),
+    0 2px 8px -2px rgba(0, 0, 0, 0.10);
+  --ios-thumb-shadow:
+    0 0.5px 4px rgba(0, 0, 0, 0.12),
+    0 6px 13px rgba(0, 0, 0, 0.12);
 
-  --glass-border: oklch(0 0 0 / 10%);
+  --chart-1: oklch(0.50 0.20 258);
+  --chart-2: oklch(0.52 0.16 150);
+  --chart-3: oklch(0.48 0.13 210);
+  --chart-4: oklch(0.68 0.15 75);
+  --chart-5: oklch(0.58 0.16 350);
 
   --prose-link: var(--primary);
-  --prose-link-hover: oklch(0.50 0.17 255);
-  --prose-link-underline: oklch(0.62 0.17 255 / 40%);
-  --prose-link-underline-hover: oklch(0.50 0.17 255 / 65%);
-  --prose-quote-border: oklch(0.62 0.17 255 / 42%);
-  --code-bg: oklch(0.97 0.003 285);
-  --code-header-bg: oklch(0.95 0.003 285);
-  --code-title-bg: oklch(0.955 0.003 285);
-  --toc-active-border: oklch(0 0 0 / 40%);
-  --toc-active-text: oklch(0.15 0.01 285);
-  --series-title: oklch(0.50 0.16 255);
-  --series-current-text: oklch(0.50 0.16 255);
-  --series-current-border: oklch(0.62 0.17 255);
-  --reaction-active-text: oklch(0.50 0.16 255);
+  --prose-link-hover: oklch(0.42 0.19 258);
+  --prose-link-underline: oklch(0.50 0.20 258 / 40%);
+  --prose-link-underline-hover: oklch(0.42 0.19 258 / 68%);
+  --prose-quote-border: oklch(0.50 0.20 258 / 48%);
+  --code-bg: oklch(0.976 0.002 286);
+  --code-header-bg: oklch(0.948 0.004 286);
+  --code-title-bg: oklch(0.958 0.003 286);
+  --toc-active-border: var(--primary);
+  --toc-active-text: var(--primary);
+  --series-title: oklch(0.44 0.18 258);
+  --series-current-text: oklch(0.44 0.18 258);
+  --series-current-border: var(--primary);
+  --reaction-active-text: oklch(0.44 0.18 258);
 
   color-scheme: light;
 }
 
-/* ── Apple 组件层 polish（无组件复制，纯属性选择器换肤）────────── */
+/* ── Konsta iOS 26 组件层 polish（纯属性选择器换肤，零组件复制）── */
 
-/* Header：Liquid Glass 材质（唯一允许的常驻玻璃层之一）+ 发丝分割线 */
+/* Header：Liquid Glass 顶部栏 + 真发丝底线 */
 [data-theme="apple"] .app-header {
-  background: var(--material-tint);
-  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+  background: var(--ios-glass-bg);
   -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   border-bottom: 1px solid var(--border-subtle);
+  box-shadow: inset 0 -1px 0 var(--border-subtle);
 }
 
-/* 导航选中态：内容优先，仅细下划线指示（沿用现有结构） */
+/* 导航选中态：iOS 胶囊玻璃高光 */
 [data-theme="apple"] .app-header nav a {
-  transition: color var(--motion-fast) var(--ease-standard);
+  z-index: 0;
+  transition: color 120ms var(--ease-standard);
+}
+[data-theme="apple"] .app-header nav a > span {
+  top: 5px;
+  bottom: 5px;
+  left: 2px;
+  right: 2px;
+  height: auto;
+  border-radius: var(--radius-pill);
+  background: var(--primary-container);
+  box-shadow: inset 0 0 0 0.5px color-mix(in oklch, var(--primary) 26%, transparent);
+  z-index: -1;
+  transition: transform 200ms var(--spring-soft);
 }
 
-/* Button 按压：iOS 式整体轻微缩放 + 平滑阻尼（覆盖 active:translate-y-px） */
+/* Button：Konsta iOS 胶囊按钮 + 100ms 干脆按压高亮 */
 [data-theme="apple"] [data-slot="button"] {
+  border-radius: var(--radius-pill);
   transition-property: color, background-color, border-color, opacity, transform, box-shadow;
-  transition-duration: var(--motion-fast);
+  transition-duration: 120ms;
   transition-timing-function: var(--ease-standard);
 }
 [data-theme="apple"] [data-slot="button"]:active:not(:disabled) {
   transform: scale(0.97);
-  transition-duration: 80ms;
+  transition-duration: 90ms;
+}
+[data-theme="apple"] [data-slot="button"][data-variant="tonal"] {
+  background: var(--primary-container);
+  color: var(--primary-container-foreground);
+}
+[data-theme="apple"] [data-slot="button"][data-variant="tonal"]:hover {
+  background: color-mix(in oklch, var(--primary) 22%, transparent);
 }
 
-/* Sheet / Dialog：大圆角容器 + 顶部玻璃，内容面不透明 */
-[data-theme="apple"] [data-slot="sheet-content"][data-side="right"] { border-radius: 20px 0 0 20px; }
-[data-theme="apple"] [data-slot="sheet-content"][data-side="left"] { border-radius: 0 20px 20px 0; }
-[data-theme="apple"] [data-slot="sheet-content"][data-side="bottom"],
-[data-theme="apple"] [data-slot="dialog-content"] { border-radius: 20px 20px 0 0; }
-[data-theme="apple"] [data-slot="dialog-content"] { border-radius: 20px; }
+/* Badge / Chip：胶囊态 */
+[data-theme="apple"] [data-slot="badge"] {
+  border-radius: var(--radius-pill);
+}
 
-/* 管理侧栏：Apple 侧栏与内容面同层，激活项保持细指示 */
-[data-theme="apple"] aside { background: var(--material-tint); }
+/* Tabs / SegmentedControl：Konsta Segmented Strong（rounded-full + --shadow-ios-thumb） */
+[data-theme="apple"] [data-slot="tabs-list"] {
+  background: color-mix(in oklch, var(--foreground) 7%, transparent);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+}
+[data-theme="apple"] [data-slot="tabs-indicator"] {
+  background: var(--surface-elevated);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--ios-thumb-shadow);
+  transition-duration: 200ms;
+  transition-timing-function: var(--spring-soft);
+}
+[data-theme="apple"] [data-slot="tabs-tab"][data-selected] {
+  color: var(--foreground);
+}
+
+/* Dialog / Popover / Sheet：Konsta iOS 26 rounded-4xl Liquid Glass 浮层 */
+[data-theme="apple"] [data-slot="dialog-content"] {
+  border-radius: var(--ios-r-dialog);
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: blur(26px) saturate(var(--material-saturate));
+  backdrop-filter: blur(26px) saturate(var(--material-saturate));
+  border-color: var(--glass-border);
+  box-shadow: var(--ios-glass-shadow);
+}
+[data-theme="apple"] [data-slot="popover-content"] {
+  border-radius: var(--ios-r-popover);
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(var(--material-saturate));
+  backdrop-filter: blur(22px) saturate(var(--material-saturate));
+  border-color: var(--glass-border);
+  box-shadow: var(--ios-glass-shadow);
+  transition-timing-function: var(--ios-ease-pop);
+}
+[data-theme="apple"] [data-slot="sheet-content"][data-side="right"] {
+  border-radius: var(--ios-r-sheet) 0 0 var(--ios-r-sheet);
+}
+[data-theme="apple"] [data-slot="sheet-content"][data-side="left"] {
+  border-radius: 0 var(--ios-r-sheet) var(--ios-r-sheet) 0;
+}
+[data-theme="apple"] [data-slot="sheet-content"][data-side="bottom"] {
+  border-radius: var(--ios-r-sheet) var(--ios-r-sheet) 0 0;
+}
+
+/* 管理侧栏：分组低层表面 + 胶囊选中项（仅限后台侧栏，避免污染首页右栏） */
+[data-theme="apple"] aside:has(a[href="/admin"]) {
+  background: var(--surface-container-low);
+}
+[data-theme="apple"] aside:has(a[href="/admin"]) nav a span:first-child {
+  display: none;
+}
+[data-theme="apple"] aside:has(a[href="/admin"]) nav a[class*="bg-foreground"] {
+  background: var(--primary-container);
+  color: var(--primary-container-foreground);
+  border-radius: var(--radius-pill);
+}

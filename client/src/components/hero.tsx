@@ -51,6 +51,45 @@ export type HeroAction = {
   href: string;
 };
 
+export function HeroThreads({
+  topics = DEFAULT_TOPICS,
+  soft = false,
+  className = "",
+}: {
+  topics?: HeroTopic[];
+  soft?: boolean;
+  className?: string;
+}) {
+  const visibleTopics = topics.filter((item) => item.title.trim() && item.desc.trim()).slice(0, 3);
+  return (
+    <div
+      className={`hero-panel grid gap-[10px] rounded-md p-[14px] ${
+        soft
+          ? "border border-border/28 bg-card/38"
+          : "border border-border/75 bg-card/65 backdrop-blur-sm"
+      } ${className}`}
+    >
+      <p className="font-mono text-[11px] text-muted-foreground">CURRENT THREADS</p>
+      {visibleTopics.map((item) => (
+        <div
+          key={item.title}
+          className={`hero-topic rounded-md px-[12px] py-[10px] ${
+            soft
+              ? "border-b border-border/28 bg-transparent last:border-b-0 rounded-none px-[4px]"
+              : "border border-border/60 bg-background/55"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-[12px]">
+            <span className="text-[13px] font-medium text-foreground/86">{item.title}</span>
+            <span className="h-[6px] w-[6px] rounded-full bg-foreground/42" />
+          </div>
+          <p className="mt-[6px] text-[12px] leading-[1.6] text-muted-foreground">{item.desc}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 type HeroProps = {
   title?: string;
   kicker?: string;
@@ -58,6 +97,9 @@ type HeroProps = {
   description?: string;
   actions?: HeroAction[];
   topics?: HeroTopic[];
+  showTopics?: boolean;
+  compact?: boolean;
+  soft?: boolean;
 };
 
 const DEFAULT_ACTIONS: HeroAction[] = [
@@ -79,54 +121,57 @@ export function Hero({
   description = "用更冷静的网格整理长期主题：前端架构、设计系统、边缘计算与工程排障。每一篇文章都尽量给出可复用的上下文，而不是只留下零散记录。",
   actions = DEFAULT_ACTIONS,
   topics = DEFAULT_TOPICS,
+  showTopics = true,
+  compact = false,
+  soft = false,
 }: HeroProps) {
   const visibleActions = actions.filter((item) => item.label.trim() && item.href.trim()).slice(0, 3);
-  const visibleTopics = topics.filter((item) => item.title.trim() && item.desc.trim()).slice(0, 3);
+
+  const introBlock = (
+    <div className="hero-frame min-w-0 border-l border-border/65 pl-[16px] sm:pl-[20px]">
+      <div className="mb-[20px] flex items-center gap-[12px]">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] text-muted-foreground">{kicker}</p>
+          <p className="mt-[4px] text-[12px] text-muted-foreground">{subtitle}</p>
+        </div>
+      </div>
+
+      <h1 className="max-w-[820px] font-heading text-[42px] font-semibold leading-[0.96] tracking-[-0.045em] text-foreground sm:text-[60px] lg:text-[76px]">
+        {title}
+      </h1>
+      <p className="mt-[20px] max-w-[660px] text-[16px] leading-[1.85] text-muted-foreground sm:text-[17px]">
+        {description}
+      </p>
+
+      <div className="mt-[24px] flex flex-wrap gap-[8px]">
+        {visibleActions.map((item) => (
+          <a
+            key={`${item.label}-${item.href}`}
+            href={item.href}
+            className="hero-action inline-flex min-h-[44px] items-center rounded-md border border-border/70 bg-card/55 px-[12px] text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-y-[2px] hover:border-border hover:bg-card/85 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]"
+          >
+            {item.label}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (!showTopics) {
+    return (
+      <section className={`relative ${compact ? "py-[18px] sm:py-[24px]" : "py-[40px] sm:py-[52px]"}`}>
+        <div className="pointer-events-none absolute inset-0 hero-grid opacity-25" />
+        <div className="relative">{introBlock}</div>
+      </section>
+    );
+  }
 
   return (
-    <section className="relative border-b border-border/18 py-[40px] sm:py-[52px] lg:py-[64px]">
+    <section className="relative border-b border-border/55 py-[40px] sm:py-[52px] lg:py-[64px]">
       <div className="pointer-events-none absolute inset-0 hero-grid opacity-35" />
       <div className="relative grid gap-[24px] lg:grid-cols-[minmax(0,1fr)_320px] lg:items-stretch">
-        <div className="hero-frame min-w-0 border-l border-border/35 pl-[16px] sm:pl-[20px]">
-          <div className="mb-[20px] flex items-center gap-[12px]">
-            <div className="min-w-0">
-              <p className="font-mono text-[11px] text-muted-foreground">{kicker}</p>
-              <p className="mt-[4px] text-[12px] text-muted-foreground">{subtitle}</p>
-            </div>
-          </div>
-
-          <h1 className="max-w-[820px] font-heading text-[42px] font-semibold leading-[0.96] tracking-[-0.045em] text-foreground sm:text-[60px] lg:text-[76px]">
-            {title}
-          </h1>
-          <p className="mt-[20px] max-w-[660px] text-[16px] leading-[1.85] text-muted-foreground sm:text-[17px]">
-            {description}
-          </p>
-
-          <div className="mt-[24px] flex flex-wrap gap-[8px]">
-            {visibleActions.map((item) => (
-              <a
-                key={`${item.label}-${item.href}`}
-                href={item.href}
-                className="hero-action inline-flex min-h-[44px] items-center rounded-md border border-border/18 bg-background/32 px-[12px] text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-y-[2px] hover:border-border/36 hover:bg-card/22 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[36px]"
-              >
-                {item.label}
-              </a>
-            ))}
-          </div>
-        </div>
-
-        <div className="hero-panel grid gap-[10px] rounded-md border border-border/20 bg-background/35 p-[14px] backdrop-blur-sm">
-          <p className="font-mono text-[11px] text-muted-foreground">CURRENT THREADS</p>
-          {visibleTopics.map((item) => (
-            <div key={item.title} className="hero-topic rounded-md border border-border/14 bg-card/[0.10] px-[12px] py-[10px]">
-              <div className="flex items-center justify-between gap-[12px]">
-                <span className="text-[13px] font-medium text-foreground/86">{item.title}</span>
-                <span className="h-[6px] w-[6px] rounded-full bg-foreground/42" />
-              </div>
-              <p className="mt-[6px] text-[12px] leading-[1.6] text-muted-foreground">{item.desc}</p>
-            </div>
-          ))}
-        </div>
+        {introBlock}
+        <HeroThreads topics={topics} soft={soft} />
       </div>
     </section>
   );

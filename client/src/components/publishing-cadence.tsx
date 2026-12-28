@@ -4,6 +4,7 @@ import { Icon } from "@/components/ui/icon";
 import type { PostMeta } from "@/lib/api";
 import type { SiteDateSettings } from "@/lib/site-settings";
 import { buildPublishingCadence, type CadenceBucket } from "@/lib/publishing-cadence";
+import { cn } from "@/lib/utils";
 
 interface PublishingCadenceProps {
   posts: readonly PostMeta[];
@@ -11,6 +12,7 @@ interface PublishingCadenceProps {
   variant?: "compact" | "full";
   selectedMonth?: string;
   onSelectMonth?: (monthKey: string) => void;
+  className?: string;
 }
 
 export function PublishingCadence({
@@ -19,6 +21,7 @@ export function PublishingCadence({
   variant = "compact",
   selectedMonth = "",
   onSelectMonth,
+  className = "",
 }: PublishingCadenceProps) {
   const summary = buildPublishingCadence(posts, {
     months: 12,
@@ -40,9 +43,11 @@ export function PublishingCadence({
   return (
     <section
       aria-label="发布节奏带"
-      className={`cadence-strip rounded-md border border-border/20 bg-background/25 px-[16px] py-[14px] ${
-        variant === "compact" ? "mt-[14px]" : "mb-[24px]"
-      }`}
+      className={cn(
+        "cadence-strip rounded-md border border-border/70 bg-card/60 px-[16px] py-[14px]",
+        variant === "compact" ? "mt-[14px]" : "mb-[24px]",
+        className,
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-[8px]">
         <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[4px]">
@@ -63,7 +68,7 @@ export function PublishingCadence({
             <button
               type="button"
               onClick={() => onSelectMonth("")}
-              className="inline-flex min-h-[44px] items-center gap-[4px] rounded border border-border/25 px-[10px] text-[11px] text-muted-foreground transition-colors hover:border-border/45 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-[44px] items-center gap-[4px] rounded border border-border/65 px-[10px] text-[11px] text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Icon name="rotate-ccw" className="h-[11px] w-[11px]" />
               重置月份
@@ -110,7 +115,7 @@ export function PublishingCadence({
               } ${
                 isSelected
                   ? "border-primary bg-primary/10 ring-1 ring-primary/40"
-                  : "border-border/20 bg-card/15 hover:border-border/40"
+                  : "border-border/55 bg-background/45 hover:border-border/80"
               }`}
               data-level={bucket.level}
             >
