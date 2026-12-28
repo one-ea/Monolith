@@ -219,5 +219,42 @@ describe("validateCustomThemeJson / buildCustomThemeCss", () => {
     expect(pctRes.contrastChecks.length).toBeGreaterThanOrEqual(2);
     expect(pctRes.contrastChecks.every((c) => !c.pass)).toBe(true);
     expect(pctRes.warnings.length).toBeGreaterThanOrEqual(2);
+
+    const srgbBlendLight = validateCustomThemeJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        name: "sRGB Blend Light",
+        light: { "--background": "#ffffff", "--foreground": "rgb(0 0 0 / 0.6)" },
+      }),
+    );
+    expect(srgbBlendLight.ok).toBe(true);
+    if (!srgbBlendLight.ok) return;
+    expect(srgbBlendLight.contrastChecks[0]?.ratio).toBeCloseTo(5.74, 1);
+    expect(srgbBlendLight.contrastChecks[0]?.pass).toBe(true);
+
+    const srgbBlendDark = validateCustomThemeJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        name: "sRGB Blend Dark",
+        dark: { "--background": "#000000", "--foreground": "rgba(255,255,255,0.2)" },
+      }),
+    );
+    expect(srgbBlendDark.ok).toBe(true);
+    if (!srgbBlendDark.ok) return;
+    expect(srgbBlendDark.contrastChecks[0]?.ratio).toBeCloseTo(1.66, 1);
+    expect(srgbBlendDark.contrastChecks[0]?.pass).toBe(false);
+
+    const opaqueSlashBg = validateCustomThemeJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        name: "Opaque Slash Bg",
+        light: { "--background": "rgb(255 255 255 / 1)", "--foreground": "#dddddd" },
+      }),
+    );
+    expect(opaqueSlashBg.ok).toBe(true);
+    if (!opaqueSlashBg.ok) return;
+    expect(opaqueSlashBg.contrastChecks[0]?.ratio).toBeCloseTo(1.36, 1);
+    expect(opaqueSlashBg.contrastChecks[0]?.pass).toBe(false);
+    expect(opaqueSlashBg.warnings.length).toBeGreaterThan(0);
   });
 });

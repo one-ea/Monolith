@@ -243,9 +243,14 @@ function srgbChannelToLinear(c: number): number {
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 }
 
+function linearChannelToSrgb(c: number): number {
+  const l = Math.min(1, Math.max(0, c));
+  return l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
+}
+
 function parseAngleDeg(raw: string): number | null {
   const t = raw.trim().toLowerCase();
-  let result = NaN;
+  let result: number;
   if (t.endsWith("deg")) result = Number(t.slice(0, -3));
   else if (t.endsWith("turn")) result = Number(t.slice(0, -4)) * 360;
   else if (t.endsWith("grad")) result = Number(t.slice(0, -4)) * 0.9;
@@ -262,7 +267,7 @@ function parseAlpha(raw: string | undefined): number | null {
   return Math.min(1, Math.max(0, n));
 }
 
-function parseCssColorToLinearRgba(raw: string): [number, number, number, number] | null {
+function parseCssColorToSrgbRgba(raw: string): [number, number, number, number] | null {
   const value = raw.trim();
   if (!isSafeCssColor(value)) return null;
 
@@ -285,7 +290,7 @@ function parseCssColorToLinearRgba(raw: string): [number, number, number, number
     } else {
       return null;
     }
-    return [srgbChannelToLinear(r), srgbChannelToLinear(g), srgbChannelToLinear(b), a];
+    return [r, g, b, a];
   }
 
   const open = value.indexOf("(");
@@ -301,7 +306,7 @@ function parseCssColorToLinearRgba(raw: string): [number, number, number, number
   if (fnName === "rgb" || fnName === "rgba") {
     const ch = parts.slice(0, 3).map((p) => (p.endsWith("%") ? Number(p.slice(0, -1)) / 100 : Number(p) / 255));
     if (ch.some((v) => !Number.isFinite(v))) return null;
-    return [srgbChannelToLinear(ch[0]), srgbChannelToLinear(ch[1]), srgbChannelToLinear(ch[2]), alpha];
+    return [Math.min(1, Math.max(0, ch[0])), Math.min(1, Math.max(0, ch[1])), Math.min(1, Math.max(0, ch[2])), alpha];
   }
 
   if (fnName === "hsl" || fnName === "hsla") {
@@ -322,7 +327,12 @@ function parseCssColorToLinearRgba(raw: string): [number, number, number, number
     else if (hue < 240) [r, g, b] = [0, x, c];
     else if (hue < 300) [r, g, b] = [x, 0, c];
     else [r, g, b] = [c, 0, x];
-    return [srgbChannelToLinear(r + m), srgbChannelToLinear(g + m), srgbChannelToLinear(b + m), alpha];
+    return [
+      Math.min(1, Math.max(0, r + m)),
+      Math.min(1, Math.max(0, g + m)),
+      Math.min(1, Math.max(0, b + m)),
+      alpha,
+    ];
   }
 
   if (fnName === "oklch" || fnName === "oklab") {
@@ -347,11 +357,10 @@ function parseCssColorToLinearRgba(raw: string): [number, number, number, number
     const l = l_ ** 3;
     const m = m_ ** 3;
     const s = s_ ** 3;
-    const clip = (v: number) => Math.min(1, Math.max(0, v));
     return [
-      clip(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-      clip(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-      clip(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s),
+      linearChannelToSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+      linearChannelToSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+      linearChannelToSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s),
       alpha,
     ];
   }
@@ -363,19 +372,27 @@ function relativeLuminance([r, g, b]: [number, number, number]): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** 计算任意安全颜色（Hex / RGB / HSL / OKLCH / OKLAB）的 WCAG 对比度；透明前景按背景合成，半透明背景返回 null */
+/** 计算任意安全颜色（Hex / RGB / HSL / OKLCH / OKLAB）的 WCAG 对比度；透明前景在 sRGB 空间与背景合成后再线性化 */
 export function estimateColorContrast(foreground: string, background: string): number | null {
-  const fg = parseCssColorToLinearRgba(foreground);
-  const bg = parseCssColorToLinearRgba(background);
+  const fg = parseCssColorToSrgbRgba(foreground);
+  const bg = parseCssColorToSrgbRgba(background);
   if (!fg || !bg || bg[3] < 0.999) return null;
   const alpha = fg[3];
-  const composited: [number, number, number] = [
+  const compositedSrgb: [number, number, number] = [
     fg[0] * alpha + bg[0] * (1 - alpha),
     fg[1] * alpha + bg[1] * (1 - alpha),
     fg[2] * alpha + bg[2] * (1 - alpha),
   ];
-  const l1 = relativeLuminance(composited);
-  const l2 = relativeLuminance([bg[0], bg[1], bg[2]]);
+  const l1 = relativeLuminance([
+    srgbChannelToLinear(compositedSrgb[0]),
+    srgbChannelToLinear(compositedSrgb[1]),
+    srgbChannelToLinear(compositedSrgb[2]),
+  ]);
+  const l2 = relativeLuminance([
+    srgbChannelToLinear(bg[0]),
+    srgbChannelToLinear(bg[1]),
+    srgbChannelToLinear(bg[2]),
+  ]);
   return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
 }
 
@@ -433,8 +450,7 @@ function collectContrastChecks(theme: CustomThemePack): {
       const fg = map[pair.fg];
       const bg = map[pair.bg] ?? (pair.bg === "--surface" ? map["--card"] : undefined);
       if (!fg || !bg) continue;
-      // 跳过带半透明 alpha 的容器底色（避免误报；真实混合由浏览器审计）
-      if (bg.includes("/")) continue;
+      // 背景是否透明由 estimateColorContrast 解析实际 alpha 后决定（不按 "/" 字符串跳过）
       const ratio = estimateColorContrast(fg, bg);
       if (ratio === null) continue;
       const pass = ratio >= pair.minRatio;

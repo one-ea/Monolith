@@ -216,15 +216,20 @@ export function applyOrderedPosts(
   }
 
   pinnedEntries.sort((a, b) => (a.order !== b.order ? a.order - b.order : a.idx - b.idx));
-  for (const entry of pinnedEntries) {
-    const target = Math.min(posts.length - 1, entry.order);
-    let slot = target;
-    while (slot < posts.length && result[slot] !== undefined) slot += 1;
-    if (slot >= posts.length) {
-      slot = 0;
-      while (slot < posts.length && result[slot] !== undefined) slot += 1;
+  // 预留尾部槽位并保持升序分配，避免文章删减后目标槽位回绕到开头破坏相对顺序
+  const slots = pinnedEntries.map((entry) => Math.min(posts.length - 1, entry.order));
+  for (let i = slots.length - 2; i >= 0; i -= 1) {
+    if (slots[i] >= slots[i + 1]) {
+      slots[i] = Math.max(0, slots[i + 1] - 1);
     }
-    if (slot < posts.length) result[slot] = entry.post;
+  }
+  for (let i = 1; i < slots.length; i += 1) {
+    if (slots[i] <= slots[i - 1]) {
+      slots[i] = Math.min(posts.length - 1, slots[i - 1] + 1);
+    }
+  }
+  for (let i = 0; i < pinnedEntries.length; i += 1) {
+    result[slots[i]] = pinnedEntries[i].post;
   }
 
   let cursor = 0;

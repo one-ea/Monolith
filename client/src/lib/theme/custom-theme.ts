@@ -17,6 +17,8 @@ const CUSTOM_THEME_STYLE_ID = "monolith-custom-theme";
 export const THEME_SHARE_CODE_PREFIX = "mtheme2:";
 const MAX_SHARE_CODE_LENGTH = 48_000;
 
+let activeAppliedPresets: Pick<CustomThemePack, "fontPreset" | "backgroundPreset" | "cardStyle"> | null = null;
+
 /** 受控应用自定义主题 JSON（仅在通过严格白名单校验后注入 `<style>` 的 `textContent`） */
 export function applyCustomThemeJson(
   rawJson: string,
@@ -25,15 +27,23 @@ export function applyCustomThemeJson(
   const existing = document.getElementById(CUSTOM_THEME_STYLE_ID);
   const trimmed = (rawJson || "").trim();
   if (!trimmed) {
+    activeAppliedPresets = null;
     existing?.remove();
     return { ok: true };
   }
 
   const result = validateCustomThemeJson(trimmed);
   if (!result.ok) {
+    activeAppliedPresets = null;
     existing?.remove();
     return { ok: false, error: result.error };
   }
+
+  activeAppliedPresets = {
+    ...(result.theme.fontPreset ? { fontPreset: result.theme.fontPreset } : {}),
+    ...(result.theme.backgroundPreset ? { backgroundPreset: result.theme.backgroundPreset } : {}),
+    ...(result.theme.cardStyle ? { cardStyle: result.theme.cardStyle } : {}),
+  };
 
   const css = buildCustomThemeCss(result.theme);
   if (!css) {
@@ -96,6 +106,9 @@ export function snapshotCurrentThemePack(name: string, author = "Monolith"): Cus
     version: "1.0.0",
     license: "MIT",
     ...(extendsDesign ? { extends: extendsDesign } : {}),
+    ...(activeAppliedPresets?.fontPreset ? { fontPreset: activeAppliedPresets.fontPreset } : {}),
+    ...(activeAppliedPresets?.backgroundPreset ? { backgroundPreset: activeAppliedPresets.backgroundPreset } : {}),
+    ...(activeAppliedPresets?.cardStyle ? { cardStyle: activeAppliedPresets.cardStyle } : {}),
     [mode]: captured,
     layout,
   };

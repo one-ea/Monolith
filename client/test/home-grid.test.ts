@@ -110,4 +110,10 @@ describe("home-grid pure ops", () => {
     expect(Object.keys(rejected.articleOverrides)).toHaveLength(60);
     expect(rejected.articleOverrides.p60).toBeUndefined();
   });
+
+  it("preserves relative order of remaining pinned articles after deletion", () => {
+    const remaining = [mockPost("a"), mockPost("b")];
+    const overrides = { c: { order: 0 }, a: { order: 1 }, b: { order: 2 } };
+    expect(applyOrderedPosts(remaining, overrides).map((p) => p.slug)).toEqual(["a", "b"]);
+  });
 });
