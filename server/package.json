@@ -1,6 +1,6 @@
 {
   "name": "monolith-server",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Edge API server on Cloudflare Workers + Hono 5 with D1/Turso/PostgreSQL and R2/S3/imgbed adapters for Monolith.",
   "license": "GPL-3.0-only",
   "private": true,

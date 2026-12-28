@@ -1,6 +1,6 @@
 {
   "name": "monolith",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Edge-native full-stack personal blog built on Cloudflare Workers, Pages, D1, and R2 with React 19, Hono 5, multi-theme design system, Stele reading mode, SEO/GEO, and MCP.",
   "license": "GPL-3.0-only",
   "private": true,
