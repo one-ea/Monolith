@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.1.0](https://github.com/one-ea/Monolith/compare/v3.0.0...v3.1.0) (2026-12-28)
+
+
+### ✨ Features
+
+* promote V3.1 roadmap features and enhanced themes to main ([#253](https://github.com/one-ea/Monolith/issues/253)) ([57463ac](https://github.com/one-ea/Monolith/commit/57463ac1abc0c49390be0d6d5ffa405fac1feec3))
+
+
+### 📚 Documentation
+
+* **readme:** refresh V3 README and sync dev maintenance updates ([#249](https://github.com/one-ea/Monolith/issues/249)) ([67791d1](https://github.com/one-ea/Monolith/commit/67791d1a6400b440d6ae84f1413c15499b77b5c1))
+
 ## [3.0.0](https://github.com/one-ea/Monolith/compare/v2.13.0...v3.0.0) (2026-12-22)
 
 
