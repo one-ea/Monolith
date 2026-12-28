@@ -47,12 +47,29 @@
   background-attachment: fixed, fixed, scroll, scroll;
 }
 
+/* Voxel（体素像素）：纯 CSS 方块棋盘格纹理（零图片、零模糊） */
+:root[data-theme="voxel"][data-mode="dark"] body,
+:root[data-theme="voxel"][data-mode="light"] body {
+  background-image: conic-gradient(
+    var(--voxel-tile-a) 90deg,
+    var(--voxel-tile-b) 90deg 180deg,
+    var(--voxel-tile-a) 180deg 270deg,
+    var(--voxel-tile-b) 270deg
+  );
+  background-size: 32px 32px;
+  background-position: 0 0;
+  background-attachment: scroll;
+}
+
 /* ── 选区：各主题用自己的强调色 ── */
 :root[data-theme="apple"] ::selection {
   background: color-mix(in oklch, var(--primary) 30%, transparent);
 }
 :root[data-theme="pixel"] ::selection {
   background: color-mix(in oklch, var(--primary) 34%, transparent);
+}
+:root[data-theme="voxel"] ::selection {
+  background: color-mix(in oklch, var(--primary) 38%, transparent);
 }
 :root[data-theme="classic"] ::selection {
   background: color-mix(in oklch, var(--ring) 32%, transparent);
@@ -418,6 +435,171 @@
   transition-timing-function: var(--mochi-spring-control);
 }
 
+/* ═══ Voxel · 体素像素（经典物品栏凹凸边框 + 硬朗直角）════════════ */
+
+/* Hero：粗像素左标线 + 凸起方角按钮 + 物品栏槽位主题面板 */
+:root[data-theme="voxel"] .hero-grid {
+  background-image:
+    linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: 0.16;
+  mask-image: none;
+}
+:root[data-theme="voxel"] .hero-frame {
+  border-left: 6px solid var(--primary);
+  border-radius: 0;
+}
+:root[data-theme="voxel"] .hero-action {
+  border-radius: 0;
+  font-family: var(--font-display);
+  border: 2px solid var(--voxel-outline);
+  background: var(--surface);
+  color: var(--foreground);
+  padding-inline: 16px;
+  box-shadow: var(--voxel-bevel-btn);
+  transition-duration: 60ms;
+  transition-timing-function: steps(2, end);
+}
+:root[data-theme="voxel"] .hero-action:hover {
+  transform: none;
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  box-shadow:
+    inset 2px 2px 0 0 var(--voxel-hi),
+    inset -2px -2px 0 0 var(--voxel-lo),
+    0 0 0 2px var(--primary);
+}
+:root[data-theme="voxel"] .hero-action:active {
+  transform: translate(2px, 2px);
+  box-shadow: var(--voxel-bevel-btn-pressed);
+}
+:root[data-theme="voxel"] .hero-panel {
+  border-radius: 0;
+  border: 2px solid var(--voxel-outline);
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--voxel-bevel-panel);
+}
+:root[data-theme="voxel"] .hero-topic {
+  border-radius: 0;
+  border: 2px solid var(--voxel-outline);
+  background: var(--voxel-slot-bg);
+  box-shadow: var(--voxel-bevel-slot);
+}
+
+/* Cadence 发布节奏带：物品栏槽位排 */
+:root[data-theme="voxel"] .cadence-strip {
+  border-radius: 0;
+  border: 2px solid var(--voxel-outline);
+  background-color: var(--surface);
+  box-shadow: var(--voxel-bevel-panel);
+}
+:root[data-theme="voxel"] .cadence-cell {
+  border-radius: 0;
+  border: 2px solid var(--voxel-outline);
+  background-color: var(--voxel-slot-bg);
+  box-shadow: var(--voxel-bevel-slot);
+}
+
+/* 卡片：经典凹凸方框 + 硬偏移阴影，hover 仅加亮外棱边与主色描边 */
+:root[data-theme="voxel"] [data-slot="card"],
+:root[data-theme="voxel"] article.glass-surface,
+:root[data-theme="voxel"] a.glass-surface,
+:root[data-theme="voxel"] .surface-card {
+  border-radius: 0;
+}
+:root[data-theme="voxel"] a:has(> article.glass-surface) {
+  border-radius: 0;
+}
+:root[data-theme="voxel"] [data-slot="card"]:is(:not([data-variant]), [data-variant="default"], [data-variant="interactive"]),
+:root[data-theme="voxel"] article.glass-surface,
+:root[data-theme="voxel"] a.glass-surface,
+:root[data-theme="voxel"] .surface-card {
+  border: 2px solid var(--voxel-outline);
+  background-color: var(--surface);
+  box-shadow: var(--voxel-bevel-panel);
+}
+:root[data-theme="voxel"] [data-slot="card"].card-hover,
+:root[data-theme="voxel"] article.glass-surface,
+:root[data-theme="voxel"] a.glass-surface {
+  transition-duration: 80ms;
+  transition-timing-function: steps(2, end);
+}
+:root[data-theme="voxel"] [data-slot="card"].card-hover:hover,
+:root[data-theme="voxel"] article.glass-surface:hover,
+:root[data-theme="voxel"] a.glass-surface:hover {
+  transform: translate(-1px, -1px);
+  border-color: var(--primary);
+  box-shadow: var(--voxel-bevel-panel-hover);
+}
+
+/* 正文：方块左栏标题 + 凹陷引用槽 + 方角代码块与表格 */
+:root[data-theme="voxel"] .prose-monolith {
+  line-height: 1.85;
+}
+:root[data-theme="voxel"] .prose-monolith h2 {
+  position: relative;
+  padding-left: 16px;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+:root[data-theme="voxel"] .prose-monolith h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.25em;
+  bottom: 0.25em;
+  width: 6px;
+  background: var(--primary);
+  border: 1px solid var(--voxel-outline);
+}
+:root[data-theme="voxel"] .prose-monolith blockquote {
+  border: 2px solid var(--voxel-outline);
+  border-left: 6px solid var(--primary);
+  border-radius: 0;
+  background: var(--voxel-slot-bg);
+  box-shadow: var(--voxel-bevel-slot);
+}
+:root[data-theme="voxel"] .prose-monolith .code-block-wrapper,
+:root[data-theme="voxel"] .prose-monolith pre:not(.hljs),
+:root[data-theme="voxel"] .prose-monolith .table-wrapper {
+  border-radius: 0;
+  border: 2px solid var(--voxel-outline);
+  background: var(--surface);
+  box-shadow: var(--voxel-bevel-panel);
+}
+:root[data-theme="voxel"] .prose-monolith .copy-code-btn {
+  border-radius: 0;
+  border: 2px solid var(--voxel-outline);
+  box-shadow: var(--voxel-bevel-btn);
+}
+:root[data-theme="voxel"] .prose-monolith code:not(pre code) {
+  border-radius: 0;
+  border: 1px solid var(--voxel-outline);
+  background: var(--voxel-slot-bg);
+}
+:root[data-theme="voxel"] .prose-monolith a {
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+
+/* 动效：像素步进出场 */
+:root[data-theme="voxel"] .animate-fade-in-up,
+:root[data-theme="voxel"] .scroll-animate.is-visible {
+  animation-duration: 0.18s;
+  animation-timing-function: steps(4, end);
+}
+:root[data-theme="voxel"] .animate-scale-in {
+  animation-duration: 0.14s;
+  animation-timing-function: steps(3, end);
+}
+:root[data-theme="voxel"] .link-underline::after {
+  transition-duration: 0.12s;
+  transition-timing-function: steps(3, end);
+}
+
 /* 真 G2 连续超椭圆圆角（Chrome/Edge 139+ 渐进增强，其余浏览器平滑回退） */
 @supports (corner-shape: squircle) {
   :root[data-theme="pixel"] .hero-panel,
@@ -529,8 +711,39 @@
   --reaction-active-text: oklch(0.46 0.16 var(--accent-hue));
 }
 
+/* Voxel · Dark（黑曜石/深板岩，0°–359° 全色域 AA ≥ 7.56:1） */
+:root[data-accent][data-theme="voxel"][data-mode="dark"] {
+  --primary: oklch(0.80 0.11 var(--accent-hue));
+  --primary-foreground: oklch(0.16 0.02 var(--accent-hue));
+  --primary-container: oklch(0.30 0.06 var(--accent-hue));
+  --primary-container-foreground: oklch(0.90 0.05 var(--accent-hue));
+  --chart-1: oklch(0.80 0.11 var(--accent-hue));
+  --prose-link-hover: oklch(0.86 0.09 var(--accent-hue));
+  --prose-link-underline: oklch(0.80 0.11 var(--accent-hue) / 55%);
+  --prose-link-underline-hover: oklch(0.86 0.09 var(--accent-hue) / 85%);
+  --prose-quote-border: oklch(0.80 0.11 var(--accent-hue));
+  --series-title: oklch(0.80 0.11 var(--accent-hue));
+  --series-current-text: oklch(0.80 0.11 var(--accent-hue));
+  --reaction-active-text: oklch(0.80 0.11 var(--accent-hue));
+}
+/* Voxel · Light（经典 #c6c6c6 石板灰，0°–359° 全色域 AA ≥ 6.27:1） */
+:root[data-accent][data-theme="voxel"][data-mode="light"] {
+  --primary: oklch(0.33 0.12 var(--accent-hue));
+  --primary-foreground: oklch(0.99 0.002 var(--accent-hue));
+  --primary-container: oklch(0.90 0.03 var(--accent-hue));
+  --primary-container-foreground: oklch(0.28 0.08 var(--accent-hue));
+  --chart-1: oklch(0.33 0.12 var(--accent-hue));
+  --prose-link-hover: oklch(0.26 0.11 var(--accent-hue));
+  --prose-link-underline: oklch(0.33 0.12 var(--accent-hue) / 60%);
+  --prose-link-underline-hover: oklch(0.26 0.11 var(--accent-hue) / 88%);
+  --prose-quote-border: oklch(0.33 0.12 var(--accent-hue));
+  --series-title: oklch(0.33 0.12 var(--accent-hue));
+  --series-current-text: oklch(0.33 0.12 var(--accent-hue));
+  --reaction-active-text: oklch(0.33 0.12 var(--accent-hue));
+}
+
 /* Classic · Dark（主色保持中性白；强调色落在焦点环 / 链接 / 容器 / 系列 / 反应） */
-:root[data-accent][data-mode="dark"]:not([data-theme="apple"]):not([data-theme="pixel"]) {
+:root[data-accent][data-mode="dark"]:not([data-theme="apple"]):not([data-theme="pixel"]):not([data-theme="voxel"]) {
   --ring: oklch(0.68 0.16 var(--accent-hue));
   --focus-ring: oklch(0.68 0.16 var(--accent-hue));
   --primary-container: oklch(0.66 0.16 var(--accent-hue) / 15%);
@@ -547,7 +760,7 @@
   --reaction-active-text: oklch(0.78 0.12 var(--accent-hue));
 }
 /* Classic · Light（L=0.48/0.44/0.41，0°–359° 全色域 AA ≥ 5.15:1） */
-:root[data-accent][data-mode="light"]:not([data-theme="apple"]):not([data-theme="pixel"]) {
+:root[data-accent][data-mode="light"]:not([data-theme="apple"]):not([data-theme="pixel"]):not([data-theme="voxel"]) {
   --ring: oklch(0.48 0.15 var(--accent-hue));
   --focus-ring: oklch(0.48 0.15 var(--accent-hue));
   --primary-container: oklch(0.54 0.15 var(--accent-hue) / 10%);

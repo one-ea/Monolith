@@ -43,7 +43,7 @@
       (function(){
         // 优先使用文档中的站点主题，离线或取不到设置时使用 cookie，再跟随系统。
         var mode = 'system', design = 'classic';
-        var modes = ['dark','light','system'], designs = ['apple','pixel','classic'];
+        var modes = ['dark','light','system'], designs = ['apple','pixel','voxel','classic'];
         var site = window.__MONOLITH_SITE_THEME__;
         var m = document.cookie.match(/(?:^|;\s*)monolith_site_theme=([^;]+)/);
         if (site && modes.indexOf(site.mode) >= 0 && designs.indexOf(site.design) >= 0) {
@@ -85,7 +85,9 @@
             ? (light ? '#efeff4' : '#000000')
             : design === 'pixel'
               ? (light ? '#f1f2f6' : '#0f1014')
-              : (light ? '#f6f8fa' : '#0d1117'));
+              : design === 'voxel'
+                ? (light ? '#c6c6c6' : '#16181f')
+                : (light ? '#f6f8fa' : '#0d1117'));
         }
         // 清理旧版访客本地主题偏好（主题已改为控制台全站设置）
         try {

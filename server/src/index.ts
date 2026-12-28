@@ -1579,7 +1579,7 @@ app.get("/api/settings/public", async (c) => {
     newsletter_turnstile_enabled: all.newsletter_turnstile_enabled === "true" ? "true" : "false",
     webmention_enabled: all.webmention_enabled === "true" ? "true" : "false",
     site_theme_mode: all.site_theme_mode === "light" || all.site_theme_mode === "dark" ? all.site_theme_mode : "system",
-    site_theme_design: all.site_theme_design === "apple" || all.site_theme_design === "pixel" ? all.site_theme_design : "classic",
+    site_theme_design: all.site_theme_design === "apple" || all.site_theme_design === "pixel" || all.site_theme_design === "voxel" ? all.site_theme_design : "classic",
     site_theme_accent: normalizeThemeAccent(all.site_theme_accent),
     custom_theme_json: (() => {
       const raw = all.custom_theme_json || "";

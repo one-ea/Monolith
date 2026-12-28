@@ -192,6 +192,7 @@ const THEME_DESIGN_OPTIONS: {
   { id: "classic", name: "Classic Primer", desc: "GitHub Primer 基线 · 站点默认观感", icon: "shapes" },
   { id: "apple", name: "Apple Theme", desc: "Konsta iOS 26 · 玻璃棱边 · 分组细线列表", icon: "apple" },
   { id: "pixel", name: "Mochi Theme", desc: "同心连续圆角 · 弹簧物理 · 液态柔光分组卡", icon: "smartphone" },
+  { id: "voxel", name: "体素像素 Voxel", desc: "经典物品栏凹凸边框 · 石板灰 / 黑曜石 · 附魔青", icon: "grid" },
 ];
 
 function createSocialLink(link: Partial<SocialLinkConfig> = {}): SocialLinkConfig {

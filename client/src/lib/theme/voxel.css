@@ -1,0 +1,428 @@
+/* ═══════════════════════════════════════════════════════════════════
+   Monolith Voxel Theme（体素像素 · data-theme="voxel"）
+   设计方向：经典沙盒游戏 HUD / 物品栏 UI 美学（零商标资产、零外部字体下载）
+   核心特征：
+     - 暗色：黑曜石 / 深板岩砖（#16181f / #252832）+ 附魔钻石青
+     - 亮色：经典物品栏石板灰（#d8d8dd / #c6c6c6）+ 立体凹凸 3px 斜角框 + 深青蓝
+     - 全站硬朗 0px 直角 + 零模糊 + 2px 像素描边 + 硬偏移阴影（4px 4px 0）
+     - 按压瞬间位移（translate 2px 2px）并反转明暗斜角，模拟真实像素按钮
+     - 标题/指标/按钮走几何等宽栈，中文正文保留清晰无衬线保障长文可读
+   特异性说明：块内使用 [data-mode] 成对选择器（0,3,0），压过 globals.css
+   中 Primer 明暗块（0,2,0）。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Voxel · Dark（黑曜石画布 + 深板岩砖卡 + 附魔钻石青）────────── */
+:root[data-theme="voxel"],
+:root[data-theme="voxel"][data-mode="dark"] {
+  --background: oklch(0.205 0.012 268);
+  --background-secondary: oklch(0.175 0.011 268);
+  --surface: oklch(0.275 0.016 268);
+  --surface-secondary: oklch(0.235 0.014 268);
+  --surface-elevated: oklch(0.32 0.018 268);
+  --surface-container-lowest: oklch(0.155 0.010 268);
+  --surface-container-low: oklch(0.215 0.013 268);
+  --surface-container: oklch(0.25 0.015 268);
+  --surface-container-high: oklch(0.305 0.017 268);
+  --surface-container-highest: oklch(0.355 0.019 268);
+
+  /* 前景 */
+  --foreground: oklch(0.955 0.008 268);
+  --foreground-secondary: oklch(0.78 0.012 268);
+  --foreground-tertiary: oklch(0.66 0.012 268);
+  --foreground-disabled: oklch(0.46 0.010 268);
+
+  /* 品牌：附魔钻石青 + 附魔紫晶第三色 */
+  --primary: oklch(0.80 0.11 198);
+  --primary-foreground: oklch(0.16 0.02 198);
+  --primary-container: oklch(0.30 0.06 198);
+  --primary-container-foreground: oklch(0.90 0.05 198);
+  --secondary: oklch(0.34 0.018 268);
+  --secondary-foreground: oklch(0.955 0.008 268);
+  --secondary-container: oklch(0.31 0.022 268);
+  --secondary-container-foreground: oklch(0.94 0.008 268);
+  --accent: oklch(0.33 0.020 268);
+  --accent-foreground: oklch(0.955 0.008 268);
+  --tertiary: oklch(0.76 0.13 305);
+  --tertiary-container: oklch(0.30 0.07 305);
+  --tertiary-container-foreground: oklch(0.90 0.07 305);
+
+  /* 状态语义（方块色阶：绿宝石 / 金锭 / 红石 / 青金石） */
+  --success: oklch(0.78 0.15 148);
+  --success-foreground: oklch(0.16 0.03 148);
+  --success-container: oklch(0.29 0.07 148);
+  --warning: oklch(0.84 0.15 88);
+  --warning-foreground: oklch(0.19 0.04 88);
+  --warning-container: oklch(0.32 0.07 88);
+  --error: oklch(0.68 0.20 25);
+  --error-foreground: oklch(0.99 0.004 25);
+  --error-container: oklch(0.32 0.09 25);
+  --info: oklch(0.78 0.12 245);
+  --info-foreground: oklch(0.16 0.03 245);
+  --info-container: oklch(0.30 0.07 245);
+
+  /* 像素凹凸斜角与外框色 */
+  --voxel-outline: #08090d;
+  --voxel-hi: #464d61;
+  --voxel-lo: #111319;
+  --voxel-slot-bg: #181a22;
+  --voxel-slot-hi: #3b4152;
+  --voxel-slot-lo: #0b0c10;
+  --voxel-shadow-color: rgba(0, 0, 0, 0.56);
+  --voxel-tile-a: rgba(255, 255, 255, 0.022);
+  --voxel-tile-b: rgba(0, 0, 0, 0.14);
+  --voxel-bevel-panel:
+    inset 3px 3px 0 0 var(--voxel-hi),
+    inset -3px -3px 0 0 var(--voxel-lo),
+    4px 4px 0 0 var(--voxel-shadow-color);
+  --voxel-bevel-panel-hover:
+    inset 3px 3px 0 0 #58617a,
+    inset -3px -3px 0 0 var(--voxel-lo),
+    5px 5px 0 0 var(--voxel-shadow-color);
+  --voxel-bevel-btn:
+    inset 2px 2px 0 0 var(--voxel-hi),
+    inset -2px -2px 0 0 var(--voxel-lo),
+    2px 2px 0 0 var(--voxel-shadow-color);
+  --voxel-bevel-btn-pressed:
+    inset 2px 2px 0 0 var(--voxel-lo),
+    inset -2px -2px 0 0 var(--voxel-hi);
+  --voxel-bevel-slot:
+    inset 2px 2px 0 0 var(--voxel-slot-lo),
+    inset -2px -2px 0 0 var(--voxel-slot-hi);
+
+  --border: #08090d;
+  --border-subtle: #3d4354;
+  --border-strong: var(--primary);
+  --focus-ring: var(--primary);
+  --glass-border: #08090d;
+
+  /* 零模糊：像素界面保持锐利边缘 */
+  --material-blur: 0px;
+  --material-saturate: 1;
+  --material-tint: var(--surface);
+  --material-tint-strong: var(--surface-elevated);
+
+  /* 字体：标题/数字/按钮用几何等宽，正文保留无衬线高可读性 */
+  --font-ui: "Inter", "Work Sans", "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display: "Cascadia Code", "Fira Code", Consolas, "SF Mono", ui-monospace, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", monospace;
+  --font-code: "Cascadia Code", "Fira Code", Consolas, "SF Mono", ui-monospace, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", monospace;
+  --font-mono: "Cascadia Code", "Fira Code", Consolas, "SF Mono", ui-monospace, monospace;
+
+  --type-display-weight: 700;
+  --type-headline-weight: 700;
+  --type-title-lg-weight: 700;
+  --type-label-md-weight: 600;
+
+  /* 步进动效：利落像素切换，无软性阻尼 */
+  --motion-fast: 80ms;
+  --motion-normal: 140ms;
+  --motion-slow: 220ms;
+  --ease-standard: steps(3, end);
+  --ease-emphasized: steps(4, end);
+  --ease-decelerate: steps(4, end);
+  --ease-accelerate: steps(2, end);
+  --spring-soft: steps(3, end);
+  --spring-medium: steps(4, end);
+  --spring-bouncy: steps(4, end);
+
+  --state-hover: 0.08;
+  --state-pressed: 0.14;
+
+  /* 硬朗直角 */
+  --radius: 0px;
+  --radius-pill: 0px;
+  --focus-ring-width: 2px;
+  --chart-1: oklch(0.80 0.11 198);
+  --chart-2: oklch(0.78 0.15 148);
+  --chart-3: oklch(0.76 0.13 305);
+  --chart-4: oklch(0.84 0.15 88);
+  --chart-5: oklch(0.68 0.20 25);
+
+  /* shadcn 存量变量桥接 */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface-elevated);
+  --popover-foreground: var(--foreground);
+  --muted: var(--surface-container);
+  --muted-foreground: var(--foreground-secondary);
+  --destructive: var(--error);
+  --input: #3d4354;
+  --ring: var(--focus-ring);
+  --sidebar: var(--surface-container-low);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--primary-container);
+  --sidebar-accent-foreground: var(--primary-container-foreground);
+  --sidebar-border: var(--border-subtle);
+  --sidebar-ring: var(--focus-ring);
+
+  /* 领域色彩 */
+  --prose-link: var(--primary);
+  --prose-link-hover: oklch(0.88 0.09 198);
+  --prose-link-underline: oklch(0.80 0.11 198 / 55%);
+  --prose-link-underline-hover: oklch(0.88 0.09 198 / 85%);
+  --prose-quote-border: var(--primary);
+  --prose-quote-bg: var(--voxel-slot-bg);
+  --code-bg: #181a22;
+  --code-header-bg: #20232d;
+  --code-title-bg: #1d2028;
+  --toc-active-border: var(--primary);
+  --toc-active-text: var(--primary);
+  --series-title: var(--primary);
+  --series-current-text: var(--primary);
+  --series-current-border: var(--primary);
+  --reaction-active-text: var(--primary);
+
+  color-scheme: dark;
+}
+
+/* ── Voxel · Light（经典物品栏 #C6C6C6 石板灰 + 黑框白暗斜角）──── */
+:root[data-theme="voxel"][data-mode="light"] {
+  --background: oklch(0.90 0.004 260);
+  --background-secondary: oklch(0.86 0.004 260);
+  --surface: oklch(0.827 0 0);
+  --surface-secondary: oklch(0.865 0 0);
+  --surface-elevated: oklch(0.865 0 0);
+  --surface-container-lowest: oklch(0.93 0 0);
+  --surface-container-low: oklch(0.86 0 0);
+  --surface-container: oklch(0.827 0 0);
+  --surface-container-high: oklch(0.76 0 0);
+  --surface-container-highest: oklch(0.70 0 0);
+
+  /* 前景（针对 #c6c6c6 石板灰实算 AA ≥ 6.89:1） */
+  --foreground: oklch(0.18 0 0);
+  --foreground-secondary: oklch(0.34 0 0);
+  --foreground-tertiary: oklch(0.40 0 0);
+  --foreground-disabled: oklch(0.50 0 0);
+
+  /* 深青蓝主色（在 #c6c6c6 上实算 6.13:1） */
+  --primary: oklch(0.35 0.09 205);
+  --primary-foreground: oklch(0.99 0.002 205);
+  --primary-container: oklch(0.90 0.03 205);
+  --primary-container-foreground: oklch(0.28 0.08 205);
+  --secondary: oklch(0.77 0 0);
+  --secondary-foreground: oklch(0.18 0 0);
+  --secondary-container: oklch(0.90 0.015 205);
+  --secondary-container-foreground: oklch(0.22 0.04 205);
+  --accent: oklch(0.88 0 0);
+  --accent-foreground: oklch(0.18 0 0);
+  --tertiary: oklch(0.37 0.14 305);
+  --tertiary-container: oklch(0.90 0.04 305);
+  --tertiary-container-foreground: oklch(0.28 0.10 305);
+
+  --success: oklch(0.38 0.12 148);
+  --success-foreground: oklch(0.99 0.002 148);
+  --success-container: oklch(0.90 0.04 148);
+  --warning: oklch(0.44 0.13 75);
+  --warning-foreground: oklch(0.99 0.002 75);
+  --warning-container: oklch(0.91 0.05 80);
+  --error: oklch(0.42 0.18 25);
+  --error-foreground: oklch(0.99 0.002 25);
+  --error-container: oklch(0.90 0.04 25);
+  --info: oklch(0.36 0.12 245);
+  --info-foreground: oklch(0.99 0.002 245);
+  --info-container: oklch(0.90 0.03 245);
+
+  /* 经典物品栏斜角：外框近黑，左上纯白，右下深灰 #555555 */
+  --voxel-outline: #1e1e20;
+  --voxel-hi: #ffffff;
+  --voxel-lo: #66666b;
+  --voxel-slot-bg: #dcdce0;
+  --voxel-slot-hi: #ffffff;
+  --voxel-slot-lo: #727278;
+  --voxel-shadow-color: rgba(0, 0, 0, 0.22);
+  --voxel-tile-a: rgba(255, 255, 255, 0.10);
+  --voxel-tile-b: rgba(0, 0, 0, 0.028);
+
+  --radius: 0px;
+  --radius-pill: 0px;
+
+  /* 覆盖 globals.css 后置的 :root[data-mode="light"] Primer 变量 */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface-elevated);
+  --popover-foreground: var(--foreground);
+  --muted: var(--surface-container-low);
+  --muted-foreground: var(--foreground-secondary);
+  --destructive: var(--error);
+  --input: #66666b;
+  --ring: var(--focus-ring);
+  --sidebar: var(--surface-container-low);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--primary-container);
+  --sidebar-accent-foreground: var(--primary-container-foreground);
+  --sidebar-border: var(--border-subtle);
+  --sidebar-ring: var(--focus-ring);
+
+  --border: #1e1e20;
+  --border-subtle: #66666b;
+  --border-strong: var(--primary);
+  --focus-ring: var(--primary);
+  --glass-border: #1e1e20;
+
+  --material-tint: var(--surface);
+  --material-tint-strong: var(--surface-elevated);
+
+  --chart-1: oklch(0.35 0.09 205);
+  --chart-2: oklch(0.38 0.12 148);
+  --chart-3: oklch(0.37 0.14 305);
+  --chart-4: oklch(0.44 0.13 75);
+  --chart-5: oklch(0.42 0.18 25);
+
+  --prose-link: var(--primary);
+  --prose-link-hover: oklch(0.26 0.10 205);
+  --prose-link-underline: oklch(0.35 0.09 205 / 60%);
+  --prose-link-underline-hover: oklch(0.26 0.10 205 / 88%);
+  --prose-quote-border: var(--primary);
+  --prose-quote-bg: var(--voxel-slot-bg);
+  --code-bg: #dcdce0;
+  --code-header-bg: #b8b8be;
+  --code-title-bg: #c6c6c6;
+  --toc-active-border: var(--primary);
+  --toc-active-text: var(--primary);
+  --series-title: var(--primary);
+  --series-current-text: var(--primary);
+  --series-current-border: var(--primary);
+  --reaction-active-text: var(--primary);
+
+  color-scheme: light;
+}
+
+/* ── Voxel 像素组件层（纯属性选择器换肤，零组件复制）────────────── */
+
+/* Header：实心凹凸石板栏（零毛玻璃） */
+[data-theme="voxel"] .app-header {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 2px solid var(--voxel-outline);
+  box-shadow:
+    inset 0 -3px 0 0 var(--voxel-lo),
+    inset 0 2px 0 0 var(--voxel-hi);
+}
+
+/* 导航选中态：物品栏热键框（Hotbar Slot） */
+[data-theme="voxel"] .app-header nav a {
+  z-index: 0;
+  font-family: var(--font-display);
+  transition: color 60ms steps(2, end);
+}
+[data-theme="voxel"] .app-header nav a > span {
+  top: 6px;
+  bottom: 6px;
+  left: 2px;
+  right: 2px;
+  height: auto;
+  border-radius: 0;
+  background: var(--voxel-slot-bg);
+  border: 2px solid var(--voxel-outline);
+  box-shadow:
+    inset 0 0 0 2px var(--primary),
+    inset 2px 2px 0 2px var(--voxel-slot-lo);
+  z-index: -1;
+}
+
+/* Button：经典 Minecraft 凸起按钮 + 按压下沉反转斜角 */
+[data-theme="voxel"] [data-slot="button"] {
+  border-radius: 0;
+  font-family: var(--font-display);
+  border: 2px solid var(--voxel-outline);
+  box-shadow: var(--voxel-bevel-btn);
+  transition-property: color, background-color, box-shadow, transform;
+  transition-duration: 60ms;
+  transition-timing-function: steps(2, end);
+}
+[data-theme="voxel"] [data-slot="button"]:hover:not(:disabled) {
+  box-shadow:
+    inset 2px 2px 0 0 var(--voxel-hi),
+    inset -2px -2px 0 0 var(--voxel-lo),
+    0 0 0 2px var(--primary);
+}
+[data-theme="voxel"] [data-slot="button"]:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: var(--voxel-bevel-btn-pressed);
+}
+[data-theme="voxel"] [data-slot="button"][data-variant="tonal"] {
+  background: var(--primary-container);
+  color: var(--primary-container-foreground);
+}
+
+/* Badge / 标签：方角像素铭牌 + 对比度兜底（亮色石板灰上加亮底确保 AA） */
+[data-theme="voxel"] [data-slot="badge"] {
+  border-radius: 0;
+  border-width: 1px;
+  font-family: var(--font-display);
+}
+:root[data-theme="voxel"][data-mode="light"] [data-slot="badge"].tag-chip,
+:root[data-theme="voxel"][data-mode="light"] article.glass-surface [data-slot="badge"] {
+  background-color: var(--voxel-slot-bg);
+  color: var(--foreground);
+  border-color: var(--voxel-outline);
+}
+:root[data-theme="voxel"][data-mode="light"] .code-lang {
+  color: var(--foreground);
+}
+:root[data-theme="voxel"][data-mode="light"] [data-slot="badge"].border-amber-600\/35 {
+  background-color: #f4e6b8;
+  color: #4f3200;
+  border-color: #6b4700;
+}
+
+/* Input：凹陷物品槽输入框 */
+[data-theme="voxel"] [data-slot="input"],
+[data-theme="voxel"] textarea {
+  border-radius: 0;
+  border: 2px solid var(--voxel-outline);
+  background: var(--voxel-slot-bg);
+  box-shadow: var(--voxel-bevel-slot);
+}
+
+/* Dialog / Sheet / Popover：硬朗像素浮层面板 */
+[data-theme="voxel"] [data-slot="dialog-content"],
+[data-theme="voxel"] [data-slot="popover-content"],
+[data-theme="voxel"] [data-slot="sheet-content"] {
+  border-radius: 0;
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 2px solid var(--voxel-outline);
+  box-shadow: var(--voxel-bevel-panel);
+}
+
+/* Tabs：凹陷物品栏轨道 + 凸起方格滑块 */
+[data-theme="voxel"] [data-slot="tabs-list"] {
+  border-radius: 0;
+  background: var(--voxel-slot-bg);
+  border: 2px solid var(--voxel-outline);
+  box-shadow: var(--voxel-bevel-slot);
+  padding: 4px;
+}
+[data-theme="voxel"] [data-slot="tabs-indicator"] {
+  border-radius: 0;
+  background: var(--surface);
+  border: 2px solid var(--voxel-outline);
+  box-shadow: var(--voxel-bevel-btn);
+  transition-duration: 90ms;
+  transition-timing-function: steps(3, end);
+}
+[data-theme="voxel"] [data-slot="tabs-tab"][data-selected] {
+  color: var(--foreground);
+}
+
+/* 管理侧栏（仅限后台）：深层石板 + 选中项主色像素框 */
+[data-theme="voxel"] aside:has(a[href="/admin"]) {
+  background: var(--surface-container-low);
+  border-right: 2px solid var(--voxel-outline);
+}
+[data-theme="voxel"] aside nav a span:first-child {
+  display: none;
+}
+[data-theme="voxel"] aside nav a[class*="bg-foreground"] {
+  border-radius: 0;
+  background: var(--primary-container);
+  color: var(--primary-container-foreground);
+  border: 2px solid var(--voxel-outline);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}

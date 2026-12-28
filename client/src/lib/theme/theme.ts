@@ -2,34 +2,35 @@
    Monolith Design System · Theme Engine（Phase 3）
    双轴主题模型（2026-09-28 定稿）：
      data-mode  = dark | light        明暗（设置支持 system，应用时解析）
-     data-theme = apple | pixel | classic
+     data-theme = apple | pixel | voxel | classic
                                        设计语言：classic = GitHub Primer 基线
                                        （默认，原观感兜底块）；apple = Konsta iOS 26 ·
                                        Liquid Glass（分组卡片 + 发丝缩进线）；
-                                       pixel = Mochi（同心连续圆角 · 弹簧物理 · 液态柔光）。
+                                       pixel = Mochi（同心连续圆角 · 弹簧物理 · 液态柔光）；
+                                       voxel = 体素像素（经典物品栏凹凸边框 · 硬朗直角）。
    原 data-style(液态玻璃) 轴已于 2026-09-28 移除，其玻璃角色由 Apple Theme 承担。
    持久化：cookie `monolith_site_theme`；新格式 mode|design，兼容旧
    mode|style|design 与 mode|style（style 段忽略、design 回退 classic）。
    ═══════════════════════════════════════════════════════════════════ */
 
 /** 设计语言主题（任务书 Theme API；classic = 迁移前的 GitHub Primer 基线） */
-export type Theme = "apple" | "pixel" | "classic";
+export type Theme = "apple" | "pixel" | "voxel" | "classic";
 export type SiteThemeMode = "dark" | "light" | "system";
 export type SiteThemeDesign = Theme;
 
-export const THEMES: Theme[] = ["classic", "apple", "pixel"];
+export const THEMES: Theme[] = ["classic", "apple", "pixel", "voxel"];
 export const DEFAULT_THEME: Theme = "classic";
 
 const THEME_COOKIE = "monolith_site_theme";
 const THEME_EVENT = "monolith:theme-change";
 
 const THEME_COLOR: Record<"dark" | "light", Record<Theme, string>> = {
-  dark: { apple: "#000000", pixel: "#0f1014", classic: "#0d1117" },
-  light: { apple: "#efeff4", pixel: "#f1f2f6", classic: "#f6f8fa" },
+  dark: { apple: "#000000", pixel: "#0f1014", voxel: "#16181f", classic: "#0d1117" },
+  light: { apple: "#efeff4", pixel: "#f1f2f6", voxel: "#c6c6c6", classic: "#f6f8fa" },
 };
 
 export function normalizeTheme(value: unknown): Theme {
-  return value === "apple" ? "apple" : value === "pixel" ? "pixel" : "classic";
+  return value === "apple" || value === "pixel" || value === "voxel" ? value : "classic";
 }
 
 /** 缺省与 index.html 首屏脚本一致：跟随系统（system），已保存的 dark/light 原样保留 */
