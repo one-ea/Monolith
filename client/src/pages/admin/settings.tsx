@@ -774,7 +774,7 @@ export function AdminSettings() {
                     onChange={(event) => previewAccent(event.target.value)}
                     aria-label="强调色色相"
                     className="h-[10px] w-full cursor-pointer appearance-none rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                    style={{ background: ACCENT_HUE_TRACK }}
+                    style={{ background: ACCENT_HUE_TRACK, accentColor: accentHue === null ? undefined : "var(--ring)" }}
                   />
                   <div className="flex flex-wrap items-center gap-[8px]">
                     {ACCENT_PRESETS.map((preset) => (
@@ -795,14 +795,45 @@ export function AdminSettings() {
                       恢复默认
                     </Button>
                   </div>
+                  <div
+                    aria-label="强调色实时预览"
+                    className="flex flex-wrap items-center gap-[12px] rounded-md border border-border/60 bg-background/60 p-[12px]"
+                  >
+                    <span className="inline-flex min-h-[28px] items-center rounded-md bg-primary px-[10px] text-[12px] font-medium text-primary-foreground">
+                      主色按钮
+                    </span>
+                    <span className="inline-flex min-h-[28px] items-center rounded-md bg-primary-container px-[10px] text-[12px] font-medium text-primary-container-foreground">
+                      容器徽章
+                    </span>
+                    <span
+                      className="text-[12px] underline decoration-[1.5px] underline-offset-[3px]"
+                      style={{ color: "var(--prose-link)", textDecorationColor: "var(--prose-link-underline)" }}
+                    >
+                      正文链接示例
+                    </span>
+                    <span
+                      className="border-l-[3px] pl-[8px] text-[12px] text-foreground/85"
+                      style={{ borderLeftColor: "var(--prose-quote-border)" }}
+                    >
+                      引用左条
+                    </span>
+                    <span
+                      className="inline-flex min-h-[28px] items-center rounded-md border border-transparent bg-card px-[10px] text-[12px] text-foreground"
+                      style={{ boxShadow: "0 0 0 2px var(--ring)" }}
+                    >
+                      焦点环
+                    </span>
+                  </div>
                   <p className="text-[11px] leading-[1.55] text-muted-foreground">
-                    色相覆盖经全色域（0°–359°）按各设计语言亮暗明度校准，确保正文链接、容器文字与主按钮前景色均满足 WCAG AA（≥ 4.5:1）；点击即时预览，保存后全站生效，首屏无闪烁。
+                    色相覆盖经全色域（0°–359°）按各设计语言亮暗明度校准，确保正文链接、容器文字与主按钮前景色均满足 WCAG AA（≥ 4.5:1）；点击即时预览，保存后全站生效，首屏无闪烁。{themeDesign === "classic" ? "Classic 模式下主色按钮保持中性黑白，强调色作用于导航指示条、节奏带、侧栏高亮、链接、引用左条与焦点环。" : ""}
                   </p>
                 </Card>
                 <div className="mt-[16px]">
                   <ThemeSdkPanel
                     value={settings.custom_theme_json}
                     siteTitle={settings.site_title || "Monolith"}
+                    currentThemeDesign={themeDesign}
+                    onSwitchBaseTheme={(design) => previewSiteTheme(themeMode, design)}
                     onChange={(nextJson) => updateSetting("custom_theme_json", nextJson)}
                   />
                 </div>

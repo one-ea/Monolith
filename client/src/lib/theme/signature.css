@@ -776,3 +776,28 @@
   --series-current-border: oklch(0.48 0.15 var(--accent-hue));
   --reaction-active-text: oklch(0.44 0.15 var(--accent-hue));
 }
+
+/* Classic 强调色可见落点（仅在显式配置 data-accent 时生效，不改变默认 Primer 观感） */
+:root[data-accent]:not([data-theme="apple"]):not([data-theme="pixel"]):not([data-theme="voxel"]) .app-header nav a > span {
+  background: var(--ring);
+}
+:root[data-accent]:not([data-theme="apple"]):not([data-theme="pixel"]):not([data-theme="voxel"]) .hero-frame {
+  border-left-color: color-mix(in oklch, var(--ring) 72%, transparent);
+}
+:root[data-accent]:not([data-theme="apple"]):not([data-theme="pixel"]):not([data-theme="voxel"]) .cadence-fill[data-level="1"] {
+  background: color-mix(in oklch, var(--ring) 42%, transparent);
+}
+:root[data-accent]:not([data-theme="apple"]):not([data-theme="pixel"]):not([data-theme="voxel"]) .cadence-fill[data-level="2"] {
+  background: color-mix(in oklch, var(--ring) 68%, transparent);
+}
+:root[data-accent]:not([data-theme="apple"]):not([data-theme="pixel"]):not([data-theme="voxel"]) .cadence-fill[data-level="3"] {
+  background: var(--ring);
+}
+:root[data-accent]:not([data-theme="apple"]):not([data-theme="pixel"]):not([data-theme="voxel"]) aside:has(a[href="/admin"]) nav a[class*="bg-foreground"] {
+  background: var(--primary-container);
+  color: var(--primary-container-foreground);
+  box-shadow: none;
+}
+:root[data-accent]:not([data-theme="apple"]):not([data-theme="pixel"]):not([data-theme="voxel"]) aside:has(a[href="/admin"]) nav a[class*="bg-foreground"] > span:first-child {
+  background: var(--ring);
+}

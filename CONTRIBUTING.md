@@ -78,7 +78,7 @@ npm run build              # 前端生产构建
 
 ## 前端与 UI 开发守则
 
-- 同时适配 **亮色 / 暗色** 双模式（`data-mode`）与 **`classic` / `apple` / `pixel`** 三套视觉预设（`data-theme`），正文对比度满足 WCAG AA（≥ 4.5:1）。
+- 同时适配 **亮色 / 暗色** 双模式（`data-mode`）与 **`classic` / `apple` / `pixel`（Mochi）/ `voxel`** 四套视觉预设（`data-theme`），正文对比度满足 WCAG AA（≥ 4.5:1）。社区自定义主题包（JSON Token）投稿请见 [THEME_SDK.md](./THEME_SDK.md)。
 - 验证三档响应式视口：**375px（移动端）/ 768px（平板）/ 1440px（桌面端）**，无横向滚动条，移动端触控目标 ≥ 44px，禁止全局 `zoom`。
 - 管理后台优先复用 `client/src/components/ui/` 原语组件，窄屏弹窗不得裁剪头部或底部操作区。
 - 中文字体保持 `letter-spacing: 0`，间距遵循偶数模数（`2 / 4 / 8 / 12 / 16 / 20px`）。
@@ -112,7 +112,7 @@ npm run build              # 前端生产构建
 - [ ] `npm run check`、`npm run lint`、`npm test`、`npm run build` 全部通过
 - [ ] PR 标题符合 Conventional Commits，提交历史干净
 - [ ] 涉及数据库 / 存储变更已同步 D1 / Turso / PostgreSQL 及 R2 / S3 / imgbed
-- [ ] 涉及 UI 变更已核验暗色/亮色（`classic` / `apple` / `pixel`）与 `375px / 768px / 1440px` 布局
+- [ ] 涉及 UI 变更已核验暗色/亮色（`classic` / `apple` / `pixel` / `voxel`）与 `375px / 768px / 1440px` 布局
 
 ## 反馈与社区渠道
 
