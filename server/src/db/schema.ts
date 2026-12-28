@@ -399,3 +399,18 @@ export const webmentionOutbox = sqliteTable("webmention_outbox", {
   postTargetIdx: uniqueIndex("webmention_outbox_post_target_idx").on(table.postSlug, table.targetUrl),
   sentIdx: index("webmention_outbox_sent_idx").on(table.sentAt, table.id),
 }));
+
+/* ── 双向链接索引表（P2.2）──────────────────── */
+export const postLinks = sqliteTable("post_links", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  sourcePostId: integer("source_post_id")
+    .notNull()
+    .references(() => posts.id, { onDelete: "cascade" }),
+  targetSlug: text("target_slug").notNull(),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`(datetime('now'))`),
+}, (table) => ({
+  sourceTargetIdx: uniqueIndex("post_links_source_target_idx").on(table.sourcePostId, table.targetSlug),
+  targetSlugIdx: index("post_links_target_slug_idx").on(table.targetSlug),
+}));

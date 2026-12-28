@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import assert from "node:assert/strict";
 import { createDatabase } from "../src/storage/factory";
-import { AUDIT_IGNORE_DOMAINS_KEY, runContentAudit } from "../src/content-audit";
+import {
+  AUDIT_DIGEST_EMAIL_KEY,
+  AUDIT_DIGEST_ENABLED_KEY,
+  AUDIT_IGNORE_DOMAINS_KEY,
+  runContentAudit,
+  sendAuditWeeklyDigest,
+} from "../src/content-audit";
 import { app } from "../src/index";
 import { createBaselineSqlite, createTrackingMockD1 } from "./helpers/mock-d1";
 
@@ -180,5 +186,71 @@ describe("content-audit runner, retention, and admin API", () => {
     expect(getBody.runs).toHaveLength(1);
     expect(getBody.current.issues[0].ignored).toBe(true);
     expect(getBody.ignoreDomains).toEqual(["example.com", "github.com"]);
+  });
+
+  it("sends aggregate-only weekly audit digest via Resend and HTTPS webhook while blocking SSRF webhook URLs", async () => {
+    const calls: Array<{ url: string; body: string }> = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      calls.push({ url, body: String(init?.body ?? "") });
+      return new Response(JSON.stringify({ id: "ok" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+
+    const result = await sendAuditWeeklyDigest(
+      {
+        run: {
+          id: 7,
+          trigger: "cron",
+          status: "completed",
+          totalPosts: 12,
+          checkedUrls: 9,
+          brokenCount: 2,
+          reviewCount: 1,
+          staleCount: 3,
+          summaryJson: JSON.stringify({ brokenWikilinks: 1, stalePosts: 2, missingExcerpt: 1, missingImageAlt: 0 }),
+          startedAt: "2026-12-28T04:00:00.000Z",
+          finishedAt: "2026-12-28T04:00:02.000Z",
+        },
+        issues: [
+          {
+            id: 1,
+            runId: 7,
+            type: "broken_link",
+            postSlug: "private-draft-should-not-leak",
+            postTitle: "Private Draft",
+            target: "https://broken.example.com",
+            statusCode: 404,
+            detail: "HTTP 404",
+            ignored: false,
+            createdAt: "2026-12-28T04:00:01.000Z",
+          },
+        ],
+      },
+      {
+        settings: {
+          site_title: "Monolith",
+          [AUDIT_DIGEST_ENABLED_KEY]: "true",
+          [AUDIT_DIGEST_EMAIL_KEY]: "admin@example.com",
+          webhook_urls: "https://hooks.example.com/audit\nhttps://127.0.0.1/ssrf",
+        },
+        env: {
+          RESEND_API_KEY: "re_test_key",
+          RESEND_FROM: "Monolith <news@example.com>",
+        },
+        siteOrigin: "https://blog.example.com",
+        fetchImpl: mockFetch,
+      },
+    );
+
+    expect(result.emailSent).toBe(true);
+    expect(result.webhookSent).toBe(1);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].url).toContain("api.resend.com");
+    expect(calls[0].body).not.toContain("private-draft-should-not-leak");
+    expect(calls[1].url).toBe("https://hooks.example.com/audit");
+    expect(calls[1].body).not.toContain("private-draft-should-not-leak");
   });
 });

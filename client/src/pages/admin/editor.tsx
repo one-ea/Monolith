@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
-import { fetchAdminPost, createPost, updatePost, uploadImage, localizePostImages, fetchPostVersions, restorePostVersion, transferLocalToImgbed, transferExternalToImgbed, sendAdminNewsletter, type LockInfo, type PostVersion } from "@/lib/api";
+import { fetchAdminPost, createPost, updatePost, uploadImage, fetchOgAutoUploadStatus, localizePostImages, fetchPostVersions, restorePostVersion, transferLocalToImgbed, transferExternalToImgbed, sendAdminNewsletter, type LockInfo, type PostVersion } from "@/lib/api";
+import { generateSteleOgFile } from "@/lib/og-render";
 import { CARD_GRID_SIZE_LABEL, CARD_IMAGE_MODE_LABEL, clampCardHeight, clampCardWidth, getArticleCardImageMode, getCardGridSize } from "@/lib/card-layout";
 import { renderMarkdown, hasMathFormula, isKatexLoaded, ensureKatexLoaded } from "@/lib/markdown";
 import { analyzePost } from "@/lib/seo-analyzer";
@@ -150,6 +151,8 @@ export function AdminEditor() {
   const [isListed, setIsListed] = useState(true);
   const [sendNewsletterAfterSave, setSendNewsletterAfterSave] = useState(false);
   const [ogDialogOpen, setOgDialogOpen] = useState(false);
+  const [ogAutoSupported, setOgAutoSupported] = useState(false);
+  const [autoGenerateOg, setAutoGenerateOg] = useState(true);
   const [passwordValue, setPasswordValue] = useState("");
   const [passwordChange, setPasswordChange] = useState(false);
   const [removePassword, setRemovePassword] = useState(false);
@@ -198,6 +201,18 @@ export function AdminEditor() {
   const syncScrollRef = useRef(true);
   const previewRef = useRef<HTMLDivElement>(null);
   useMermaidRenderer(previewRef, showPreview ? previewHtml : "");
+  useEffect(() => {
+    let active = true;
+    fetchOgAutoUploadStatus()
+      .then((res) => {
+        if (active) setOgAutoSupported(Boolean(res.autoUploadSupported));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const hasCardCover = Boolean(form.coverImage.trim());
   const cardImageMode = getArticleCardImageMode(form.cardWidth, form.cardHeight, hasCardCover);
   const cardImageModeLabel = CARD_IMAGE_MODE_LABEL[cardImageMode];
@@ -435,6 +450,33 @@ export function AdminEditor() {
         && isListed
         && !isFutureScheduled
         && !isPostLocked;
+
+      if (
+        autoGenerateOg
+        && ogAutoSupported
+        && !payload.coverImage?.trim()
+        && payload.published
+        && isListed
+        && !isFutureScheduled
+        && !isPostLocked
+      ) {
+        try {
+          const ogFile = await generateSteleOgFile({
+            siteTitle: siteSettings.site_title.trim() || "Monolith",
+            slug: payload.slug || params.slug || "post",
+            title: payload.title,
+            excerpt: payload.excerpt || "",
+            content: payload.content || "",
+            category: payload.category || "",
+            tags: tagsList,
+          });
+          const uploaded = await uploadImage(ogFile, { folder: "og", slug: payload.slug || params.slug || "post" });
+          payload.coverImage = uploaded.url;
+          updateField("coverImage", uploaded.url);
+        } catch {
+          /* 自动生成 OG 失败不阻断文章保存 */
+        }
+      }
 
       if (isEdit && params.slug) {
         const passwordPayload = removePassword ? null : passwordValue ? passwordValue : undefined;
@@ -1045,6 +1087,22 @@ export function AdminEditor() {
                       另受 {inheritedLocks.map((lock) => `${lock.kind === "tag" ? "标签" : lock.kind === "category" ? "分类" : lock.kind === "series" ? "系列" : "文章"}「${lock.key}」`).join("、")} 锁保护；此处只管理单篇密码。
                     </p>
                   )}
+                    {ogAutoSupported
+                      && !form.coverImage.trim()
+                      && form.published
+                      && isListed
+                      && !(form.publishAt && Number.isFinite(Date.parse(form.publishAt)) && Date.parse(form.publishAt) > Date.now())
+                      && !((hasPassword && !removePassword) || passwordValue.trim() || inheritedLocks.length > 0) && (
+                        <label className="mt-[8px] flex min-h-[30px] cursor-pointer items-center gap-[6px] text-[11px] text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            checked={autoGenerateOg}
+                            onChange={(event) => setAutoGenerateOg(event.target.checked)}
+                            className="h-[14px] w-[14px] rounded border-border accent-foreground"
+                          />
+                          <span>无封面时自动生成 1200×630 石碑 OG 封面</span>
+                        </label>
+                      )}
                   {siteSettings.newsletter_enabled === "true"
                     && form.published
                     && isListed
@@ -1493,7 +1551,7 @@ export function AdminEditor() {
         tags={form.tags.split(",").map((tag) => tag.trim()).filter(Boolean)}
         isLocked={Boolean((hasPassword && !removePassword) || passwordValue.trim() || inheritedLocks.length > 0)}
         onUploadGenerated={async (file) => {
-          const result = await uploadImage(file);
+          const result = await uploadImage(file, { folder: "og", slug: form.slug });
           updateField("coverImage", result.url);
           showMsg("石碑 OG 封面已上传并设为封面", "success");
         }}

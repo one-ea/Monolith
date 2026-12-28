@@ -7,7 +7,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts, pgAuditRuns, pgAuditIssues, pgSubscribers, pgPostNewsletterDispatches, pgWebmentions, pgWebmentionOutbox } from "../../db/schema-pg";
+import { pgPosts, pgTags, pgPostTags, pgPages, pgSettings, pgComments, pgGuestbookMessages, pgNotes, pgFriendLinks, pgFriendFeedItems, pgPostVersions, pgContentLocks, pgUnlockAttempts, pgAuditRuns, pgAuditIssues, pgSubscribers, pgPostNewsletterDispatches, pgWebmentions, pgWebmentionOutbox, pgPostLinks } from "../../db/schema-pg";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
@@ -16,6 +16,7 @@ import type {
   AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
   Subscriber, SubscriberStatus, NewsletterDispatch, UpsertNewsletterDispatchInput,
   Webmention, WebmentionStatus, UpsertWebmentionInput, WebmentionOutboxItem, WebmentionOutboxStatus, UpsertWebmentionOutboxInput,
+  PostLinkRow,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 
@@ -362,6 +363,16 @@ export class PostgresAdapter implements IDatabase {
     `;
     await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_webmention_outbox_post_target_idx ON webmention_outbox(post_slug, target_url)`;
     await this.client`CREATE INDEX IF NOT EXISTS pg_webmention_outbox_sent_idx ON webmention_outbox(sent_at DESC, id DESC)`;
+    await this.client`
+      CREATE TABLE IF NOT EXISTS post_links (
+        id SERIAL PRIMARY KEY,
+        source_post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+        target_slug TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await this.client`CREATE UNIQUE INDEX IF NOT EXISTS pg_post_links_source_target_idx ON post_links(source_post_id, target_slug)`;
+    await this.client`CREATE INDEX IF NOT EXISTS pg_post_links_target_slug_idx ON post_links(target_slug)`;
   }
 
   /* ── 内部辅助 ─────────────────── */
@@ -2427,5 +2438,30 @@ export class PostgresAdapter implements IDatabase {
       .orderBy(desc(pgWebmentionOutbox.sentAt), desc(pgWebmentionOutbox.id))
       .limit(safeLimit);
     return rows.map((row) => this.toWebmentionOutbox(row));
+  }
+
+  /* ── 双向链接索引（P2.2）───────── */
+
+  async syncPostLinks(postId: number, targetSlugs: string[]): Promise<void> {
+    await this.ensureCoreTables();
+    const unique = Array.from(
+      new Set(targetSlugs.map((slug) => slug.trim()).filter((slug) => slug.length > 0 && slug.length <= 160)),
+    );
+    await this.db.delete(pgPostLinks).where(eq(pgPostLinks.sourcePostId, postId));
+    if (unique.length === 0) return;
+    await this.db
+      .insert(pgPostLinks)
+      .values(unique.map((targetSlug) => ({ sourcePostId: postId, targetSlug })))
+      .onConflictDoNothing();
+  }
+
+  async getAllPostLinks(): Promise<PostLinkRow[]> {
+    await this.ensureCoreTables();
+    return this.db
+      .select({
+        sourcePostId: pgPostLinks.sourcePostId,
+        targetSlug: pgPostLinks.targetSlug,
+      })
+      .from(pgPostLinks);
   }
 }

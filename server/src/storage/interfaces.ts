@@ -469,6 +469,11 @@ export type UpsertWebmentionOutboxInput = {
   sentAt?: string;
 };
 
+export type PostLinkRow = {
+  sourcePostId: number;
+  targetSlug: string;
+};
+
 /* ── 数据库抽象接口 ───────────────────────── */
 
 export interface IDatabase {
@@ -608,6 +613,10 @@ export interface IDatabase {
   deleteWebmention(id: number): Promise<boolean>;
   upsertWebmentionOutbox(input: UpsertWebmentionOutboxInput): Promise<WebmentionOutboxItem>;
   listWebmentionOutbox(limit?: number): Promise<WebmentionOutboxItem[]>;
+
+  /* 双向链接索引 */
+  syncPostLinks(postId: number, targetSlugs: string[]): Promise<void>;
+  getAllPostLinks(): Promise<PostLinkRow[]>;
 
   /* 系列 */
   getSeriesPosts(seriesSlug: string): Promise<{ slug: string; title: string; seriesOrder: number }[]>;

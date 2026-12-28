@@ -4,6 +4,7 @@ import {
   isAuditDomainIgnored,
   parseIgnoredAuditDomains,
 } from "@monolith/seo-core";
+import { normalizeSubscriberEmail, sendResendSingleEmail } from "./newsletter";
 import { isSafeOutboundHttpsUrl } from "./security/outbound-url";
 import { safeOutboundFetch } from "./security/safe-fetch";
 import type {
@@ -19,7 +20,138 @@ export const AUDIT_TIMEOUT_MS = 4500;
 export const AUDIT_FALLBACK_MAX_BYTES = 16384;
 export const DEFAULT_STALE_DAYS = 365;
 export const AUDIT_IGNORE_DOMAINS_KEY = "audit_ignore_domains";
+export const AUDIT_DIGEST_ENABLED_KEY = "audit_digest_enabled";
+export const AUDIT_DIGEST_EMAIL_KEY = "audit_digest_email";
 const MAX_REFS_PER_URL = 5;
+
+function escapeHtmlBasic(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+export interface AuditDigestResult {
+  emailSent: boolean;
+  webhookSent: number;
+  skippedReason?: string;
+}
+
+/**
+ * 向管理员发送石碑风化报告聚合周报（仅含统计数字与后台链接，绝不含受锁文章路径或正文）。
+ */
+export async function sendAuditWeeklyDigest(
+  result: AuditRunWithIssues,
+  options: {
+    settings: Record<string, string>;
+    env: { RESEND_API_KEY?: string; RESEND_FROM?: string; WEBHOOK_URLS?: string };
+    siteOrigin: string;
+    force?: boolean;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<AuditDigestResult> {
+  const { settings, env, siteOrigin } = options;
+  if (!options.force && settings[AUDIT_DIGEST_ENABLED_KEY] !== "true") {
+    return { emailSent: false, webhookSent: 0, skippedReason: "digest_disabled" };
+  }
+
+  const run = result.run;
+  let summaryMeta: {
+    brokenWikilinks?: number;
+    missingExcerpt?: number;
+    missingImageAlt?: number;
+    stalePosts?: number;
+    truncatedUrls?: number;
+  } = {};
+  try {
+    const parsed = JSON.parse(run.summaryJson || "{}");
+    if (parsed && typeof parsed === "object") summaryMeta = parsed;
+  } catch {
+    /* ignore malformed summary */
+  }
+
+  const siteTitle = settings.site_title?.trim() || "Monolith";
+  const safeOrigin = siteOrigin.replace(/\/+$/, "");
+  const reportUrl = `${safeOrigin}/admin/audit?runId=${encodeURIComponent(String(run.id))}`;
+  const subject = `[${siteTitle}] 石碑风化周报：断链 ${run.brokenCount} · 待复核 ${run.reviewCount} · 待修 ${run.staleCount}`;
+
+  let emailSent = false;
+  const apiKey = env.RESEND_API_KEY?.trim() || "";
+  const from = settings.resend_from?.trim() || env.RESEND_FROM?.trim() || "";
+  const to = normalizeSubscriberEmail(settings[AUDIT_DIGEST_EMAIL_KEY]);
+  if (apiKey && from && to) {
+    const html = [
+      `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.7; color: #18181b;">`,
+      `<h2 style="margin: 0 0 12px;">${escapeHtmlBasic(siteTitle)} · 石碑风化报告 #${run.id}</h2>`,
+      `<p style="margin: 0 0 12px;">扫描已发布文章 <strong>${run.totalPosts}</strong> 篇，检测安全外链 <strong>${run.checkedUrls}</strong> 条：</p>`,
+      `<ul style="margin: 0 0 16px; padding-left: 20px;">`,
+      `<li>死链 / 坏图 / 断双链：<strong>${run.brokenCount}</strong>（含断双链 ${summaryMeta.brokenWikilinks ?? 0}）</li>`,
+      `<li>待人工复核：<strong>${run.reviewCount}</strong></li>`,
+      `<li>内容待修：<strong>${run.staleCount}</strong>（旧文 ${summaryMeta.stalePosts ?? 0} · 缺摘要 ${summaryMeta.missingExcerpt ?? 0} · 缺 alt ${summaryMeta.missingImageAlt ?? 0}）</li>`,
+      summaryMeta.truncatedUrls ? `<li>超出预算未探测外链：<strong>${summaryMeta.truncatedUrls}</strong></li>` : "",
+      `</ul>`,
+      `<p style="margin: 0;"><a href="${escapeHtmlBasic(reportUrl)}">打开后台查看完整报告</a></p>`,
+      `</div>`,
+    ].join("");
+    try {
+      const res = await sendResendSingleEmail({
+        apiKey,
+        from,
+        to,
+        subject,
+        html,
+        fetchImpl: options.fetchImpl,
+      });
+      emailSent = res.ok;
+    } catch (err) {
+      console.error("[AuditDigest] Resend email failed:", err);
+    }
+  }
+
+  let webhookSent = 0;
+  const rawHooks = settings.webhook_urls?.trim() || env.WEBHOOK_URLS || "";
+  const hookUrls = rawHooks.split(/[\n,]/).map((item) => item.trim()).filter(Boolean).slice(0, 5);
+  if (hookUrls.length > 0) {
+    const payload = JSON.stringify({
+      event: "content_audit_completed",
+      timestamp: new Date().toISOString(),
+      payload: {
+        runId: run.id,
+        trigger: run.trigger,
+        totalPosts: run.totalPosts,
+        checkedUrls: run.checkedUrls,
+        brokenCount: run.brokenCount,
+        reviewCount: run.reviewCount,
+        staleCount: run.staleCount,
+        reportUrl,
+      },
+    });
+    const deliveries = await Promise.allSettled(
+      hookUrls.map(async (url) => {
+        if (!isSafeOutboundHttpsUrl(url)) return false;
+        const res = await safeOutboundFetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+          body: payload,
+          timeoutMs: 4000,
+          maxRedirects: 0,
+          maxBytes: 8192,
+          fetchImpl: options.fetchImpl,
+        });
+        return res.ok && res.status >= 200 && res.status < 300;
+      }),
+    );
+    webhookSent = deliveries.filter((d) => d.status === "fulfilled" && d.value === true).length;
+  }
+
+  return {
+    emailSent,
+    webhookSent,
+    ...(!emailSent && webhookSent === 0 ? { skippedReason: "no_delivery_channel" } : {}),
+  };
+}
 
 interface ProbeTarget {
   url: string;

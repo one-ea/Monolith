@@ -308,7 +308,15 @@ runWrangler(
       sent_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE UNIQUE INDEX IF NOT EXISTS webmention_outbox_post_target_idx ON webmention_outbox(post_slug, target_url);
-    CREATE INDEX IF NOT EXISTS webmention_outbox_sent_idx ON webmention_outbox(sent_at DESC, id DESC);`,
+    CREATE INDEX IF NOT EXISTS webmention_outbox_sent_idx ON webmention_outbox(sent_at DESC, id DESC);
+    CREATE TABLE IF NOT EXISTS post_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source_post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      target_slug TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS post_links_source_target_idx ON post_links(source_post_id, target_slug);
+    CREATE INDEX IF NOT EXISTS post_links_target_slug_idx ON post_links(target_slug);`,
   ],
-  "补齐访问控制表、碎碎念表、友链聚合表、内容风化巡检表、邮件订阅表与 Webmention 表"
+  "补齐访问控制表、碎碎念表、友链聚合表、内容风化巡检表、邮件订阅表、Webmention 表与双向链接索引表"
 );

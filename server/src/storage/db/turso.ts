@@ -7,7 +7,7 @@
 import { drizzle } from "drizzle-orm/libsql";
 import { createClient, type Client } from "@libsql/client";
 import { and, eq, desc, inArray, lt, sql } from "drizzle-orm";
-import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts, auditRuns, auditIssues, subscribers, postNewsletterDispatches, webmentions, webmentionOutbox } from "../../db/schema";
+import { posts, tags, postTags, pages, comments, guestbookMessages, notes, friendLinks, friendFeedItems, reactions, visits, postVersions, contentLocks, unlockAttempts, auditRuns, auditIssues, subscribers, postNewsletterDispatches, webmentions, webmentionOutbox, postLinks } from "../../db/schema";
 import type {
   IDatabase, Post, PostSummary, Tag, Page, PageSummary,
   CreatePostInput, UpdatePostInput, UpsertPageInput,
@@ -16,6 +16,7 @@ import type {
   AuditIssue, AuditIssueType, AuditRun, AuditRunStatus, AuditRunWithIssues, AuditTrigger, CreateAuditRunInput,
   Subscriber, SubscriberStatus, NewsletterDispatch, UpsertNewsletterDispatchInput,
   Webmention, WebmentionStatus, UpsertWebmentionInput, WebmentionOutboxItem, WebmentionOutboxStatus, UpsertWebmentionOutboxInput,
+  PostLinkRow,
 } from "../interfaces";
 import { normalizeCardHeight, normalizeCardWidth } from "./card-layout";
 
@@ -223,6 +224,7 @@ export class TursoAdapter implements IDatabase {
     await this.ensureAuditTables();
     await this.ensureNewsletterTables();
     await this.ensureWebmentionTables();
+    await this.ensurePostLinksTable();
 
     await this.db.run(sql`CREATE TABLE IF NOT EXISTS post_versions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2458,5 +2460,41 @@ export class TursoAdapter implements IDatabase {
       .orderBy(desc(webmentionOutbox.sentAt), desc(webmentionOutbox.id))
       .limit(safeLimit);
     return rows.map((row) => this.toWebmentionOutbox(row));
+  }
+
+  /* ── 双向链接索引（P2.2）───────── */
+
+  private async ensurePostLinksTable(): Promise<void> {
+    await this.db.run(sql`CREATE TABLE IF NOT EXISTS post_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source_post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      target_slug TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    await this.db.run(sql`CREATE UNIQUE INDEX IF NOT EXISTS post_links_source_target_idx ON post_links(source_post_id, target_slug)`);
+    await this.db.run(sql`CREATE INDEX IF NOT EXISTS post_links_target_slug_idx ON post_links(target_slug)`);
+  }
+
+  async syncPostLinks(postId: number, targetSlugs: string[]): Promise<void> {
+    await this.ensurePostLinksTable();
+    const unique = Array.from(
+      new Set(targetSlugs.map((slug) => slug.trim()).filter((slug) => slug.length > 0 && slug.length <= 160)),
+    );
+    await this.db.delete(postLinks).where(eq(postLinks.sourcePostId, postId));
+    if (unique.length === 0) return;
+    await this.db
+      .insert(postLinks)
+      .values(unique.map((targetSlug) => ({ sourcePostId: postId, targetSlug })))
+      .onConflictDoNothing();
+  }
+
+  async getAllPostLinks(): Promise<PostLinkRow[]> {
+    await this.ensurePostLinksTable();
+    return this.db
+      .select({
+        sourcePostId: postLinks.sourcePostId,
+        targetSlug: postLinks.targetSlug,
+      })
+      .from(postLinks);
   }
 }

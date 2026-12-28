@@ -363,3 +363,16 @@ export const pgWebmentionOutbox = pgTable("webmention_outbox", {
   postTargetIdx: uniqueIndex("pg_webmention_outbox_post_target_idx").on(table.postSlug, table.targetUrl),
   sentIdx: index("pg_webmention_outbox_sent_idx").on(table.sentAt, table.id),
 }));
+
+/* ── 双向链接索引表（P2.2）──────────────────── */
+export const pgPostLinks = pgTable("post_links", {
+  id: serial("id").primaryKey(),
+  sourcePostId: integer("source_post_id")
+    .notNull()
+    .references(() => pgPosts.id, { onDelete: "cascade" }),
+  targetSlug: text("target_slug").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  sourceTargetIdx: uniqueIndex("pg_post_links_source_target_idx").on(table.sourcePostId, table.targetSlug),
+  targetSlugIdx: index("pg_post_links_target_slug_idx").on(table.targetSlug),
+}));

@@ -32,6 +32,7 @@ export function createBaselineSqlite(): DatabaseSync {
     CREATE TABLE post_newsletter_dispatches (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, post_slug TEXT NOT NULL, post_title TEXT NOT NULL DEFAULT '', sent_count INTEGER NOT NULL DEFAULT 0, failed_count INTEGER NOT NULL DEFAULT 0, sent_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(post_id));
     CREATE TABLE webmentions (id INTEGER PRIMARY KEY AUTOINCREMENT, post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE, source_url TEXT NOT NULL, target_url TEXT NOT NULL, source_title TEXT NOT NULL DEFAULT '', author_name TEXT NOT NULL DEFAULT '', excerpt TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', verified_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(source_url, target_url));
     CREATE TABLE webmention_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, post_slug TEXT NOT NULL REFERENCES posts(slug) ON DELETE CASCADE, target_url TEXT NOT NULL, endpoint_url TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'sent', http_status INTEGER, detail TEXT NOT NULL DEFAULT '', sent_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(post_slug, target_url));
+    CREATE TABLE post_links (id INTEGER PRIMARY KEY AUTOINCREMENT, source_post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, target_slug TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(source_post_id, target_slug));
   `);
   return sqlite;
 }

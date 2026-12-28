@@ -121,7 +121,8 @@ export function App() {
                 <Route path="/docs/:seriesSlug/:slug?" component={DocsPage} />
                 <Route path="/posts/:slug" component={PostPage} />
                 <Route path="/archive" component={ArchivePage} />
-                <Route path="/notes" component={NotesPage} />
+                <Route path="/notes">{() => <NotesPage mode="notes" />}</Route>
+                <Route path="/now">{() => <NotesPage mode="now" />}</Route>
                 <Route path="/about" component={AboutPage} />
                 <Route path="/friends" component={FriendsPage} />
                 <Route path="/circle" component={CirclePage} />

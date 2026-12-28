@@ -607,15 +607,37 @@ export async function restorePostVersion(slug: string, versionId: number): Promi
   return res.json();
 }
 
-export async function uploadImage(file: File): Promise<{ url: string }> {
+export async function uploadImage(
+  file: File,
+  options?: { folder?: "og"; slug?: string },
+): Promise<{ url: string; key?: string }> {
   const formData = new FormData();
   formData.append("file", file);
+  if (options?.folder) formData.append("folder", options.folder);
+  if (options?.slug) formData.append("slug", options.slug);
   const res = await fetch(`${API_BASE}/api/admin/upload`, {
     method: "POST",
     headers: authHeaders(),
     body: formData,
   });
   if (!res.ok) throw new Error("上传失败");
+  return res.json();
+}
+
+export async function fetchOgAutoUploadStatus(): Promise<{ autoUploadSupported: boolean }> {
+  const res = await fetch(`${API_BASE}/api/admin/og/status`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) return { autoUploadSupported: false };
+  return res.json();
+}
+
+export async function rebuildLinkGraphIndex(): Promise<{ indexedPosts: number; totalEdges: number }> {
+  const res = await fetch(`${API_BASE}/api/admin/graph/rebuild`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "重建双向链接索引失败");
   return res.json();
 }
 
@@ -1213,11 +1235,45 @@ export type AuditIssue = {
   createdAt: string;
 };
 
+export type AuditDigestConfig = {
+  enabled: boolean;
+  email: string;
+  resendConfigured: boolean;
+  webhookConfigured: boolean;
+};
+
 export type AuditPayload = {
   runs: AuditRun[];
   current: { run: AuditRun; issues: AuditIssue[] } | null;
   ignoreDomains: string[];
+  digestConfig?: AuditDigestConfig;
 };
+
+export async function saveAuditDigestConfig(payload: {
+  enabled?: boolean;
+  email?: string;
+}): Promise<{ digestConfig: AuditDigestConfig }> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/digest`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await toApiError(res, "保存周报配置失败");
+  return res.json();
+}
+
+export async function sendTestAuditDigest(): Promise<{
+  emailSent: boolean;
+  webhookSent: number;
+  skippedReason?: string;
+}> {
+  const res = await fetch(`${API_BASE}/api/admin/audit/digest/test`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw await toApiError(res, "发送测试周报失败");
+  return res.json();
+}
 
 export async function fetchAdminAudit(runId?: number): Promise<AuditPayload> {
   const query = runId ? `?runId=${encodeURIComponent(String(runId))}` : "";

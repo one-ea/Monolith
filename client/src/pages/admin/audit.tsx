@@ -8,9 +8,13 @@ import { Icon } from "@/components/ui/icon";
 import { LoadErrorNotice, StatusBanner } from "@/components/status-notice";
 import {
   fetchAdminAudit,
+  rebuildLinkGraphIndex,
   runAdminAudit,
+  saveAuditDigestConfig,
   saveAuditIgnoreDomains,
+  sendTestAuditDigest,
   setAuditIssueIgnored,
+  type AuditDigestConfig,
   type AuditIssue,
   type AuditIssueType,
   type AuditRun,
@@ -97,6 +101,16 @@ export function AdminAudit() {
   const [issues, setIssues] = useState<AuditIssue[]>([]);
   const [ignoreDomains, setIgnoreDomains] = useState<string[]>([]);
   const [domainInput, setDomainInput] = useState("");
+  const [digestConfig, setDigestConfig] = useState<AuditDigestConfig>({
+    enabled: false,
+    email: "",
+    resendConfigured: false,
+    webhookConfigured: false,
+  });
+  const [digestEmailInput, setDigestEmailInput] = useState("");
+  const [savingDigest, setSavingDigest] = useState(false);
+  const [sendingDigest, setSendingDigest] = useState(false);
+  const [rebuildingGraph, setRebuildingGraph] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -117,6 +131,10 @@ export function AdminAudit() {
       setCurrentRun(data.current?.run ?? null);
       setIssues(data.current?.issues ?? []);
       setIgnoreDomains(data.ignoreDomains);
+      if (data.digestConfig) {
+        setDigestConfig(data.digestConfig);
+        setDigestEmailInput(data.digestConfig.email);
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "巡检报告加载失败，请稍后重试。");
     } finally {
@@ -204,6 +222,61 @@ export function AdminAudit() {
       return;
     }
     await persistDomains([...ignoreDomains, host], `已将 ${host} 加入忽略域名白名单`);
+  };
+
+  const handleSaveDigest = async (nextEnabled?: boolean) => {
+    setSavingDigest(true);
+    setNotice(null);
+    try {
+      const enabled = nextEnabled ?? digestConfig.enabled;
+      const data = await saveAuditDigestConfig({ enabled, email: digestEmailInput.trim() });
+      setDigestConfig(data.digestConfig);
+      setDigestEmailInput(data.digestConfig.email);
+      setNotice({ text: "周报推送配置已保存", tone: "success" });
+    } catch (err) {
+      setNotice({ text: err instanceof Error ? err.message : "保存周报配置失败", tone: "error" });
+    } finally {
+      setSavingDigest(false);
+    }
+  };
+
+  const handleTestDigest = async () => {
+    setSendingDigest(true);
+    setNotice(null);
+    try {
+      const res = await sendTestAuditDigest();
+      if (res.emailSent || res.webhookSent > 0) {
+        setNotice({
+          text: `测试周报已发送：邮件 ${res.emailSent ? "成功" : "跳过"}，Webhook ${res.webhookSent} 条成功`,
+          tone: "success",
+        });
+      } else {
+        setNotice({
+          text: "未配置可用投递通道（请确认 RESEND 密钥 + 接收邮箱，或有效的 HTTPS Webhook 地址）",
+          tone: "error",
+        });
+      }
+    } catch (err) {
+      setNotice({ text: err instanceof Error ? err.message : "发送测试周报失败", tone: "error" });
+    } finally {
+      setSendingDigest(false);
+    }
+  };
+
+  const handleRebuildGraph = async () => {
+    setRebuildingGraph(true);
+    setNotice(null);
+    try {
+      const res = await rebuildLinkGraphIndex();
+      setNotice({
+        text: `双向链接索引重建完成：扫描 ${res.indexedPosts} 篇文章，写入 ${res.totalEdges} 条引用边`,
+        tone: "success",
+      });
+    } catch (err) {
+      setNotice({ text: err instanceof Error ? err.message : "重建索引失败", tone: "error" });
+    } finally {
+      setRebuildingGraph(false);
+    }
   };
 
   const summaryMeta = useMemo(
@@ -538,6 +611,103 @@ export function AdminAudit() {
           </div>
         )}
       </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Icon name="mail" className="h-4 w-4 text-foreground" />
+              <h2 className="text-[15px] font-semibold text-foreground">周报推送（Cron）</h2>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={digestConfig.enabled}
+              disabled={savingDigest}
+              onClick={() => void handleSaveDigest(!digestConfig.enabled)}
+              className={`min-h-[34px] rounded-md border px-3 text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
+                digestConfig.enabled
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {digestConfig.enabled ? "已开启" : "已关闭"}
+            </button>
+          </div>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            每周一巡检完成后自动推送聚合摘要（仅含计数与后台链接，绝不含受锁文章路径）。
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+            <span className="rounded-md border border-border bg-muted px-2 py-0.5 text-foreground">
+              Resend：{digestConfig.resendConfigured ? "已就绪" : "未配置"}
+            </span>
+            <span className="rounded-md border border-border bg-muted px-2 py-0.5 text-foreground">
+              Webhook：{digestConfig.webhookConfigured ? "已就绪" : "未配置"}
+            </span>
+          </div>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleSaveDigest();
+            }}
+            className="mt-4 flex flex-col gap-2 sm:flex-row"
+          >
+            <Input
+              type="email"
+              value={digestEmailInput}
+              onChange={(event) => setDigestEmailInput(event.target.value)}
+              placeholder="接收周报的管理员邮箱（可选）"
+              aria-label="周报接收邮箱"
+              className="min-h-[44px] flex-1 sm:min-h-[38px]"
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={savingDigest}
+              className="min-h-[44px] sm:min-h-[38px]"
+            >
+              保存邮箱
+            </Button>
+          </form>
+          <div className="mt-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={sendingDigest || !currentRun}
+              loading={sendingDigest}
+              onClick={() => void handleTestDigest()}
+              className="min-h-[40px] gap-1.5 text-[12px]"
+            >
+              发送测试周报
+            </Button>
+          </div>
+        </Card>
+
+        <Card className="p-4 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Icon name="link2" className="h-4 w-4 text-foreground" />
+            <h2 className="text-[15px] font-semibold text-foreground">双向链接索引表</h2>
+          </div>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            文章保存、发布或恢复快照时自动同步{" "}
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">post_links</code>
+            ；存量迁移后可点下方按钮一键回填，减少图谱读取压力。
+          </p>
+          <div className="mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={rebuildingGraph}
+              loading={rebuildingGraph}
+              onClick={() => void handleRebuildGraph()}
+              className="min-h-[44px] gap-1.5 sm:min-h-[38px]"
+            >
+              <Icon name="refresh" className="h-4 w-4" />
+              重建双链索引
+            </Button>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

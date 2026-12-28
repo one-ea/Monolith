@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "wouter";
-import { fetchAdminPosts, updatePost, getToken, type Post } from "@/lib/api";
+import { fetchAdminPosts, fetchContentLocks, fetchOgAutoUploadStatus, updatePost, uploadImage, getToken, type ContentLock, type Post } from "@/lib/api";
+import { generateSteleOgFile } from "@/lib/og-render";
 import { Icon } from "@/components/ui/icon";
 import { buildOverview, extractKeywords, stripMarkdown, type PostSeoReport, type SeoCheckResult, type SeoOverview, type SiteInfraSignal } from "@/lib/seo-analyzer";
 import { buildPageDocument, runAudit, summarizeAudit, type SiteContext } from "@monolith/seo-core";
@@ -230,6 +231,10 @@ export function AdminSeo() {
   const [infra, setInfra] = useState<SiteInfraSignal>({});
   const [aiReady, setAiReady] = useState<{ llms: { ok: boolean; error?: string }; llmsFull: { ok: boolean; error?: string }; postMd: { ok: boolean; error?: string; slug: string } }>({ llms: { ok: false, error: "检测中" }, llmsFull: { ok: false, error: "检测中" }, postMd: { ok: false, error: "检测中", slug: "" } });
   const [error, setError] = useState<string | null>(null);
+  const [locks, setLocks] = useState<ContentLock[] | null>(null);
+  const [ogAutoSupported, setOgAutoSupported] = useState(false);
+  const [ogBatchBusy, setOgBatchBusy] = useState(false);
+  const [ogBatchProgress, setOgBatchProgress] = useState("");
 
   const showMsg = (text: string, type: "success" | "error") => {
     setMessage({ text, type });
@@ -239,13 +244,17 @@ export function AdminSeo() {
   const loadAll = async () => {
     setRefreshing(true);
     setError(null);
-    const [postsResult, settingsResult, smResult, rbResult, rssResult] = await Promise.allSettled([
+    const [postsResult, settingsResult, smResult, rbResult, rssResult, locksResult, ogStatusResult] = await Promise.allSettled([
       fetchAdminPosts(),
       fetch("/api/admin/settings", { headers: { Authorization: `Bearer ${getToken()}` } }).then((r) => (r.ok ? r.json() as Promise<Record<string, string>> : Promise.reject(new Error(`HTTP ${r.status}`)))),
       fetch("/sitemap.xml").then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`)))),
       fetch("/robots.txt").then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`)))),
       fetch("/rss.xml", { method: "HEAD" }).then((r) => (r.ok ? true : Promise.reject(new Error(`HTTP ${r.status}`)))),
+      fetchContentLocks(),
+      fetchOgAutoUploadStatus(),
     ]);
+    setLocks(locksResult.status === "fulfilled" ? locksResult.value : null);
+    setOgAutoSupported(ogStatusResult.status === "fulfilled" && Boolean(ogStatusResult.value.autoUploadSupported));
 
     if (postsResult.status === "fulfilled") {
       setPosts(postsResult.value);
@@ -309,6 +318,80 @@ export function AdminSeo() {
 
     setRefreshing(false);
     setLoading(false);
+  };
+
+  const eligibleOgPosts = useMemo(() => {
+    if (!locks) return [];
+    const lockedPosts = new Set<string>();
+    const lockedTags = new Set<string>();
+    const lockedCategories = new Set<string>();
+    const lockedSeries = new Set<string>();
+    for (const lock of locks) {
+      if (lock.kind === "post") lockedPosts.add(lock.name);
+      else if (lock.kind === "tag") lockedTags.add(lock.name);
+      else if (lock.kind === "category") lockedCategories.add(lock.name);
+      else if (lock.kind === "series") lockedSeries.add(lock.name);
+    }
+    const now = Date.now();
+    return posts.filter((post) => {
+      if (!post.published || !post.listed) return false;
+      if (post.coverImage?.trim()) return false;
+      if (post.hasPassword) return false;
+      if (post.publishAt) {
+        const publishMs = Date.parse(post.publishAt);
+        if (Number.isFinite(publishMs) && publishMs > now) return false;
+      }
+      if (lockedPosts.has(post.slug)) return false;
+      if (post.category && lockedCategories.has(post.category)) return false;
+      if (post.seriesSlug && lockedSeries.has(post.seriesSlug)) return false;
+      if (post.tags.some((tag) => lockedTags.has(tag))) return false;
+      return true;
+    });
+  }, [locks, posts]);
+
+  const handleBatchGenerateOg = async () => {
+    if (!ogAutoSupported || !locks || eligibleOgPosts.length === 0) return;
+    setOgBatchBusy(true);
+    let done = 0;
+    let failed = 0;
+    const siteTitle = settings.site_title.trim() || "Monolith";
+    const updatedCovers = new Map<string, string>();
+    try {
+      for (let i = 0; i < eligibleOgPosts.length; i += 1) {
+        const post = eligibleOgPosts[i];
+        setOgBatchProgress(`${i + 1} / ${eligibleOgPosts.length}`);
+        try {
+          const ogFile = await generateSteleOgFile({
+            siteTitle,
+            slug: post.slug,
+            title: post.title,
+            excerpt: post.excerpt || "",
+            content: post.content || "",
+            category: post.category || "",
+            tags: post.tags,
+            dateLabel: (post.updatedAt || post.createdAt || new Date().toISOString()).slice(0, 10),
+          });
+          const uploaded = await uploadImage(ogFile, { folder: "og", slug: post.slug });
+          await updatePost(post.slug, { coverImage: uploaded.url });
+          updatedCovers.set(post.slug, uploaded.url);
+          done += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      if (updatedCovers.size > 0) {
+        setPosts((prev) =>
+          prev.map((post) => (updatedCovers.has(post.slug) ? { ...post, coverImage: updatedCovers.get(post.slug) ?? post.coverImage } : post)),
+        );
+      }
+      showMsg(
+        `批量 OG 生成完成：成功 ${done} 篇${failed > 0 ? `，失败 ${failed} 篇` : ""}`,
+        failed > 0 && done === 0 ? "error" : "success",
+      );
+    } finally {
+      setOgBatchBusy(false);
+      setOgBatchProgress("");
+    }
   };
 
   useEffect(() => {
@@ -897,6 +980,37 @@ export function AdminSeo() {
                 选择一篇文章后即可直接修标题、摘要、标签和分享图。
               </div>
             )}
+          </Card>
+
+          <Card className="bg-card/20 p-[14px] shadow-none">
+            <div className="flex items-center justify-between gap-[8px]">
+              <h2 className="flex items-center gap-[6px] text-[12px] font-semibold">
+                <Icon name="sparkles" className="h-[13px] w-[13px] text-muted-foreground" />
+                批量补生成石碑 OG
+              </h2>
+              <span className="font-mono text-[10px] text-muted-foreground">
+                {locks ? `${eligibleOgPosts.length} 篇待补` : "锁状态未知"}
+              </span>
+            </div>
+            <p className="mt-[6px] text-[11px] leading-[1.6] text-muted-foreground">
+              仅处理已发布、已列出、无访问锁且缺少封面的文章，浏览器本地渲染 1200×630 PNG 后存入{" "}
+              <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">uploads/og/</code>。
+            </p>
+            {!ogAutoSupported && (
+              <p className="mt-[6px] text-[11px] text-amber-800 dark:text-amber-300">
+                当前存储模式不支持自动 OG 批量写入，已安全跳过（可回到编辑器单篇下载 PNG）。
+              </p>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!ogAutoSupported || !locks || eligibleOgPosts.length === 0 || ogBatchBusy}
+              loading={ogBatchBusy}
+              onClick={() => void handleBatchGenerateOg()}
+              className="mt-[10px] min-h-[40px] w-full gap-[6px] text-[12px]"
+            >
+              {ogBatchBusy ? `生成中 ${ogBatchProgress}` : `补生成 ${eligibleOgPosts.length} 篇 OG 封面`}
+            </Button>
           </Card>
 
           <Card className="overflow-hidden bg-card/20 shadow-none">

@@ -35,6 +35,7 @@ const GOTO_TARGETS: { label: string; href: string }[] = [
   { label: "首页", href: "/" },
   { label: "归档", href: "/archive" },
   { label: "碎碎念", href: "/notes" },
+  { label: "此刻", href: "/now" },
   { label: "友链", href: "/friends" },
   { label: "朋友圈", href: "/circle" },
   { label: "留言板", href: "/guestbook" },

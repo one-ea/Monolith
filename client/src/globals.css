@@ -257,7 +257,7 @@
   --code-text: oklch(0.85 0 0);
   --code-header-bg: oklch(0.13 0.006 220);
   --code-header-border: oklch(1 0 0 / 6%);
-  --code-lang-text: oklch(0.55 0.08 250);
+  --code-lang-text: oklch(0.72 0.06 250);
   --code-title-bg: oklch(0.18 0.006 220);
   --code-title-border: oklch(1 0 0 / 6%);
   --code-title-text: oklch(0.55 0 0);
@@ -2847,10 +2847,6 @@ html[data-cookie-banner="open"] .app-footer {
 /* ─────────────────────────────────────────────
    Mermaid 按需图表容器（P1.3）
    ───────────────────────────────────────────── */
-.prose-monolith .mermaid-block .code-lang {
-  color: var(--foreground);
-}
-
 .prose-monolith .mermaid-block.is-rendered .mermaid-source {
   display: none;
 }

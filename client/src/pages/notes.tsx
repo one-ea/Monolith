@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "wouter";
 import { SeoHead } from "@/components/seo-head";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,8 @@ import { useSiteSettings } from "@/lib/site-settings";
 import { tagHueClass } from "@/lib/tag-color";
 import type { LightboxImageItem } from "@/lib/prose-images";
 
-export function NotesPage() {
+export function NotesPage({ mode = "notes" }: { mode?: "notes" | "now" }) {
+  const isNowView = mode === "now";
   const { settings, dateSettings } = useSiteSettings();
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,9 +74,22 @@ export function NotesPage() {
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN"));
   }, [notes]);
 
-  const visibleNotes = useMemo(
-    () => (selectedTag ? notes.filter((note) => note.tags.includes(selectedTag)) : notes),
-    [notes, selectedTag],
+  const pinnedNotes = useMemo(
+    () => notes.filter((note) => note.pinned),
+    [notes],
+  );
+
+  const visibleNotes = useMemo(() => {
+    const base = selectedTag ? notes.filter((note) => note.tags.includes(selectedTag)) : notes;
+    if (isNowView && !selectedTag && pinnedNotes.length > 0) {
+      return base.filter((note) => !note.pinned);
+    }
+    return base;
+  }, [isNowView, notes, pinnedNotes.length, selectedTag]);
+
+  const featuredNowNotes = useMemo(
+    () => (isNowView && !selectedTag ? (pinnedNotes.length > 0 ? pinnedNotes : notes.slice(0, 1)) : []),
+    [isNowView, notes, pinnedNotes, selectedTag],
   );
 
   const openMedia = (urls: string[], index: number, noteTitle: string) => {
@@ -85,33 +100,48 @@ export function NotesPage() {
   return (
     <div className="mx-auto w-full max-w-[760px] px-[16px] py-[32px] lg:px-0 lg:py-[56px]">
       <SeoHead
-        title="碎碎念 · Notes"
-        description={`${siteTitle} 的轻量动态流与当前状态记录（/now）。`}
-        url="/notes"
+        title={isNowView ? "此刻 · Now" : "碎碎念 · Notes"}
+        description={
+          isNowView
+            ? `${siteTitle} 的当前近况、正在关注的事与近期短动态。`
+            : `${siteTitle} 的轻量动态流与当前状态记录（/now）。`
+        }
+        url={isNowView ? "/now" : "/notes"}
       />
 
       <header className="mb-[28px] rounded-md border border-border/20 bg-background/30 p-[18px] sm:p-[22px]">
         <div className="flex flex-wrap items-center justify-between gap-[8px]">
           <div className="flex items-center gap-[8px] font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
-            <Icon name="note" className="h-[13px] w-[13px]" />
-            <span>Notes · Now</span>
+            <Icon name={isNowView ? "pin" : "note"} className="h-[13px] w-[13px]" />
+            <span>{isNowView ? "Now · 当前状态" : "Notes · Now"}</span>
           </div>
-          {settings.rss_enabled !== "false" && (
-            <a
-              href="/notes/rss.xml"
+          <div className="flex flex-wrap items-center gap-[8px]">
+            <Link
+              href={isNowView ? "/notes" : "/now"}
               className="inline-flex min-h-[32px] items-center gap-[5px] rounded-md border border-border/25 bg-background/40 px-[10px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              title="订阅碎碎念 RSS"
             >
-              <Icon name="rss" className="h-[12px] w-[12px]" />
-              <span>RSS 订阅</span>
-            </a>
-          )}
+              <Icon name={isNowView ? "note" : "pin"} className="h-[12px] w-[12px]" />
+              <span>{isNowView ? "全部碎碎念" : "查看此刻 /now"}</span>
+            </Link>
+            {settings.rss_enabled !== "false" && (
+              <a
+                href="/notes/rss.xml"
+                className="inline-flex min-h-[32px] items-center gap-[5px] rounded-md border border-border/25 bg-background/40 px-[10px] text-[12px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                title="订阅碎碎念 RSS"
+              >
+                <Icon name="rss" className="h-[12px] w-[12px]" />
+                <span>RSS 订阅</span>
+              </a>
+            )}
+          </div>
         </div>
         <h1 className="mt-[10px] font-heading text-[28px] font-semibold tracking-[-0.025em] text-foreground sm:text-[36px]">
-          碎碎念
+          {isNowView ? "此刻" : "碎碎念"}
         </h1>
         <p className="mt-[8px] text-[14px] leading-[1.75] text-muted-foreground">
-          没写成长文的零散想法、摘录、截图与近况。置顶动态代表此刻正在做的事。
+          {isNowView
+            ? "集中记录此刻正在做的事、阅读与专注方向。置顶动态自动同步到此页，下方保留近期时间线。"
+            : "没写成长文的零散想法、摘录、截图与近况。置顶动态代表此刻正在做的事。"}
         </p>
       </header>
 
@@ -158,16 +188,66 @@ export function NotesPage() {
         </div>
       ) : error && notes.length === 0 ? (
         <LoadErrorNotice message={error} onRetry={() => void loadInitial()} />
-      ) : visibleNotes.length === 0 ? (
+      ) : notes.length === 0 || (featuredNowNotes.length === 0 && visibleNotes.length === 0) ? (
         <div className="rounded-md border border-dashed border-border/25 bg-background/20 px-[20px] py-[56px] text-center">
-          <p className="text-[15px] font-medium text-foreground">暂无碎碎念</p>
+          <p className="text-[15px] font-medium text-foreground">{isNowView ? "暂未更新此刻状态" : "暂无碎碎念"}</p>
           <p className="mt-[6px] text-[13px] text-muted-foreground">
             {selectedTag ? "当前标签下还没有动态。" : "作者还没发过短动态，可以先去看看归档文章。"}
           </p>
         </div>
       ) : (
-        <div className="space-y-[14px]">
-          {visibleNotes.map((note) => {
+        <div className="space-y-[20px]">
+          {featuredNowNotes.length > 0 && (
+            <section aria-label="当前置顶状态" className="space-y-[12px]">
+              <h2 className="flex items-center gap-[6px] font-mono text-[12px] font-medium text-muted-foreground">
+                <Icon name="pin" className="h-[12px] w-[12px]" />
+                <span>{pinnedNotes.length > 0 ? "当前置顶状态" : "最新动态"}</span>
+              </h2>
+              {featuredNowNotes.map((note) => {
+                const dateLabel = formatSiteDate(note.createdAt, dateSettings);
+                return (
+                  <article
+                    key={`now-${note.id}`}
+                    className="rounded-md border border-primary/45 bg-card/45 p-[18px] sm:p-[22px]"
+                  >
+                    <div className="mb-[10px] flex flex-wrap items-center gap-[8px] text-[12px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-[4px] rounded-[4px] border border-primary/40 bg-primary/10 px-[6px] py-[1px] font-mono text-[10px] font-medium uppercase text-foreground">
+                        <Icon name="pin" className="h-[10px] w-[10px]" />
+                        {note.pinned ? "NOW · 置顶" : "NOW · 最新"}
+                      </span>
+                      <time className="font-mono tabular-nums">{dateLabel}</time>
+                    </div>
+                    <p className="whitespace-pre-wrap break-words text-[16px] leading-[1.85] text-foreground">
+                      {note.content}
+                    </p>
+                    {note.linkUrl && (
+                      <a
+                        href={note.linkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-[12px] flex min-h-[44px] items-center justify-between gap-[10px] rounded-md border border-border/25 bg-background/45 px-[12px] py-[8px] text-[13px] transition-colors hover:border-border/50 hover:bg-accent/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <div className="flex min-w-0 items-center gap-[8px]">
+                          <Icon name="link2" className="h-[13px] w-[13px] shrink-0 text-muted-foreground" />
+                          <span className="truncate font-medium text-foreground">
+                            {note.linkTitle || note.linkUrl}
+                          </span>
+                        </div>
+                        <Icon name="external-link" className="h-[13px] w-[13px] shrink-0 text-muted-foreground" />
+                      </a>
+                    )}
+                  </article>
+                );
+              })}
+            </section>
+          )}
+          <div className="space-y-[14px]">
+            {isNowView && featuredNowNotes.length > 0 && visibleNotes.length > 0 && (
+              <h2 className="font-mono text-[12px] font-medium text-muted-foreground">
+                近期时间线
+              </h2>
+            )}
+            {visibleNotes.map((note) => {
             const dateLabel = formatSiteDate(note.createdAt, dateSettings);
             return (
               <article
@@ -250,6 +330,7 @@ export function NotesPage() {
               </Button>
             </div>
           )}
+          </div>
         </div>
       )}
 

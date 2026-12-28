@@ -41,7 +41,13 @@ import { queryAEAnalytics } from "./analytics/ae-query";
 import { attachAnalyticsInsights } from "./analytics/insights";
 import { parseCreateNoteInput, parseUpdateNoteInput } from "./note-input";
 import { syncDueFriendFeeds, syncSingleFriendFeed } from "./friend-feeds";
-import { AUDIT_IGNORE_DOMAINS_KEY, runContentAudit } from "./content-audit";
+import {
+  AUDIT_DIGEST_EMAIL_KEY,
+  AUDIT_DIGEST_ENABLED_KEY,
+  AUDIT_IGNORE_DOMAINS_KEY,
+  runContentAudit,
+  sendAuditWeeklyDigest,
+} from "./content-audit";
 import {
   buildConfirmSubscriptionEmail,
   dispatchPostNewsletter,
@@ -63,7 +69,7 @@ import {
   WEBMENTION_OUTBOUND_ENABLED_KEY,
 } from "./webmentions";
 import {
-  buildPublicLinkGraph, countContentChars, diffMarkdown, netContentDelta,
+  buildPublicLinkGraph, countContentChars, diffMarkdown, extractWikilinks, netContentDelta,
   normalizeRssOrigin, parseIgnoredAuditDomains, renderLlmsTxt, renderLlmsFullTxt, renderNotesRssFeed, renderRssFeed,
   RSS_CACHE_CONTROL, RSS_CONTENT_TYPE, RSS_DATA_FORMAT, validateCustomThemeJson, type RssFeed,
 } from "@monolith/seo-core";
@@ -686,30 +692,73 @@ app.get("/api/posts", async (c) => {
   return c.json(result);
 });
 
-// 公开：双向链接知识图谱（仅含已公开、已列出、未命中访问锁的文章；绝不返回正文）
+// 公开：双向链接知识图谱（优先读取 post_links 索引表，零正文 IO；仅含已公开、已列出、未命中访问锁的文章）
 app.get("/api/graph", async (c) => {
   const db = c.get("db");
   c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=60");
-  const [withContent, summaries] = await Promise.all([
-    db.getRecentPublishedPosts(300, { includeContent: true }),
+  const [links, summaries] = await Promise.all([
+    db.getAllPostLinks(),
     db.getPublishedPosts(),
   ]);
-  const metaMap = new Map(summaries.map((item) => [item.slug, item]));
-  const graph = buildPublicLinkGraph(
-    withContent.map((post) => {
-      const meta = metaMap.get(post.slug);
-      return {
-        slug: post.slug,
-        title: post.title,
-        excerpt: post.excerpt || meta?.excerpt || "",
-        category: meta?.category || "",
-        tags: meta?.tags || [],
-        content: post.content,
-        createdAt: post.createdAt,
-      };
-    }),
+
+  if (links.length === 0 && summaries.length > 0) {
+    const withContent = await db.getRecentPublishedPosts(300, { includeContent: true });
+    const metaMap = new Map(summaries.map((item) => [item.slug, item]));
+    return c.json(
+      buildPublicLinkGraph(
+        withContent.map((post) => {
+          const meta = metaMap.get(post.slug);
+          return {
+            slug: post.slug,
+            title: post.title,
+            excerpt: post.excerpt || meta?.excerpt || "",
+            category: meta?.category || "",
+            tags: meta?.tags || [],
+            content: post.content,
+            createdAt: post.createdAt,
+          };
+        }),
+      ),
+    );
+  }
+
+  const nodeBySlug = new Map(
+    summaries.map((item) => [
+      item.slug,
+      {
+        slug: item.slug,
+        title: item.title,
+        excerpt: (item.excerpt || "").trim(),
+        category: (item.category || "").trim(),
+        tags: Array.isArray(item.tags) ? item.tags : [],
+        createdAt: item.createdAt,
+        inDegree: 0,
+        outDegree: 0,
+      },
+    ]),
   );
-  return c.json(graph);
+  const slugById = new Map(summaries.map((item) => [item.id, item.slug]));
+  const edgeKeys = new Set<string>();
+  const edges: { source: string; target: string }[] = [];
+
+  for (const link of links) {
+    const sourceSlug = slugById.get(link.sourcePostId);
+    if (!sourceSlug || sourceSlug === link.targetSlug) continue;
+    const sourceNode = nodeBySlug.get(sourceSlug);
+    const targetNode = nodeBySlug.get(link.targetSlug);
+    if (!sourceNode || !targetNode) continue;
+    const edgeKey = `${sourceSlug}\0${link.targetSlug}`;
+    if (edgeKeys.has(edgeKey)) continue;
+    edgeKeys.add(edgeKey);
+    edges.push({ source: sourceSlug, target: link.targetSlug });
+    sourceNode.outDegree += 1;
+    targetNode.inDegree += 1;
+  }
+
+  return c.json({
+    nodes: Array.from(nodeBySlug.values()),
+    edges,
+  });
 });
 
 // 搜索文章
@@ -1766,7 +1815,7 @@ app.get("/sitemap.xml", async (c) => {
   }
 
   // 内置公开导航页
-  const builtInPaths = ["/about", "/friends", "/guestbook", "/notes", "/circle", "/colophon"];
+  const builtInPaths = ["/about", "/friends", "/guestbook", "/notes", "/now", "/circle", "/colophon"];
   if (settings.newsletter_enabled === "true") builtInPaths.push("/newsletter");
   for (const builtInPath of builtInPaths) {
     const builtInLoc = `${siteUrl}${builtInPath}`;
@@ -2478,16 +2527,92 @@ app.get("/api/admin/audit", async (c) => {
     runId = parsedId;
   }
 
-  const [runs, current, rawIgnoreDomains] = await Promise.all([
+  const [runs, current, rawIgnoreDomains, allSettings] = await Promise.all([
     db.listAuditRuns(10),
     db.getAuditRunWithIssues(runId),
     db.getSetting(AUDIT_IGNORE_DOMAINS_KEY),
+    db.getSettings(),
   ]);
+  const resendFrom = allSettings.resend_from?.trim() || c.env.RESEND_FROM?.trim() || "";
+  const rawHooks = allSettings.webhook_urls?.trim() || c.env.WEBHOOK_URLS || "";
   return c.json({
     runs,
     current,
     ignoreDomains: parseIgnoredAuditDomains(rawIgnoreDomains),
+    digestConfig: {
+      enabled: allSettings[AUDIT_DIGEST_ENABLED_KEY] === "true",
+      email: allSettings[AUDIT_DIGEST_EMAIL_KEY] || "",
+      resendConfigured: Boolean(c.env.RESEND_API_KEY?.trim() && resendFrom),
+      webhookConfigured: rawHooks.split(/[\n,]/).some((item) => isSafeOutboundHttpsUrl(item.trim())),
+    },
   });
+});
+
+app.put("/api/admin/audit/digest", async (c) => {
+  setPrivateNoStore(c);
+  const parsed = await readJson<{ enabled?: unknown; email?: unknown }>(c);
+  if (!parsed.ok) return parsed.response;
+  const patch: Record<string, string> = {};
+  if (typeof parsed.body.enabled === "boolean") {
+    patch[AUDIT_DIGEST_ENABLED_KEY] = parsed.body.enabled ? "true" : "false";
+  }
+  if (parsed.body.email !== undefined) {
+    const rawEmail = typeof parsed.body.email === "string" ? parsed.body.email.trim() : "";
+    if (!rawEmail) {
+      patch[AUDIT_DIGEST_EMAIL_KEY] = "";
+    } else {
+      const normalized = normalizeSubscriberEmail(rawEmail);
+      if (!normalized) return c.json({ error: "请输入有效的周报接收邮箱" }, 400);
+      patch[AUDIT_DIGEST_EMAIL_KEY] = normalized;
+    }
+  }
+  if (Object.keys(patch).length === 0) {
+    return c.json({ error: "没有可更新的配置项" }, 400);
+  }
+  const db = c.get("db");
+  await db.saveSettings(patch);
+  const allSettings = await db.getSettings();
+  const resendFrom = allSettings.resend_from?.trim() || c.env.RESEND_FROM?.trim() || "";
+  const rawHooks = allSettings.webhook_urls?.trim() || c.env.WEBHOOK_URLS || "";
+  return c.json({
+    digestConfig: {
+      enabled: allSettings[AUDIT_DIGEST_ENABLED_KEY] === "true",
+      email: allSettings[AUDIT_DIGEST_EMAIL_KEY] || "",
+      resendConfigured: Boolean(c.env.RESEND_API_KEY?.trim() && resendFrom),
+      webhookConfigured: rawHooks.split(/[\n,]/).some((item) => isSafeOutboundHttpsUrl(item.trim())),
+    },
+  });
+});
+
+app.post("/api/admin/audit/digest/test", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const [latest, settings] = await Promise.all([
+    db.getAuditRunWithIssues(),
+    db.getSettings(),
+  ]);
+  if (!latest) return c.json({ error: "还没有巡检记录，请先执行一次巡检" }, 400);
+  const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+  const delivery = await sendAuditWeeklyDigest(latest, {
+    settings,
+    env: c.env,
+    siteOrigin,
+    force: true,
+  });
+  return c.json(delivery);
+});
+
+app.post("/api/admin/graph/rebuild", async (c) => {
+  setPrivateNoStore(c);
+  const db = c.get("db");
+  const allPosts = await db.getAllPosts();
+  let totalEdges = 0;
+  for (const post of allPosts) {
+    const targets = extractWikilinks(post.content || "").map((ref) => ref.slug);
+    await db.syncPostLinks(post.id, targets);
+    totalEdges += targets.length;
+  }
+  return c.json({ indexedPosts: allPosts.length, totalEdges });
 });
 
 app.post("/api/admin/audit/run", async (c) => {
@@ -3105,6 +3230,7 @@ app.post("/api/admin/posts", async (c) => {
   }
 
   const newPost = await db.createPost(body);
+  await db.syncPostLinks(newPost.id, extractWikilinks(newPost.content || "").map((ref) => ref.slug)).catch(() => {});
   const newAccess = await db.getPostAccess(newPost.slug);
   const isLocked = (newAccess?.locks.length ?? 0) > 0;
   if (passwordTouched || isLocked) await purgeZoneCacheBestEffort(c);
@@ -3156,6 +3282,7 @@ app.put("/api/admin/posts/:slug", async (c) => {
 
   const updated = await db.updatePost(slug, body);
   if (!updated) return c.json({ error: "文章未找到" }, 404);
+  await db.syncPostLinks(updated.id, extractWikilinks(updated.content || "").map((ref) => ref.slug)).catch(() => {});
   if (passwordTouched) await purgeZoneCacheBestEffort(c);
   
   if (body.saveVersion) {
@@ -3200,6 +3327,7 @@ app.post("/api/admin/posts/:slug/versions/:id/restore", async (c) => {
 
   const post = await db.restorePostVersion(slug, versionId);
   if (!post) return c.json({ error: "恢复失败，版本或文章不存在" }, 400);
+  await db.syncPostLinks(post.id, extractWikilinks(post.content || "").map((ref) => ref.slug)).catch(() => {});
   
   return c.json({ success: true, post });
 });
@@ -3831,6 +3959,13 @@ app.post("/api/admin/imgbed/transfer-external", async (c) => {
 });
 
 
+// 探测当前存储是否支持自动上传生成的 OG 封面（仅返回布尔值，不暴露存储服务商）
+app.get("/api/admin/og/status", async (c) => {
+  setPrivateNoStore(c);
+  const storage = c.get("storage");
+  return c.json({ autoUploadSupported: !(storage instanceof ImgbedAdapter) });
+});
+
 // 上传图片
 app.post("/api/admin/upload", async (c) => {
   const formData = await c.req.formData();
@@ -3838,8 +3973,17 @@ app.post("/api/admin/upload", async (c) => {
 
   if (!file) return c.json({ error: "未提供文件" }, 400);
 
-  const ext = file.name.split(".").pop() || "png";
-  const key = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+  const folder = String(formData.get("folder") || "").trim();
+  const rawSlug = String(formData.get("slug") || "").trim();
+  const ext = (file.name.split(".").pop() || "png").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "png";
+  let key: string;
+  if (folder === "og") {
+    const safeSlug = rawSlug.replace(/[^a-zA-Z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 64) || "post";
+    const shortHash = Math.random().toString(36).slice(2, 10);
+    key = `uploads/og/${safeSlug}-${shortHash}.${ext}`;
+  } else {
+    key = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+  }
 
   const storage = c.get("storage");
   const { url: publicUrl } = await storage.put(key, file.stream(), { contentType: file.type });
@@ -4587,10 +4731,16 @@ export default {
 
     if (event?.cron === "0 4 * * 1") {
       const auditTask = runContentAudit(db, { trigger: "cron" })
-        .then((result) => {
+        .then(async (result) => {
           console.log(
             `[Cron] Content audit finished: run=${result.run.id} broken=${result.run.brokenCount} review=${result.run.reviewCount}`,
           );
+          const settings = await db.getSettings();
+          const siteOrigin = normalizeRssOrigin(settings.site_origin) ?? normalizeRssOrigin(env.SITE_ORIGIN) ?? "https://localhost";
+          const digest = await sendAuditWeeklyDigest(result, { settings, env, siteOrigin });
+          if (digest.emailSent || digest.webhookSent > 0) {
+            console.log(`[Cron] Audit digest sent: email=${digest.emailSent} webhooks=${digest.webhookSent}`);
+          }
         })
         .catch((err) => {
           console.error("[Cron] Content audit failed:", err);
