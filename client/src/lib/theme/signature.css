@@ -14,26 +14,15 @@
 
 /* ── 氛围层与网格背景（三套主题均保留亮/暗清晰的格子背景）───────── */
 
-/* Apple：左上主色 + 右上第三色柔光（Liquid Glass 环境光）+ 96px 网格 */
-:root[data-theme="apple"][data-mode="dark"] body {
-  background-image:
-    radial-gradient(60rem 36rem at 12% -8%, color-mix(in oklch, var(--primary) 13%, transparent), transparent 70%),
-    radial-gradient(48rem 30rem at 92% -4%, color-mix(in oklch, var(--tertiary) 9%, transparent), transparent 70%),
-    linear-gradient(to right, var(--page-grid-x) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--page-grid-y) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 96px 96px, 96px 96px;
-  background-position: 0 0, 0 0, center top, center top;
-  background-attachment: fixed, fixed, scroll, scroll;
-}
+/* Apple（Konsta iOS 26）：克制纯中性画布（#000 / #efeff4）+ 清晰发丝网格 */
+:root[data-theme="apple"][data-mode="dark"] body,
 :root[data-theme="apple"][data-mode="light"] body {
   background-image:
-    radial-gradient(60rem 36rem at 12% -8%, color-mix(in oklch, var(--primary) 10%, transparent), transparent 70%),
-    radial-gradient(48rem 30rem at 92% -4%, color-mix(in oklch, var(--tertiary) 8%, transparent), transparent 70%),
     linear-gradient(to right, var(--page-grid-x) 1px, transparent 1px),
     linear-gradient(to bottom, var(--page-grid-y) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 96px 96px, 96px 96px;
-  background-position: 0 0, 0 0, center top, center top;
-  background-attachment: fixed, fixed, scroll, scroll;
+  background-size: 80px 80px, 80px 80px;
+  background-position: center top, center top;
+  background-attachment: scroll, scroll;
 }
 
 /* Mochi（data-theme="pixel"）：鸢尾靛 + 抹茶薄荷柔和氛围光 + 64px 细网格 */
@@ -115,78 +104,140 @@
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* ═══ Apple · HIG / Liquid Glass：柔和层次与连续圆角 ═══════════════ */
+/* ═══ Apple · Konsta iOS 26：分组卡片 + 发丝缩进线 + 玻璃胶囊 ═════ */
 
-/* Hero：去除硬左标线，更疏朗的 72px 柔隐网格 + 玻璃感主题面板 */
+/* Hero：去左标线，Glass 胶囊动作按钮 + iOS Inset Grouped List 主题面板 */
 :root[data-theme="apple"] .hero-grid {
-  background-size: 72px 72px;
-  mask-image: radial-gradient(ellipse 85% 95% at 50% 0%, black 0%, transparent 78%);
+  background-size: 80px 80px;
+  mask-image: radial-gradient(ellipse 86% 94% at 50% 0%, black 0%, transparent 76%);
 }
 :root[data-theme="apple"] .hero-frame {
   border-left-color: transparent;
   padding-left: 0;
 }
 :root[data-theme="apple"] .hero-action {
-  border-radius: 12px;
-  border-color: var(--glass-border);
-  background: var(--material-tint);
-  transition-timing-function: var(--spring-soft);
+  border-radius: var(--radius-pill);
+  border-color: transparent;
+  background: var(--ios-glass-bg);
+  color: var(--foreground);
+  padding-inline: 16px;
+  -webkit-backdrop-filter: blur(18px) saturate(var(--material-saturate));
+  backdrop-filter: blur(18px) saturate(var(--material-saturate));
+  box-shadow: var(--ios-glass-pill-shadow);
+  transition-duration: 120ms;
+  transition-timing-function: var(--ease-standard);
 }
 :root[data-theme="apple"] .hero-action:hover {
-  transform: translateY(-2px);
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-e1);
+  transform: translateY(-1px);
+  background: var(--surface);
+  color: var(--foreground);
+}
+:root[data-theme="apple"] .hero-action:active {
+  transform: scale(0.96);
+  transition-duration: 90ms;
 }
 :root[data-theme="apple"] .hero-panel {
-  border-radius: 20px;
-  border-color: var(--glass-border);
-  background: var(--material-tint);
-  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
-  -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
-  box-shadow: var(--shadow-glass);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--ios-r-card);
+  border-color: var(--border-subtle);
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+:root[data-theme="apple"] .hero-panel > p {
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 :root[data-theme="apple"] .hero-topic {
-  border-radius: 14px;
-  border-color: var(--border-subtle);
-  background: color-mix(in oklch, var(--surface-elevated) 55%, transparent);
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 14px 18px;
+  transition: background-color 120ms var(--ease-standard);
+}
+:root[data-theme="apple"] .hero-topic:hover {
+  background: color-mix(in oklch, var(--foreground) 4%, transparent);
+}
+:root[data-theme="apple"] .hero-topic + .hero-topic::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 0;
+  height: 1px;
+  background: var(--border);
+  transform-origin: center top;
+  transform: scaleY(calc(1 / var(--ios-dpr, 1)));
 }
 
-/* 卡片：大圆角 + 发丝边 + 多层柔影；hover 缓慢阻尼上浮 */
-:root[data-theme="apple"] [data-slot="card"]:is(:not([data-variant]), [data-variant="default"], [data-variant="interactive"]),
-:root[data-theme="apple"] article.glass-surface {
-  border-radius: 18px;
-  border-color: var(--border);
-  background-color: color-mix(in oklch, var(--surface) 88%, transparent);
-  box-shadow: var(--shadow-e1);
+/* Cadence 发布节奏带：iOS 分组圆角卡 */
+:root[data-theme="apple"] .cadence-strip {
+  border-radius: var(--ios-r-card);
+  border-color: var(--border-subtle);
+  background-color: var(--surface);
+}
+:root[data-theme="apple"] .cadence-cell {
+  border-radius: 10px;
+  border-color: var(--border-subtle);
+}
+
+/* 卡片：Konsta rounded-3xl（24px）不透明分组卡 + 细线边框 */
+:root[data-theme="apple"] [data-slot="card"],
+:root[data-theme="apple"] article.glass-surface,
+:root[data-theme="apple"] a.glass-surface,
+:root[data-theme="apple"] .surface-card {
+  border-radius: var(--ios-r-card);
 }
 :root[data-theme="apple"] a:has(> article.glass-surface) {
-  border-radius: 18px;
+  border-radius: var(--ios-r-card);
+}
+:root[data-theme="apple"] [data-slot="card"]:is(:not([data-variant]), [data-variant="default"], [data-variant="interactive"]),
+:root[data-theme="apple"] article.glass-surface,
+:root[data-theme="apple"] a.glass-surface,
+:root[data-theme="apple"] .surface-card {
+  border-color: var(--border-subtle);
+  background-color: var(--surface);
+  box-shadow: none;
+}
+:root[data-theme="apple"] article.glass-surface [data-slot="badge"] {
+  border-radius: var(--radius-pill);
 }
 :root[data-theme="apple"] [data-slot="card"].card-hover,
-:root[data-theme="apple"] article.glass-surface {
-  transition-duration: 0.5s;
+:root[data-theme="apple"] article.glass-surface,
+:root[data-theme="apple"] a.glass-surface {
+  transition-duration: 280ms;
   transition-timing-function: var(--spring-soft);
 }
 :root[data-theme="apple"] [data-slot="card"].card-hover:hover,
-:root[data-theme="apple"] article.glass-surface:hover {
-  transform: translateY(-3px);
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-e3);
+:root[data-theme="apple"] article.glass-surface:hover,
+:root[data-theme="apple"] a.glass-surface:hover {
+  transform: translateY(-2px);
+  border-color: var(--border);
+  box-shadow: var(--shadow-e2);
 }
 
-/* 正文：更宽裕的阅读行距、圆润引用/代码块/表格、渐变分割线 */
+/* 正文：宽裕阅读行距 + 分组圆角代码块/表格 + 发丝渐变分割线 */
 :root[data-theme="apple"] .prose-monolith {
-  line-height: 1.92;
+  line-height: 1.9;
 }
 :root[data-theme="apple"] .prose-monolith blockquote {
   border-left: 0;
-  border-radius: 14px;
+  border-radius: 16px;
+  background: var(--primary-container);
   box-shadow: inset 3px 0 0 var(--prose-quote-border);
 }
 :root[data-theme="apple"] .prose-monolith .code-block-wrapper,
 :root[data-theme="apple"] .prose-monolith pre:not(.hljs),
 :root[data-theme="apple"] .prose-monolith .table-wrapper {
-  border-radius: 14px;
+  border-radius: var(--ios-r-code);
+  border-color: var(--border-subtle);
+}
+:root[data-theme="apple"] .prose-monolith .copy-code-btn {
+  border-radius: var(--radius-pill);
 }
 :root[data-theme="apple"] .prose-monolith code:not(pre code) {
   border-radius: 8px;
@@ -200,20 +251,20 @@
   text-underline-offset: 4px;
 }
 
-/* 动效：平滑长阻尼出场 */
+/* 动效：利落连续无夸张回弹 */
 :root[data-theme="apple"] .animate-fade-in-up,
 :root[data-theme="apple"] .scroll-animate.is-visible {
-  animation-duration: 0.58s;
+  animation-duration: 0.42s;
   animation-timing-function: var(--ease-decelerate);
 }
 :root[data-theme="apple"] .animate-fade-in,
 :root[data-theme="apple"] .animate-scale-in {
-  animation-duration: 0.48s;
+  animation-duration: 0.36s;
   animation-timing-function: var(--ease-decelerate);
 }
 :root[data-theme="apple"] .link-underline::after {
-  transition-duration: 0.45s;
-  transition-timing-function: var(--ease-decelerate);
+  transition-duration: 0.28s;
+  transition-timing-function: var(--ease-standard);
 }
 
 /* ═══ Mochi（data-theme="pixel"）：同心连续圆角 + 弹簧物理 + 柔光分组 ═ */
@@ -253,8 +304,8 @@
   border-radius: var(--mochi-r-panel);
   border-color: var(--glass-border);
   background: var(--material-tint);
-  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   box-shadow: var(--mochi-glass-shadow);
 }
 :root[data-theme="pixel"] .hero-topic {
@@ -398,7 +449,10 @@
 
 /* 无 backdrop-filter 环境降级为不透明表面 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-theme="apple"] .hero-panel,
+  :root[data-theme="apple"] .app-header,
+  :root[data-theme="apple"] .hero-action,
+  :root[data-theme="apple"] [data-slot="dialog-content"],
+  :root[data-theme="apple"] [data-slot="popover-content"],
   :root[data-theme="pixel"] .hero-panel,
   :root[data-theme="pixel"] [data-slot="dialog-content"],
   :root[data-theme="pixel"] [data-slot="popover-content"] {
@@ -411,24 +465,24 @@
    各主题亮/暗明度与彩度经全色域（0°–359°）WCAG 2.x 实算校准，
    确保正文/链接/容器文字与主按钮前景色在任意色相下均 ≥ 4.5:1。 */
 
-/* Apple · Dark */
+/* Apple · Dark（Konsta #000 / #1c1c1d，0°–359° 全色域 AA ≥ 4.62:1） */
 :root[data-accent][data-theme="apple"][data-mode="dark"] {
-  --primary: oklch(0.69 0.15 var(--accent-hue));
+  --primary: oklch(0.69 0.16 var(--accent-hue));
   --primary-foreground: oklch(0.14 0.02 var(--accent-hue));
-  --primary-container: oklch(0.69 0.15 var(--accent-hue) / 16%);
+  --primary-container: oklch(0.69 0.16 var(--accent-hue) / 18%);
   --primary-container-foreground: oklch(0.80 0.12 var(--accent-hue));
-  --chart-1: oklch(0.69 0.15 var(--accent-hue));
+  --chart-1: oklch(0.69 0.16 var(--accent-hue));
   --prose-link-hover: oklch(0.78 0.13 var(--accent-hue));
-  --prose-link-underline: oklch(0.69 0.15 var(--accent-hue) / 36%);
+  --prose-link-underline: oklch(0.69 0.16 var(--accent-hue) / 36%);
   --prose-link-underline-hover: oklch(0.78 0.13 var(--accent-hue) / 60%);
-  --prose-quote-border: oklch(0.69 0.15 var(--accent-hue) / 45%);
+  --prose-quote-border: oklch(0.69 0.16 var(--accent-hue) / 48%);
   --toc-active-text: oklch(0.86 0.05 var(--accent-hue));
   --series-title: oklch(0.80 0.10 var(--accent-hue));
   --series-current-text: oklch(0.80 0.10 var(--accent-hue));
-  --series-current-border: oklch(0.69 0.15 var(--accent-hue));
+  --series-current-border: oklch(0.69 0.16 var(--accent-hue));
   --reaction-active-text: oklch(0.80 0.10 var(--accent-hue));
 }
-/* Apple · Light（L=0.48/0.43/0.41，0°–359° 全色域 AA ≥ 5.09:1） */
+/* Apple · Light（Konsta #efeff4 / #fff，L=0.48/0.43/0.41，0°–359° 全色域 AA ≥ 4.81:1） */
 :root[data-accent][data-theme="apple"][data-mode="light"] {
   --primary: oklch(0.48 0.15 var(--accent-hue));
   --primary-container: oklch(0.56 0.15 var(--accent-hue) / 12%);

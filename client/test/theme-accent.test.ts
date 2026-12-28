@@ -180,14 +180,14 @@ describe("accent palette WCAG AA invariant across 0..359°", () => {
       {
         label: "apple/dark",
         selector: ':root[data-accent][data-theme="apple"][data-mode="dark"]',
-        bg: [0.16, 0.004, 285],
-        surface: [0.22, 0.005, 285],
+        bg: [0, 0, 0],
+        surface: [0.226, 0.002, 286],
         primaryFg: [0.14, 0.02],
       },
       {
         label: "apple/light",
         selector: ':root[data-accent][data-theme="apple"][data-mode="light"]',
-        bg: [0.972, 0.003, 285],
+        bg: [0.953, 0.006, 286],
         surface: [1, 0, 0],
         primaryFg: [0.99, 0.002],
       },

@@ -190,7 +190,7 @@ const THEME_DESIGN_OPTIONS: {
   icon: IconName;
 }[] = [
   { id: "classic", name: "Classic Primer", desc: "GitHub Primer 基线 · 站点默认观感", icon: "shapes" },
-  { id: "apple", name: "Apple Theme", desc: "HIG · Liquid Glass 玻璃材质（接替原液态玻璃）", icon: "apple" },
+  { id: "apple", name: "Apple Theme", desc: "Konsta iOS 26 · 玻璃棱边 · 分组细线列表", icon: "apple" },
   { id: "pixel", name: "Mochi Theme", desc: "同心连续圆角 · 弹簧物理 · 液态柔光分组卡", icon: "smartphone" },
 ];
 

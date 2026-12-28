@@ -292,8 +292,8 @@
 /* Header：克制 Liquid Glass + 顶部内高光棱边 */
 [data-theme="pixel"] .app-header {
   background: var(--material-tint-strong);
-  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   border-bottom: 1px solid var(--border-subtle);
   box-shadow: inset 0 -1px 0 var(--border-subtle);
 }
@@ -351,16 +351,16 @@
 [data-theme="pixel"] [data-slot="dialog-content"] {
   border-radius: var(--mochi-r-sheet);
   background: var(--material-tint-strong);
-  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   border-color: var(--glass-border);
   box-shadow: var(--mochi-glass-shadow);
 }
 [data-theme="pixel"] [data-slot="popover-content"] {
   border-radius: 18px;
   background: var(--material-tint-strong);
-  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+  backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   border-color: var(--glass-border);
   box-shadow: var(--mochi-glass-shadow);
 }
