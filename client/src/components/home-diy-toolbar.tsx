@@ -92,6 +92,20 @@ export function HomeDiyToolbar({
   const [importDraft, setImportDraft] = useState("");
   const [copied, setCopied] = useState(false);
   const [jsonDraft, setJsonDraft] = useState("");
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 639px)").matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(max-width: 639px)");
+    const onChange = () => setIsMobile(mql.matches);
+    onChange();
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
 
   useEffect(() => {
     if (shareOpen) {
@@ -139,9 +153,113 @@ export function HomeDiyToolbar({
       <div
         role="region"
         aria-label="首页 DIY 布局工具栏"
-        className="home-diy-toolbar sticky top-[calc(56px+env(safe-area-inset-top))] z-40 mb-[16px] rounded-md border border-border/75 bg-popover/92 px-[12px] py-[10px] shadow-sm backdrop-blur-md"
+        className="home-diy-toolbar sticky top-[calc(56px+env(safe-area-inset-top))] z-40 mb-[16px] rounded-md border border-border/65 bg-popover/94 px-[10px] py-[8px] shadow-sm backdrop-blur-md sm:px-[12px] sm:py-[10px]"
       >
-        <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[8px]">
+        {/* 移动端紧凑双行栏 */}
+        <div className="flex flex-col gap-[8px] sm:hidden">
+          <div className="flex items-center gap-[6px]">
+            <span className="inline-flex min-h-[28px] shrink-0 items-center gap-[5px] rounded-full bg-ring/12 px-[8px] font-mono text-[11px] font-medium text-foreground">
+              <span className="h-[6px] w-[6px] rounded-full bg-ring" aria-hidden="true" />
+              DIY
+            </span>
+            <Button type="button" variant="outline" size="sm" onClick={() => setLibraryOpen(true)} className="min-h-[36px] gap-[4px] px-[10px] text-[12px]">
+              <Icon name="sliders" className="h-[13px] w-[13px]" />
+              顺序
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              disabled={saving}
+              onClick={onSave}
+              className="ml-auto min-h-[36px] gap-[4px] px-[10px] text-[12px]"
+            >
+              <Icon name="save" className="h-[13px] w-[13px]" />
+              {saving ? "保存…" : scope === "site" ? "发布" : "保存"}
+              {dirty && !saving && <span className="h-[5px] w-[5px] rounded-full bg-current opacity-85" aria-hidden="true" />}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={onClose} className="min-h-[36px] px-[8px] text-[12px]">
+              完成
+            </Button>
+          </div>
+          <div className="flex items-center gap-[6px] overflow-x-auto pb-[2px] [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
+            {isAdmin && visitorDiyEnabled && (
+              <div className="inline-flex shrink-0 rounded-md border border-border/60 bg-background/55 p-[2px]" role="group" aria-label="保存作用域">
+                <button
+                  type="button"
+                  aria-pressed={scope === "visitor"}
+                  onClick={() => onScopeChange("visitor")}
+                  className={cn(
+                    "min-h-[30px] rounded-[4px] px-[8px] text-[11px] whitespace-nowrap",
+                    scope === "visitor" ? "bg-card text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  本地
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={scope === "site"}
+                  onClick={() => onScopeChange("site")}
+                  className={cn(
+                    "min-h-[30px] rounded-[4px] px-[8px] text-[11px] whitespace-nowrap",
+                    scope === "site" ? "bg-card text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  全站
+                </button>
+              </div>
+            )}
+            {HOME_LAYOUT_PRESET_IDS.map((presetId) => {
+              const active = layout.preset === presetId;
+              return (
+                <button
+                  key={presetId}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSelectPreset(presetId)}
+                  className={cn(
+                    "min-h-[32px] shrink-0 whitespace-nowrap rounded-md border px-[9px] text-[12px] transition-colors",
+                    active
+                      ? "border-ring/65 bg-ring/12 font-medium text-foreground"
+                      : "border-border/55 bg-background/40 text-muted-foreground",
+                  )}
+                >
+                  {HOME_LAYOUT_PRESET_META[presetId].label}
+                </button>
+              );
+            })}
+            <span className="h-[16px] w-px shrink-0 bg-border/50" aria-hidden="true" />
+            {SURFACE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={layout.surfaceStyle === opt.id}
+                onClick={() => onSurfaceChange(opt.id)}
+                className={cn(
+                  "min-h-[32px] shrink-0 whitespace-nowrap rounded-md border px-[8px] text-[11px]",
+                  layout.surfaceStyle === opt.id
+                    ? "border-ring/65 bg-ring/12 font-medium text-foreground"
+                    : "border-border/55 bg-background/40 text-muted-foreground",
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <Button type="button" variant="outline" size="sm" onClick={() => setShareOpen(true)} className="min-h-[32px] shrink-0 gap-[4px] whitespace-nowrap px-[9px] text-[11px]">
+              <Icon name="share-2" className="h-[12px] w-[12px]" />
+              分享码
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={onReset} className="min-h-[32px] shrink-0 whitespace-nowrap px-[9px] text-[11px]">
+              恢复默认
+            </Button>
+          </div>
+          {saveMessage && (
+            <p className="text-[11px] font-medium text-foreground" role="status">{saveMessage}</p>
+          )}
+        </div>
+
+        {/* 桌面端工具栏 */}
+        <div className="hidden flex-wrap items-center gap-x-[10px] gap-y-[8px] sm:flex">
           <div className="flex items-center gap-[8px]">
             <span className="inline-flex min-h-[28px] items-center gap-[6px] rounded-full border border-ring/40 bg-ring/12 px-[10px] font-mono text-[11px] font-medium text-foreground">
               <span className="h-[6px] w-[6px] rounded-full bg-ring" aria-hidden="true" />
@@ -283,7 +401,7 @@ export function HomeDiyToolbar({
           </div>
         </div>
 
-        <div className="mt-[8px] flex flex-wrap items-center justify-between gap-[8px] border-t border-border/45 pt-[7px] text-[11px] text-muted-foreground">
+        <div className="mt-[8px] hidden flex-wrap items-center justify-between gap-[8px] border-t border-border/45 pt-[7px] text-[11px] text-muted-foreground sm:flex">
           <span>
             桌面端可拖住模块左上角 <strong className="font-medium text-foreground/85">⋮⋮</strong> 换位、拖右下角缩放宽度；「最新文章」内支持单篇拖拽与改大小。
           </span>
@@ -295,9 +413,20 @@ export function HomeDiyToolbar({
         </div>
       </div>
 
-      {/* 模块库 / 移动端调整顺序抽屉 */}
+      {/* 模块库 / 移动端底部调整顺序抽屉 */}
       <Sheet open={libraryOpen} onOpenChange={setLibraryOpen}>
-        <SheetContent side="right" className="w-[min(360px,100vw)] overflow-y-auto p-[20px]">
+        <SheetContent
+          side={isMobile ? "bottom" : "right"}
+          className={cn(
+            "overflow-y-auto p-[20px]",
+            isMobile
+              ? "max-h-[82dvh] rounded-t-xl border-t border-border/60 pb-[max(20px,env(safe-area-inset-bottom))]"
+              : "w-[min(360px,100vw)]",
+          )}
+        >
+          {isMobile && (
+            <div className="mx-auto mb-[6px] h-[4px] w-[36px] shrink-0 rounded-full bg-border" aria-hidden="true" />
+          )}
           <SheetHeader className="pr-[36px]">
             <SheetTitle>模块库与顺序</SheetTitle>
             <SheetDescription>
@@ -331,7 +460,7 @@ export function HomeDiyToolbar({
                       disabled={index === 0}
                       aria-label={`上移 ${meta.label}`}
                       onClick={() => onMoveBlockOffset(block.id, -1)}
-                      className="min-h-[36px] min-w-[32px]"
+                      className="min-h-[40px] min-w-[36px] sm:min-h-[36px] sm:min-w-[32px]"
                     >
                       <Icon name="chevron-up" className="h-[14px] w-[14px]" />
                     </Button>
@@ -342,7 +471,7 @@ export function HomeDiyToolbar({
                       disabled={index === layout.blocks.length - 1}
                       aria-label={`下移 ${meta.label}`}
                       onClick={() => onMoveBlockOffset(block.id, 1)}
-                      className="min-h-[36px] min-w-[32px]"
+                      className="min-h-[40px] min-w-[36px] sm:min-h-[36px] sm:min-w-[32px]"
                     >
                       <Icon name="chevron-down" className="h-[14px] w-[14px]" />
                     </Button>
@@ -353,7 +482,7 @@ export function HomeDiyToolbar({
                       aria-label={block.visible ? `隐藏 ${meta.label}` : `显示 ${meta.label}`}
                       aria-pressed={block.visible}
                       onClick={() => onToggleBlock(block.id)}
-                      className="min-h-[36px] min-w-[36px]"
+                      className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px]"
                     >
                       <Icon name={block.visible ? "eye" : "eye-off"} className="h-[14px] w-[14px]" />
                     </Button>

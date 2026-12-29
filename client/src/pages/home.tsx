@@ -998,12 +998,13 @@ export function HomePage() {
                           <button
                             type="button"
                             onPointerDown={(event) => handleArticleDragStart(event, post.slug, orderedSlugs)}
-                            className="home-diy-handle inline-flex min-h-[24px] cursor-grab items-center gap-[3px] rounded px-[4px] text-muted-foreground hover:bg-accent/50 hover:text-foreground active:cursor-grabbing"
+                            className="home-diy-handle inline-flex min-h-[34px] cursor-grab items-center gap-[3px] rounded px-[6px] text-muted-foreground hover:bg-accent/50 hover:text-foreground active:cursor-grabbing sm:min-h-[24px] sm:px-[4px]"
                             aria-label={`拖拽排序文章 ${post.title}`}
                             title="拖拽排序"
                           >
                             <Icon name="grip" className="h-[12px] w-[12px]" />
-                            <span className="font-mono">{colSpan}/12</span>
+                            <span className="hidden font-mono sm:inline">{colSpan}/12</span>
+                            <span className="text-[11px] sm:hidden">#{index + 1}</span>
                           </button>
                           <button
                             type="button"
@@ -1016,9 +1017,9 @@ export function HomePage() {
                               const prevSlug = orderedSlugs[index - 1];
                               applyDraft((prev) => moveArticle(prev, orderedSlugs, post.slug, prevSlug));
                             }}
-                            className="inline-flex min-h-[22px] min-w-[20px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35"
+                            className="inline-flex min-h-[34px] min-w-[32px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35 sm:min-h-[22px] sm:min-w-[20px]"
                           >
-                            <Icon name="chevron-up" className="h-[12px] w-[12px]" />
+                            <Icon name="chevron-up" className="h-[13px] w-[13px] sm:h-[12px] sm:w-[12px]" />
                           </button>
                           <button
                             type="button"
@@ -1031,9 +1032,9 @@ export function HomePage() {
                               const nextSlug = orderedSlugs[index + 1];
                               applyDraft((prev) => moveArticle(prev, orderedSlugs, post.slug, nextSlug));
                             }}
-                            className="inline-flex min-h-[22px] min-w-[20px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35"
+                            className="inline-flex min-h-[34px] min-w-[32px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35 sm:min-h-[22px] sm:min-w-[20px]"
                           >
-                            <Icon name="chevron-down" className="h-[12px] w-[12px]" />
+                            <Icon name="chevron-down" className="h-[13px] w-[13px] sm:h-[12px] sm:w-[12px]" />
                           </button>
                           <button
                             type="button"
@@ -1044,9 +1045,9 @@ export function HomePage() {
                               event.stopPropagation();
                               applyDraft((prev) => setArticleHeight(prev, post.slug, Math.max(156, height - 32)));
                             }}
-                            className="inline-flex min-h-[22px] min-w-[20px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35"
+                            className="inline-flex min-h-[34px] min-w-[32px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35 sm:min-h-[22px] sm:min-w-[20px]"
                           >
-                            <Icon name="minus" className="h-[11px] w-[11px]" />
+                            <Icon name="minus" className="h-[12px] w-[12px] sm:h-[11px] sm:w-[11px]" />
                           </button>
                           <button
                             type="button"
@@ -1057,11 +1058,11 @@ export function HomePage() {
                               event.stopPropagation();
                               applyDraft((prev) => setArticleHeight(prev, post.slug, Math.min(420, height + 32)));
                             }}
-                            className="inline-flex min-h-[22px] min-w-[20px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35"
+                            className="inline-flex min-h-[34px] min-w-[32px] items-center justify-center rounded text-muted-foreground hover:bg-accent/45 hover:text-foreground disabled:opacity-35 sm:min-h-[22px] sm:min-w-[20px]"
                           >
-                            <Icon name="plus" className="h-[11px] w-[11px]" />
+                            <Icon name="plus" className="h-[12px] w-[12px] sm:h-[11px] sm:w-[11px]" />
                           </button>
-                          <div className="ml-auto flex items-center gap-[2px]">
+                          <div className="ml-auto hidden items-center gap-[2px] sm:flex">
                             {([4, 6, 8, 12] as const).map((stop) => (
                               <button
                                 key={stop}
@@ -1100,7 +1101,7 @@ export function HomePage() {
                           onPointerDown={(event) => handleArticleResizeStart(event, post.slug, colSpan, height)}
                           aria-label={`拖拽调整 ${post.title} 尺寸`}
                           title="拖拽右下角调整宽度与高度"
-                          className="home-diy-resize-grip"
+                          className="home-diy-resize-grip hidden lg:block"
                         />
                       )}
                     </div>
@@ -1267,10 +1268,34 @@ export function HomePage() {
                       <Icon name="grip" className="h-[13px] w-[13px] text-muted-foreground" />
                       <span>{meta.label}</span>
                     </button>
-                    <span className="rounded bg-foreground/[0.06] px-[5px] py-[1px] font-mono text-[10px] text-muted-foreground">
+                    <span className="hidden rounded bg-foreground/[0.06] px-[5px] py-[1px] font-mono text-[10px] text-muted-foreground sm:inline">
                       {block.colSpan}/12
                     </span>
                     <div className="ml-auto flex items-center gap-[2px]">
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        aria-label={`上移模块 ${meta.label}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          applyDraft((prev) => moveBlockByOffset(prev, block.id, -1));
+                        }}
+                        className="inline-flex min-h-[36px] min-w-[32px] items-center justify-center rounded text-muted-foreground hover:bg-accent/55 hover:text-foreground disabled:opacity-35 sm:hidden"
+                      >
+                        <Icon name="chevron-up" className="h-[14px] w-[14px]" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === renderedEntries.length - 1}
+                        aria-label={`下移模块 ${meta.label}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          applyDraft((prev) => moveBlockByOffset(prev, block.id, 1));
+                        }}
+                        className="inline-flex min-h-[36px] min-w-[32px] items-center justify-center rounded text-muted-foreground hover:bg-accent/55 hover:text-foreground disabled:opacity-35 sm:hidden"
+                      >
+                        <Icon name="chevron-down" className="h-[14px] w-[14px]" />
+                      </button>
                       {([
                         { label: "1/3", span: 4 },
                         { label: "1/2", span: 6 },
@@ -1305,7 +1330,7 @@ export function HomePage() {
                         }}
                         aria-label={`隐藏模块 ${meta.label}`}
                         title="隐藏此模块（可在模块库恢复）"
-                        className="inline-flex min-h-[26px] min-w-[26px] items-center justify-center rounded text-muted-foreground hover:bg-accent/55 hover:text-foreground"
+                        className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded text-muted-foreground hover:bg-accent/55 hover:text-foreground sm:min-h-[26px] sm:min-w-[26px]"
                       >
                         <Icon name="eye-off" className="h-[13px] w-[13px]" />
                       </button>
