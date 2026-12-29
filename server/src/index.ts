@@ -25,6 +25,7 @@ import {
 } from "./security/password";
 import { secretEquals } from "./security/secret-compare";
 import { authenticateAdminBearer, type AdminJwtPayload } from "./security/admin-auth";
+import { handleMcpHttpRequest, MCP_TOOL_COUNT } from "./mcp";
 import { isSafeOutboundHttpsUrl, validateWebdavTarget } from "./security/outbound-url";
 import {
   createUnlockToken,
@@ -115,7 +116,7 @@ type AppContext = Context<{ Bindings: Bindings; Variables: Variables }>;
 app.use("*", cors({
   origin: (origin) => origin || "*",
   allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowHeaders: ["Content-Type", "Authorization"],
+  allowHeaders: ["Content-Type", "Authorization", "Mcp-Session-Id", "MCP-Protocol-Version"],
 }));
 
 app.use("*", async (c, next) => {
@@ -2356,6 +2357,47 @@ app.get("/api/auth/me", async (c) => {
   return c.json({ authenticated: true, user: "admin" });
 });
 
+/* ── 内置远程 MCP 端点（Streamable HTTP，无状态 JSON-RPC 2.0）── */
+app.all("/api/mcp", async (c) => {
+  if (c.req.method === "OPTIONS") {
+    return c.body(null, 204);
+  }
+  const auth = await authenticateAdminBearer(c.req.header("Authorization"), c.env);
+  if (!auth.ok) {
+    c.header("Cache-Control", "no-store");
+    c.header("Vary", "Authorization");
+    if (auth.reason === "missing_header") {
+      return c.json({ error: "未认证：请携带 Authorization: Bearer <MCP_API_TOKEN>" }, 401);
+    }
+    return c.json({ error: "认证无效或已过期", code: "admin_unauthorized" }, 401);
+  }
+
+  const db = c.get("db");
+  const settings = await db.getSettings().catch(() => ({} as Record<string, string>));
+  const siteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
+
+  return handleMcpHttpRequest(c.req.raw, {
+    db,
+    siteOrigin,
+    normalizeSettings,
+    validateHomeLayoutJson: validateHomeLayoutJsonServer,
+    extractFirstImage,
+    onPostMutated: async (post, action, isLocked) => {
+      await triggerWebhook(
+        c,
+        action === "created" ? "post_created" : "post_updated",
+        isLocked ? { slug: post.slug, locked: true } : post,
+      );
+      if (isPostPubliclyVisible(post) && !isLocked) {
+        await notifyIndexNow(c, [`posts/${post.slug}`]);
+        if (settings[WEBMENTION_OUTBOUND_ENABLED_KEY] === "true") {
+          scheduleBestEffort(c, sendWebmentionsForPost(db, post.slug, { siteOrigin }));
+        }
+      }
+    },
+  });
+});
+
 /* ── 管理 API（需要认证）─────────────────── */
 
 // 管理员鉴权中间件（支持 MCP_API_TOKEN 恒时校验与 JWT_SECRET HS256 验签）
@@ -4260,10 +4302,13 @@ app.post("/api/admin/test-webhook", async (c) => {
 // 集成配置状态（布尔值与生效域名；secret 留在 Workers 侧）
 app.get("/api/admin/integration-status", async (c) => {
   const settings = await c.get("db").getSettings();
+  const effectiveSiteOrigin = pickSiteOrigin(settings, c.env, c.req.url);
   return c.json({
     resendKeyConfigured: typeof c.env.RESEND_API_KEY === "string" && c.env.RESEND_API_KEY.length > 0,
     webhookConfigured: Boolean((settings.webhook_urls?.trim() || c.env.WEBHOOK_URLS || "").trim()),
-    effectiveSiteOrigin: pickSiteOrigin(settings, c.env, c.req.url),
+    mcpTokenConfigured: typeof c.env.MCP_API_TOKEN === "string" && c.env.MCP_API_TOKEN.trim().length > 0,
+    mcpToolCount: MCP_TOOL_COUNT,
+    effectiveSiteOrigin,
   });
 });
 

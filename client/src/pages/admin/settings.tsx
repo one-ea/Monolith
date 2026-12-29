@@ -361,7 +361,8 @@ export function AdminSettings() {
   const [avatarError, setAvatarError] = useState(false);
   const [turnstileSecretOk, setTurnstileSecretOk] = useState<boolean | null>(null);
   const [expandedSnippetId, setExpandedSnippetId] = useState<string | null>(null);
-  const [integrationStatus, setIntegrationStatus] = useState<{ resendKeyConfigured: boolean; webhookConfigured: boolean; effectiveSiteOrigin: string } | null>(null);
+  const [integrationStatus, setIntegrationStatus] = useState<{ resendKeyConfigured: boolean; webhookConfigured: boolean; mcpTokenConfigured?: boolean; mcpToolCount?: number; effectiveSiteOrigin: string } | null>(null);
+  const [mcpCopied, setMcpCopied] = useState<"" | "url" | "config">("");
   const [webhookTesting, setWebhookTesting] = useState(false);
   const [webhookResults, setWebhookResults] = useState<{ url: string; status: number; ok: boolean; error?: string }[] | null>(null);
 
@@ -1264,6 +1265,80 @@ export function AdminSettings() {
                   <SettingField label="发件人地址" value={settings.resend_from} onChange={(v) => updateSetting("resend_from", v)} placeholder="Monolith Bot <blog@example.com>" mono hint="回退部署变量 RESEND_FROM；须为 Resend 已验证域名的地址。" />
                   <SettingField label="管理员收件邮箱" value={settings.admin_email} onChange={(v) => updateSetting("admin_email", v)} placeholder="admin@example.com" mono hint="接收新评论与友链申请提醒；回退部署变量 ADMIN_EMAIL。" />
                   <SettingField label="Cloudflare Account ID（AE 查询）" value={settings.cloudflare_account_id} onChange={(v) => updateSetting("cloudflare_account_id", v)} placeholder="32 位账户 ID" mono hint="非敏感配置，可从 Cloudflare Dashboard 账户概览复制；留空回退 Workers 变量 CLOUDFLARE_ACCOUNT_ID。" />
+                </Card>
+              </div>
+
+              <div>
+                <h2 className="text-[16px] font-semibold mb-[4px]">MCP 远程服务（Streamable HTTP）</h2>
+                <p className="text-[12px] text-muted-foreground mb-[16px]">
+                  内置在 Cloudflare Workers 中的无状态 JSON-RPC 2.0 端点，无需单独部署 Node 进程或外部仓库，支持 Claude Code、Cursor、Codex 等客户端直连管理文章、碎碎念、独立页、评论与站点配置。
+                </p>
+                <Card className="bg-card/20 p-[16px] sm:p-[20px] space-y-[14px] shadow-none">
+                  <ConfigStatusCard
+                    icon={integrationStatus?.mcpTokenConfigured === false ? "alert-triangle" : "check-circle"}
+                    label="MCP_API_TOKEN"
+                    value={integrationStatus === null ? "检测中" : integrationStatus.mcpTokenConfigured ? "已配置" : "未配置"}
+                    detail={
+                      integrationStatus?.mcpTokenConfigured
+                        ? `Workers secret 就绪，共提供 ${integrationStatus.mcpToolCount ?? 25} 个工具（含只读与高危删除标注）。`
+                        : "在仓库根目录执行 npx wrangler secret put MCP_API_TOKEN --name monolith-server 配置高熵令牌。"
+                    }
+                  />
+                  {(() => {
+                    const mcpEndpoint = `${integrationStatus?.effectiveSiteOrigin || (typeof window !== "undefined" ? window.location.origin : "")}/api/mcp`;
+                    const mcpConfigJson = JSON.stringify({
+                      mcpServers: {
+                        monolith: {
+                          type: "http",
+                          url: mcpEndpoint,
+                          headers: {
+                            Authorization: "Bearer <YOUR_MCP_API_TOKEN>",
+                          },
+                        },
+                      },
+                    }, null, 2);
+                    const copyMcp = async (kind: "url" | "config", text: string) => {
+                      try {
+                        await navigator.clipboard.writeText(text);
+                        setMcpCopied(kind);
+                        setTimeout(() => setMcpCopied(""), 1800);
+                      } catch {
+                        showMsg("复制失败，请手动选中复制", "error");
+                      }
+                    };
+                    return (
+                      <>
+                        <div className="space-y-[6px]">
+                          <div className="flex flex-wrap items-center justify-between gap-[8px]">
+                            <span className="text-[12px] font-medium text-foreground">端点地址</span>
+                            <Button type="button" variant="outline" size="sm" onClick={() => void copyMcp("url", mcpEndpoint)} className="min-h-[36px] gap-[5px] px-[10px] text-[12px] sm:min-h-[32px]">
+                              <Icon name={mcpCopied === "url" ? "check" : "copy"} className="h-[13px] w-[13px]" />
+                              {mcpCopied === "url" ? "已复制" : "复制地址"}
+                            </Button>
+                          </div>
+                          <div className="overflow-x-auto whitespace-nowrap rounded-md border border-border/25 bg-background/40 px-[12px] py-[9px] font-mono text-[11px] text-foreground [scrollbar-width:none] sm:text-[12px] [&::-webkit-scrollbar]:hidden">
+                            {mcpEndpoint}
+                          </div>
+                        </div>
+
+                        <div className="space-y-[6px]">
+                          <div className="flex flex-wrap items-center justify-between gap-[8px]">
+                            <span className="text-[12px] font-medium text-foreground">客户端配置示例</span>
+                            <Button type="button" variant="outline" size="sm" onClick={() => void copyMcp("config", mcpConfigJson)} className="min-h-[36px] gap-[5px] px-[10px] text-[12px] sm:min-h-[32px]">
+                              <Icon name={mcpCopied === "config" ? "check" : "copy"} className="h-[13px] w-[13px]" />
+                              {mcpCopied === "config" ? "已复制" : "复制 JSON"}
+                            </Button>
+                          </div>
+                          <pre className="overflow-x-auto rounded-md border border-border/25 bg-background/40 p-[12px] font-mono text-[11px] leading-[1.6] text-muted-foreground">
+                            {mcpConfigJson}
+                          </pre>
+                          <p className="text-[11px] leading-[1.6] text-muted-foreground">
+                            安全边界：create_post 默认创建草稿，评论/留言/友链列表自动剥离邮箱，设置接口仅开放白名单非敏感键并校验 home_layout_json 与 custom_theme_json。
+                          </p>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </Card>
               </div>
             </div>

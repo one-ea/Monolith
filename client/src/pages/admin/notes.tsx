@@ -252,7 +252,10 @@ export function AdminNotes() {
       </Card>
 
       <Card className="bg-card/20 p-[14px] shadow-none">
-        <p className="mb-[6px] text-[12px] font-medium text-foreground">MCP / 终端快捷发文示例</p>
+        <p className="mb-[6px] text-[12px] font-medium text-foreground">内置 MCP 与终端快捷发文</p>
+        <p className="mb-[8px] text-[12px] leading-[1.6] text-muted-foreground">
+          已内置远程 MCP 端点 <code className="rounded bg-background/60 px-[5px] py-[1px] font-mono text-[11px] text-foreground">/api/mcp</code>（含 <code className="font-mono text-[11px]">list_notes / create_note / update_note / delete_note</code> 等工具），也可在「站点配置 → 通知与集成」复制客户端配置，或直接调用下方 REST 接口：
+        </p>
         <pre className="overflow-x-auto rounded-md border border-border/20 bg-background/60 p-[10px] font-mono text-[11px] leading-[1.6] text-muted-foreground">
 {`curl -X POST https://你的域名/api/admin/notes \\
   -H "Authorization: Bearer $MCP_API_TOKEN" \\
