@@ -18,11 +18,11 @@
     "@monolith/seo-core": "2.7.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.2",
     "highlight.js": "^11.13.0",
-    "katex": "^0.19.1",
-    "lucide-react": "^1.94.0",
-    "marked": "^18.4.2",
+    "katex": "^0.19.4",
+    "lucide-react": "^1.96.0",
+    "marked": "^18.4.4",
     "mermaid": "13.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -31,12 +31,12 @@
     "wouter": "^3.13.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261217.1",
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/katex": "^0.16.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
     "@typescript-eslint/parser": "^8.76.0",
     "@vitejs/plugin-react-swc": "^4.3.3",
     "eslint": "^10.17.0",
@@ -45,7 +45,7 @@
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0"
   }
 }
